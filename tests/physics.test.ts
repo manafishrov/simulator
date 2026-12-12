@@ -144,7 +144,7 @@ describe('water and tether', () => {
     const anchor = new Vector3(-5, 0, 8)
     const initial = sim.payout
     sim.depthHold = sim.stabilized = true
-    advance(sim, 62, [1, 1])
+    advance(sim, 240, [1, -1])
     const connector = new Vector3(0, 0.068, 0).applyQuaternion(sim.orientation).add(sim.position)
     assert(sim.tether[0].distanceTo(connector) < 1e-8)
     assert(sim.tether.at(-1)?.equals(anchor))

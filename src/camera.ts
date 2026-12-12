@@ -4,6 +4,42 @@ import { floorAt, rocks } from './terrain'
 
 const { clamp, DEG2RAD } = THREE.MathUtils
 
+export const pilotFov = 71
+export function pilotPose(sim: Simulation, near: number, glass: THREE.Vector3, position: THREE.Vector3) {
+  glass.set(0, 0, -.144).applyQuaternion(sim.orientation).add(sim.position)
+  position.set(0, 0, near).applyQuaternion(sim.orientation).add(glass)
+}
+
+// The app moves the image above the touch controls on portrait screens.
+// Use its actual layout rectangle, including safe areas, for the WebGL feed.
+export function cameraFrame(canvas: HTMLCanvasElement, image: HTMLElement) {
+  let rect = image.getBoundingClientRect()
+  let previous = -1
+  function fit(amount: number) {
+    const width = THREE.MathUtils.lerp(innerWidth, rect.width, amount)
+    const height = THREE.MathUtils.lerp(innerHeight, rect.height, amount)
+    if (amount !== previous) {
+      previous = amount
+      canvas.style.left = rect.left * amount + 'px'
+      canvas.style.top = rect.top * amount + 'px'
+      canvas.style.width = width + 'px'
+      canvas.style.height = height + 'px'
+    }
+    return width / height
+  }
+  function measure() {
+    const next = image.getBoundingClientRect()
+    if (!next.width || !next.height) return
+    rect = next
+    const amount = previous
+    previous = -1
+    if (amount >= 0) fit(amount)
+  }
+  new ResizeObserver(measure).observe(image)
+  window.addEventListener('resize', measure)
+  return fit
+}
+
 export function createCamera(canvas: HTMLCanvasElement) {
   const camera = new THREE.PerspectiveCamera(58, 1, 0.015, 95)
   const compact = matchMedia('(pointer: coarse) and (max-height: 555px)')
@@ -38,21 +74,18 @@ export function createCamera(canvas: HTMLCanvasElement) {
     distance = clamp(distance * Math.exp(event.deltaY * 0.001), 0.55, 4)
   }, { passive: false })
 
-  function update(sim: Simulation, onboard: boolean) {
-    const aspect = canvas.clientWidth / canvas.clientHeight
+  function update(sim: Simulation, onboard: boolean, aspect: number) {
     if (camera.aspect !== aspect || pilot !== onboard) {
       pilot = onboard
       canvas.classList.toggle('pilot', pilot)
       camera.aspect = aspect
-      camera.fov = pilot ? 71 : 58
+      camera.fov = pilot ? pilotFov : 58
       camera.updateProjectionMatrix()
     }
     // Keep tracking the physical port in chase view so returning to the
     // onboard feed doesn't trigger a second wash across the lens.
-    glass.set(0, 0, -0.144).applyQuaternion(sim.orientation).add(sim.position)
+    pilotPose(sim, camera.near, glass, camera.position)
     if (pilot) {
-      camera.position.copy(glass)
-      camera.position.addScaledVector(bearing.set(0, 0, 1).applyQuaternion(sim.orientation), camera.near)
       camera.quaternion.copy(sim.orientation)
       return
     }

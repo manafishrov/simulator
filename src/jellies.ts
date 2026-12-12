@@ -85,6 +85,10 @@ export function addJellies(scene: T.Scene, water: WaterUniforms) {
     [1.26, -5.45, -2.45, .17], [1.88, -5.12, -3.34, .114], [1.84, -5.91, -3.9, .13],
     [-1.38, -4.93, -8.8, .18], [-1.25, -4.22, -9.5, .14], [-2.12, -5.02, -10, .102],
   ]
+  // A bloom collects in the still water in the last chamber.
+  for (let i = 0; i < 26; i++) {
+    animals.push([104+4.6*Math.sin(i*5.41),-6.1-i%7, -9+5.4*Math.cos(i*3.72),.13+.035*(i%6)])
+  }
   const group = new T.InstancedMesh(bell, material, animals.length)
   const matrix = new T.Matrix4(), scale = new T.Vector3()
   animals.forEach(([x, y, z, r], i) => {

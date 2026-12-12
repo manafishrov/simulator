@@ -58,7 +58,7 @@
   place-items: center;
   container-type: size;
 }
-/* Anchor instruments to the app's camera frame while the sea fills the window. */
+/* The renderer fits the pilot feed to this same 1440 × 1080 camera rectangle. */
 .camera-instruments {
   width: min(100cqw, 100cqh * 4 / 3);
   height: min(100cqh, 100cqw * 3 / 4);

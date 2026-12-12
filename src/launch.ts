@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { pilotFov, pilotPose } from './camera'
 import { connector, type Simulation } from './physics'
 import { randomSequence } from './terrain'
 import { surfaceAt } from './waves'
@@ -105,22 +106,21 @@ export function createLaunch(scene: T.Scene, sim: Simulation, swell: T.Texture, 
   title.innerHTML = `
     <div class="brand"><img src="/icon.png" alt="">ROV Simulator</div>
     <div class="titles">
-      <div class="location">The Bellmouth &nbsp; / &nbsp; Norwegian Sea</div>
+      <div class="location">Trondheimsfjorden &nbsp; / &nbsp; Norway</div>
       <h1>Manafish</h1>
       <button id="deploy" disabled>Launch ROV
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M12 3v17m-7-7 7 7 7-7"/>
         </svg>
       </button>
-    </div>
-    <button id="skip">Skip intro &nbsp; ⏭</button>`
+    </div>`
   document.body.append(title)
   const deploy = title.querySelector<HTMLButtonElement>('#deploy')!
-  const skip = title.querySelector<HTMLButtonElement>('#skip')!
   const spray = splash(scene, swell)
   const camera = new T.PerspectiveCamera(46, 1, .015, 95)
   let rolling = false, elapsed = 0, waterTime = 0
   const eye = new T.Vector3()
+  const port = new T.Vector3()
   const attachment = new T.Vector3()
 
   function show() {
@@ -136,7 +136,7 @@ export function createLaunch(scene: T.Scene, sim: Simulation, swell: T.Texture, 
     title.hidden = true
     hud.inert = false
     spray(-1)
-    sim.reset()
+    sim.reset(waterTime)
   }
   function start() {
     if (deploy.disabled || rolling) return
@@ -145,21 +145,18 @@ export function createLaunch(scene: T.Scene, sim: Simulation, swell: T.Texture, 
     deploy.inert = true
   }
   deploy.onclick = start
-  skip.onclick = done
   window.addEventListener('keydown', event => {
     if (title.hidden || event.altKey || event.ctrlKey || event.metaKey || event.code === 'Tab') return
     event.stopImmediatePropagation()
     if (event.repeat) return
-    if (event.code === 'Escape') done()
     if (event.code === 'Enter' || event.code === 'Space') {
       event.preventDefault()
-      if (rolling || event.target === skip) done()
-      else start()
+      if (!rolling) deploy.click()
     }
   }, true)
   show()
 
-  function update(dt: number, aspect: number) {
+  function update(dt: number, frame: (amount: number) => number) {
     const previous = elapsed
     if (rolling) elapsed += dt
     if (elapsed >= finish) {
@@ -168,6 +165,8 @@ export function createLaunch(scene: T.Scene, sim: Simulation, swell: T.Texture, 
     }
     waterTime += dt
     const age = elapsed - impact
+    const approach = smooth(age, 3.1, 5.65)
+    const aspect = frame(approach)
     const portrait = 1 - smooth(aspect, .85, 1.22)
     const pan = smooth(elapsed, 0, 1.2)
     const turn = smooth(age, -.14, 3.76)
@@ -195,32 +194,28 @@ export function createLaunch(scene: T.Scene, sim: Simulation, swell: T.Texture, 
     spray(age, height)
     if (previous < impact && elapsed >= impact) onImpact()
 
+    // Fly over the starboard rail, clear the tether and lower onto the
+    // optical axis from above the nose. The hull leaves the frame below us.
+    const angle = .7 + .09*sway + 2.14*turn
+    const radius = (.76 + .62*pan - .69*turn) * Math.max(1, .71/aspect)
+    const delay = smooth(age,-.26,.24)*(1-smooth(age,.24,.92))
+    camera.position.set(Math.sin(angle)*radius, sim.position.y + .16 + pan*.21 - turn*.24 + delay*.83,
+      -Math.cos(angle)*radius)
+    camera.lookAt(0,sim.position.y+delay*.54,0)
+    camera.translateX(-(1-pan)*radius*aspect*.142*(1-portrait))
+    camera.translateY(-(1-pan)*radius*portrait*.16)
+    pilotPose(sim, camera.near, eye, port)
+    camera.position.lerp(port, approach)
+    const lift = Math.sin(approach*Math.PI)
+    camera.position.y += .27*lift
+    camera.position.x += .12*lift
+    camera.position.z -= .18*lift
+    camera.quaternion.slerp(sim.orientation, approach)
     camera.aspect = aspect
-    camera.fov = 44 + 15*pan + portrait*8
+    camera.fov = T.MathUtils.lerp(44 + 15*pan + portrait*8, pilotFov, approach)
     camera.updateProjectionMatrix()
-    const onboard = age >= 3.52
-    eye.set(0,0,-.144).applyQuaternion(sim.orientation).add(sim.position)
-    if (onboard) {
-      camera.quaternion.copy(sim.orientation)
-      camera.position.copy(eye)
-      camera.translateZ(camera.near)
-      camera.rotateX(-.19*(1-settle))
-      camera.fov = 71
-      camera.updateProjectionMatrix()
-    } else {
-      const angle = .7 + .09*sway + 2.77*turn
-      const radius = (.76 + .62*pan - .69*turn) * Math.max(1, .71/aspect)
-      camera.position.set(Math.sin(angle)*radius, sim.position.y + .16 + pan*.21 - turn*.24, -Math.cos(angle)*radius)
-      // Hold the lens above the impact for the crown, then follow the hull.
-      const delay = smooth(age,-.26,.24)*(1-smooth(age,.24,.92))
-      camera.position.y += delay*.83
-      camera.lookAt(0,sim.position.y+delay*.54,0)
-      camera.translateX(-(1-pan)*radius*aspect*.142*(1-portrait))
-      camera.translateY(-(1-pan)*radius*portrait*.16)
-    }
-    // Cut to the pilot on a pre-roll of the simulation clock. The water,
-    // lighting and wildlife keep moving continuously as the controls unlock.
-    return { camera, eye: onboard ? eye : camera.position, onboard, time: onboard ? elapsed - finish : clock }
+    const onboard = approach > .96
+    return { camera, eye: onboard ? eye : camera.position, onboard, time: clock, approach }
   }
-  return { update, show, done, ready() { deploy.disabled = false }, get active() { return !title.hidden } }
+  return { update, show, ready() { deploy.disabled = false }, get active() { return !title.hidden } }
 }

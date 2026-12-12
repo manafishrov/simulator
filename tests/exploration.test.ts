@@ -1,85 +1,90 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { PerspectiveCamera, Scene, Vector3 } from 'three'
-import { createRelics } from '../src/discoveries.ts'
+import { DoubleSide, MeshBasicMaterial, PerspectiveCamera, Scene, Vector3 } from 'three'
+import { collideHeadland } from '../src/contacts.ts'
+import { createLog } from '../src/discoveries.ts'
 import { Simulation } from '../src/physics.ts'
-import { floorAt, meridian, relics } from '../src/terrain.ts'
+import { ceiling, crown, floorAt, heightAt, shelter, skylights, wrecks } from '../src/terrain.ts'
+import { createWrecks } from '../src/wrecks.ts'
 
-test('the default current allows a level run through the tunnel and ring into the deep basin', () => {
+function dive() {
   const sim = new Simulation()
+  const models = createWrecks(new Scene(), new MeshBasicMaterial({ side: DoubleSide }), sim.wrecks)
   sim.stabilized = sim.depthHold = true
-  let passedRing = false
-  for (let i = 0; i < 33 * 120; i++) {
-    sim.step(1 / 120, [1])
-    const { x, y, z } = sim.position
-    // The cable brushes the intersection of the roof and the west wall
-    // when the ROV is about 32 m from the launch point.
-    assert(sim.tension < 20, `tension spike at ${sim.time} s`)
-    assert(Math.abs(sim.pitch) < 5 && Math.abs(sim.roll) < 5)
-    if (!passedRing && z <= meridian.z) {
-      assert(Math.hypot(x - meridian.x, y - meridian.y) < meridian.radius - meridian.tube)
-      assert(floorAt(x, z) < -13)
-      passedRing = true
-    }
-  }
-  assert(passedRing)
-  assert(sim.position.z < -34)
+  return { sim, models }
+}
+
+test('the launch channel is open water and the eastern cave has a roof and open shafts', () => {
+  assert.equal(shelter(0,-6,-10),0)
+  assert.equal(heightAt(ceiling,0,-10),-Infinity)
+  assert(shelter(32,-8,-5) > .9)
+  assert(floorAt(64,-24) < -20)
+  const roof = heightAt(ceiling,32,-5)
+  const p = new Vector3(32,roof,-5), velocity = new Vector3(0,1,0)
+  collideHeadland(p,.16,velocity)
+  assert(p.y < roof && velocity.y < 1)
+  for (const [x,z] of skylights) assert.equal(heightAt(ceiling,x,z),heightAt(crown,x,z))
 })
 
-test('each discovery needs a close onboard sighting and only counts once', () => {
-  const camera = new PerspectiveCamera(71, 16 / 9)
-  const discoveries: string[] = []
-  const update = createRelics(new Scene(), (name, count) => {
-    discoveries.push(name)
-    assert.equal(count, discoveries.length)
-  })
-  for (const [i, site] of relics.entries()) {
-    const target = new Vector3(site.x, site.y + .22, site.z)
+test('the camera logs each wreck only once when close and pointing at its surface', () => {
+  const { models } = dive()
+  const camera = new PerspectiveCamera(71,4/3)
+  const names: string[] = []
+  const observe = createLog(models, (name,count) => assert.equal(names.push(name),count))
+  for (const [i,site] of wrecks.entries()) {
+    const target = new Vector3(site.x,site.y,site.z)
     camera.position.copy(target)
-    camera.position.z += 3
+    camera.position.y += 16
     camera.lookAt(target)
-    assert.equal(update(1, camera, true), i)
-    camera.position.z -= 1
+    observe(camera)
+    camera.position.y -= 9
     camera.rotateY(Math.PI)
-    assert.equal(update(2, camera, true), i)
+    observe(camera)
+    assert.equal(names.length,i)
     camera.lookAt(target)
-    camera.rotateX(.48)
-    assert.equal(update(3, camera, true), i, 'a glimpse at the bottom edge should not count')
-    camera.lookAt(target)
-    assert.equal(update(3, camera, false), i)
-    assert.equal(update(4, camera, true), i + 1)
-    assert.equal(update(5, camera, true), i + 1)
+    observe(camera)
+    observe(camera)
+    assert.equal(names.length,i+1)
   }
-  assert.deepEqual(discoveries, relics.map(site => site.name))
+  assert.deepEqual(names,wrecks.map(s => s.name))
 })
 
-test('all three sites can be visited in a single tethered dive', () => {
-  const sim = new Simulation()
-  sim.stabilized = sim.depthHold = true
-  const camera = new PerspectiveCamera(71, 16 / 9)
-  const observe = createRelics(new Scene(), () => {})
-  const limit = (v: number) => Math.max(-1, Math.min(1, v))
-  // Steer with surge, sway and heave only, keeping the camera facing forward.
-  const route = [
-    [-3.3, -7.2, -11.3], [-1, -7, -16], [-1, -12, -19], [3, -13, -19.35],
-    [-1, -10, -20], [-1, -10, -26], [-6.9, -12.6, -29.1],
-  ]
-  let count = 0
-  for (const [x, y, z] of route) {
-    const p = sim.position, v = sim.velocity
-    for (let tick = 0; tick < 120 * 18; tick++) {
-      sim.step(1 / 120, [
-        limit((p.z - z) * 1.5 + v.z * .9),
-        limit((x - p.x) * 1.4 - v.x * .83),
-        limit((-y - sim.desiredDepth) * 3),
-      ])
-      if (tick % 6 === 0) {
-        camera.position.set(0, 0, -.129).applyQuaternion(sim.orientation).add(p)
-        camera.quaternion.copy(sim.orientation)
-        count = observe(sim.time, camera, true)
-      }
-      if (Math.hypot(x - p.x, y - p.y, z - p.z) < .27) break
+test('a descent onto each wreck stops at the same surface seen by the camera', () => {
+  const { sim } = dive()
+  for (const site of wrecks) {
+    const p = new Vector3(site.x,site.y+10,site.z)
+    const velocity = new Vector3(0,-1,0)
+    for (let i=0; i<500 && velocity.y < -.95; i++) {
+      p.y -= .02
+      sim.wrecks.collide(p,.16,velocity)
     }
+    assert(p.y > site.y+2,site.name)
+    assert(velocity.y > -.95)
   }
-  assert.equal(count, 3)
 })
+
+// Steer through both loops with the stock controller and the full tether.
+// Both routes bend around a spur before converging in the eastern gallery.
+for (const [name, fork] of Object.entries({
+  north: [[55,-10,-23],[67,-12,-24]],
+  south: [[53,-10,16],[63,-10,18]],
+})) {
+  test('the ' + name + ' passage reaches the far chamber without a reel stop', () => {
+    const { sim } = dive()
+    const route = [[5,-7,-4.8],[20,-7,-5],[39,-9,-5],...fork,[81,-9,-5],[104,-10,-9]]
+    const limit = (v: number) => Math.max(-1, Math.min(1, v))
+    const p = sim.position, v = sim.velocity
+    for (const [x,y,z] of route) {
+      const distance = () => Math.hypot(x-p.x,y-p.y,z-p.z)
+      for (let i=0; i<48*120 && distance() > .36; i++) {
+        sim.step(1/120, [
+          limit((p.z-z)*1.5 + v.z*.9),
+          limit((x-p.x)*1.4 - v.x*.83),
+          limit((-y-sim.desiredDepth)*3),
+        ])
+        assert(sim.tension < 20)
+      }
+      assert(distance() <= .36, 'blocked near ' + p.toArray())
+    }
+  })
+}

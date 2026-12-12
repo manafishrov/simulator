@@ -77,7 +77,7 @@ function layout() {
       <dl>${shortcuts.map(([label, keys]) =>
         `<div><dt>${label}</dt><dd>${keys.split(' ').map(key => `<kbd>${key}</kbd>`).join('')}</dd></div>`
       ).join('')}</dl>
-      <p><b>The Bellmouth</b> At 6 m, engage U and O, then follow the turquoise lights ahead. Look for amber sparks and aim the onboard camera at what lies beneath them.</p>
+      <p><b>Trondheimsfjorden</b> Follow the seabed north to survey the wrecks. Centre one in the onboard camera from within 7 m to log it. Look for a break in the eastern reef.</p>
       <p><b>Chase camera</b> Drag to orbit, scroll to zoom and double-click to center.</p>
       <p><b>Gamepad</b> Select a controller in Settings. Move with the left stick and turn with the right. Use LT to dive, RT to rise and the bumpers to roll.</p>`)}
     ${sheet('options', 'Simulation', `
@@ -92,7 +92,7 @@ function layout() {
         <div><dt>Local current ${icon(ArrowUp)}</dt><dd><span id="flow"></span> m/s</dd></div>
         <div><dt>Speed</dt><dd><span id="speed"></span> m/s</dd></div>
         <div><dt>Tether</dt><dd><span id="payout"></span> m</dd></div>
-        <div><dt>Discoveries</dt><dd id="finds">0 / 3</dd></div>
+        <div><dt>Wrecks surveyed</dt><dd id="finds">0 / 3</dd></div>
         <div><dt>Tension</dt><dd><span id="load"></span> N</dd></div>
       </dl>
       <p>RPM, power and temperatures are simulated estimates.</p>

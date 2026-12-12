@@ -54,23 +54,9 @@
 #launch #deploy:hover { background: #ffda9f; }
 #launch #deploy:disabled { opacity: .6; cursor: progress; }
 #launch #deploy svg { width: 19px; height: 19px; }
-#launch #skip {
-  position: absolute;
-  right: var(--gutter);
-  bottom: var(--base);
-  padding: 14px 0 14px 12px;
-  text-shadow: 0 1px 5px #0008;
-  font-size: 14px;
-}
-#launch #skip:hover { text-decoration: underline; }
 #launch .brand, #launch .titles { transition: opacity .35s, transform .45s; }
 #launch.rolling { background: none; }
 #launch.rolling :is(.brand,.titles) { opacity: 0; pointer-events: none; transform: translateY(16px); }
-#launch.rolling #skip { opacity: .72; }
-#launch.rolling::before, #launch.rolling::after {
-  content: ''; position: absolute; left: 0; right: 0; height: min(5vh, 4vw); background: #02070d;
-}
-#launch.rolling::after { bottom: 0; }
 #hud[inert] { visibility: hidden; }
 @media (max-aspect-ratio: 1/1) {
   #launch { --base: max(6vh, 24px); background: linear-gradient(0deg,#021321ed,transparent 56%,#07192d33 80%,#07192d88); }

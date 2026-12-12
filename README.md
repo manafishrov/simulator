@@ -1,7 +1,7 @@
 # Manafish ROV simulator
 
-Pilot the eight-thruster Manafish through a kelp channel and into the Bellmouth,
-a fictional cavern in the Norwegian Sea.
+Pilot the eight-thruster Manafish at a fictional dive site in Trondheimsfjorden.
+Survey three wrecks in open water or explore the branching caves to the east.
 The simulator runs locally with WebGL 2 and WebAssembly. It has no connection to an ROV or the
 desktop app.
 
@@ -20,20 +20,22 @@ Open the local URL printed by Vite. Run `npm test` for control, physics and layo
 ## First dive
 
 Select **Launch ROV** or press **Enter** to release Manafish into the swell.
-The drop and camera moves are scripted. Control passes to you at 6 m through
-the onboard camera with both holds off. **Esc** or **Skip intro** takes you
-straight there. Choose **Replay launch** in Settings to watch the drop again.
+The scripted drop follows the vehicle through the surface and moves into its
+camera. Control passes to you at 6 m with both holds off. The launch always
+plays through. **Replay launch** in Settings returns to the title screen.
 
-Watch the current carry you past the kelp, then press **U** to level the ROV
-and **O** to hold depth. You can still drift sideways. Try holding position
-beside a rock using short bursts of thrust.
+Press **U** to level the ROV and **O** to hold depth. Use **W** to follow
+the kelp channel north. You can still drift sideways in the current.
+The first wreck lies just beyond the kelp. Follow the slope northwest for
+the tug or continue north into deeper water to find the flying boat.
+Centre any wreck in the onboard camera from within 7 m to log it.
+**Wrecks surveyed** in Settings tracks the total until you reload the page.
 
-To find the cave, engage **U** and **O** as soon as the instruments appear,
-then hold **W** and follow the turquoise lights under the rock bridge.
-The current eases inside. Look below the amber sparks and approach with the
-onboard camera. Each of the three finds lights part of the ring. Check
-**Discoveries** in Settings for progress. Finds survive resets and replays
-until you reload the page.
+To look for the cave, head east from the kelp channel at about 7 m depth.
+A narrow opening leads to a fork. The northern passage descends into a
+trench. The southern passage has skylights and sponge beds. Both routes
+rejoin before the last chamber. Watch the line tension as you turn around
+pillars.
 
 In open water, hold **Space** to surface. Waves can wash over the lens as the ROV bobs.
 Water drains off the glass and leaves beads that refract the view. Hold
@@ -109,6 +111,22 @@ and turning, the hull uses the six demands before mixing, measured by running
 the same sample on a copy of the controller with an identity matrix. This can
 produce simulated motion even when those motor commands cancel.
 
+## Wrecks
+
+The simulator combines three Norwegian wrecks in a single practice area.
+These are original approximations based on vessel type and published
+dimensions. Their positions, depths, fittings and state of preservation are
+fictional. The terrain is unsuitable for real navigation.
+
+- [M/S Kystbas](https://www.dykking.no/nyheter/2857-m-s-kystbas-ved-askoybroen)
+  was a 15.21 m fishing boat lost near Askøy in 2002.
+- [D/S Kraft](https://www.dykking.no/nyheter/1210) was a 14.27 m steam tug
+  lost in Karmsundet in 1930.
+- The [Short Sunderland Mk III](https://dykking.no/nyheter/5264-unikt-flyvrak-ved-munkholmen-2023)
+  was sunk off Munkholmen near Trondheim in 1945. Its wings span 34.39 m.
+  The real site is at 57–72 m. The simulated aircraft rests on a shelf
+  about 16 m below the surface.
+
 ## Model and assumptions
 
 - The exterior and icon come from Manafish app revision `3ab4d3c`
@@ -116,8 +134,10 @@ produce simulated motion even when those motor commands cancel.
   the model for the launch and exterior camera. Its mesh was simplified with glTF Transform
   4.5.1 and Meshoptimizer 1.3.0 (`simplify` with ratio 0.25 and error 0.002,
   then `meshopt`). All 207 model nodes and the eight moving rotors are preserved.
-- The camera feed fills the window. The overlay uses the app’s
-  4:3 reference frame, factory placements, scientific attitude indicator,
+- The pilot feed and instruments share the app’s camera rectangle. The
+  firmware defaults to 1440 × 1080. The feed preserves that 4:3 aspect
+  with black bars, while the rendering resolution adapts to performance.
+  The overlay uses the factory placements, scientific attitude indicator,
   icons and touch controls. On short phones, instruments can move outside the
   frame to clear the sticks. The browser toolbar adds simulation controls.
 - Connection delay is zero in the local simulation. RPM, battery charge,
@@ -135,21 +155,21 @@ produce simulated motion even when those motor commands cancel.
   with a procedurally generated coastline. The distant mountains are scenery.
 - Drag depends on velocity relative to the local water in each body axis.
   The flow field combines vertical shear, moving eddies and shelter inside the
-  cave. A 56-segment line
-  experiences drag and buoyancy and pulls at a fitting on the top center rail.
-  The surface endpoint is fixed. The simulated reel pays out up to 58 m
-  to reach the far side of the basin.
+  cave. A 96-segment line experiences drag and buoyancy and pulls at a
+  fitting on the top center rail. The surface endpoint is fixed. The reel
+  responds to tension and pays out up to 190 m to allow for bends in the cave.
   Turning toward the anchor can bring the cable into the onboard camera view.
 - Effective mass (5.8 kg), drag, buoyancy, thrust and tether
-  properties are estimates. The site uses simplified collision shapes. The
-  simulation omits knots and propeller entanglement. Treat speeds, loads and
+  properties are estimates. The hull and line collide with the main wreck
+  surfaces, cave walls and simplified reef shapes. Small fittings and rigging
+  are decorative. The simulation omits knots and propeller entanglement. Treat speeds, loads and
   stopping distances as practice feedback until calibrated against dive data.
 
 The simulation and controls are independent of the scene. The seafloor and rock
 positions live in `src/terrain.ts`, shared by contact detection and rendering.
 The water and marine life are in `src/ocean.ts`, `src/jellies.ts` and
-`src/grotto.ts`. The launch sequence and hidden objects are in `src/launch.ts`
-and `src/discoveries.ts`.
+`src/grotto.ts`. The launch is in `src/launch.ts`. The wreck meshes and survey
+log are in `src/wrecks.ts` and `src/discoveries.ts`.
 
 ## License
 

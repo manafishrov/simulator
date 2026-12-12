@@ -1,11 +1,29 @@
-// Metres in the local dive site frame. Terrain is shared by the renderer and dynamics.
-export function floorAt(x: number, z: number): number {
-  const bank = x + 1.9 * Math.sin(z * 0.21)
-  // A shelf drops into the basin just beyond the narrow entrance.
-  const basin = Math.max(0, Math.min(1, (1 - ((x + 1) / 17) ** 2 - ((z + 29) / 17) ** 2) * 1.8))
-  return -8.55 - 5.7 * basin * basin * (3 - 2 * basin) + 0.33 * Math.sin(z * 0.41 + x * 0.14)
-    + 0.22 * Math.sin(x * 0.77 + z * 0.16) + 0.08 * Math.cos(x * 1.31 - z * 0.52)
-    + 1.1 * (1 - Math.exp(-bank * bank * 0.024)) + 0.55 * Math.sin(z * 0.11 - x * 0.21)
+// Metres in the local dive site. The glacial shelf falls away north of the
+// launch point, with a deeper trough under the eastern headland.
+function smooth(t: number) {
+  t = Math.max(0, Math.min(1, t))
+  return t*t*(3 - 2*t)
+}
+
+export function floorAt(x: number, z: number) {
+  const shelf = smooth((-z - 5) / 41)
+  const east = smooth((x - 9) / 31)
+  const trench = smooth(1 - ((x - 64) / 22) ** 2 - ((z + 24) / 16) ** 2)
+  const bank = x + 1.9 * Math.sin(z * .21)
+  const sand = .33 * Math.sin(z * .41 + x * .14) + .22 * Math.sin(x * .77 + z * .16)
+    + .08 * Math.cos(x * 1.31 - z * .52) + .55 * Math.sin(z * .11 - x * .21)
+  return -8.55 - 8.6*shelf + (1.1 - 1.1*Math.exp(-bank*bank*.024))*(1-east)
+    - east*(7 - 6*shelf + 2*Math.sin(x*.14) + 1.3*Math.cos(z*.22)) - 7*trench + sand
+}
+
+export const wrecks = [
+  { name: 'M/S Kystbas', x: 3.8, z: -16.4, yaw: -.86, list: -.13, length: 15.21, beam: 5.15, range: 10 },
+  { name: 'D/S Kraft', x: -25, z: -26, yaw: 1.1, list: .24, length: 14.27, beam: 3.95, range: 9 },
+  { name: 'Short Sunderland Mk III', x: -6, z: -55, yaw: -.18, list: -.039, length: 26.01, beam: 34.39, range: 20 },
+].map(site => ({ ...site, y: floorAt(site.x, site.z) - .45 }))
+
+export function nearWreck(x: number, z: number) {
+  return wrecks.some(s => (s.x - x)**2 + (s.z - z)**2 < s.range**2)
 }
 
 export function randomSequence(seed: number) {
@@ -28,58 +46,96 @@ function outcrop(x: number, z: number, rx: number, ry: number, rz: number) {
   return { x, y: floorAt(x, z) + ry * 0.14, z, rx, ry, rz }
 }
 
-// A navigable cut through the skerries, opening out to scattered reefs.
+// The roof is a pair of triangulated height fields. Positive distances are
+// inside a passage. A widening passage lifts the ceiling away from the bed.
+const passages = [
+  [12,-5, 38,-5, 4.4], [37,-5, 39,-5, 13],
+  [39,-5, 55,-23, 5.6], [56,-24, 69,-25, 12],
+  [39,-4, 53,16, 5.4], [53,16, 63,18, 12],
+  [65,17, 82,-5, 5.8], [68,-24, 81,-5, 6.4],
+  [80,-5, 84,-5, 12], [83,-6, 103,-9, 4.7], [104,-9, 106,-9, 11],
+]
+export const skylights = [[38,-8,2.6], [56,17,3.8], [64,14,1.6], [104,-10,3.2]]
+export const headland = { x: 14, z: -50, width: 110, depth: 90, step: .5 }
+const { x: west, z: north, width, depth, step } = headland
+export const columns = width / step + 1, rows = depth / step + 1
+export const ceiling = new Float32Array(columns * rows)
+export const crown = new Float32Array(columns * rows)
+
+for (let j = 0; j < rows; j++) {
+  for (let i = 0; i < columns; i++) {
+    const x = west + i*step, z = north + j*step
+    let span = -Infinity
+    for (const [a,b,c,d,r] of passages) {
+      const u = c-a, v = d-b
+      const t = Math.max(0, Math.min(1, ((x-a)*u + (z-b)*v) / (u*u + v*v)))
+      span = Math.max(span, r - Math.hypot(x-a-u*t, z-b-v*t))
+    }
+    const rough = .52*Math.sin(.81*x+.4*z) + .49*Math.cos(.64*z-.35*x)
+      + .21*Math.sin(2.1*x+1.32*z) + .12*Math.cos(4*z-x)
+    const edge = Math.min(x-west, west+width-x, z-north, north+depth-z)
+    const floor = floorAt(x,z)
+    const top = -1.65 + rough*.52 + .46*Math.sin(x*.46+z*.23)
+    const wall = smooth((span + 1.6 + rough) / 4.3)
+    const roof = floor - 2 + wall * (-4.35 + rough*.82 - floor + 2)
+    const rim = smooth(edge / (3 + .72*rough))
+    const k = j*columns + i
+    ceiling[k] = roof
+    crown[k] = roof + rim*(top - roof)
+    // A shaft has no solid rock through its centre. Both skins meet at
+    // its weathered lip and the renderer leaves the open cells out.
+    for (const [cx,cz,r] of skylights) {
+      const aperture = Math.hypot(x-cx,z-cz) - r + .34*rough
+      if (aperture > 1.2) continue
+      ceiling[k] += (1 - smooth(aperture / 1.2)) * (top - roof)
+      if (aperture <= 0) ceiling[k] = crown[k]
+    }
+  }
+}
+
+// Interpolate on the same diagonal as the indexed triangles in the renderer.
+export function heightAt(values: Float32Array, x: number, z: number) {
+  const u = (x-west)/step, v = (z-north)/step
+  if (u < 0 || v < 0 || u >= columns-1 || v >= rows-1) return -Infinity
+  const i = Math.floor(u), j = Math.floor(v), k = i + columns*j
+  const a = u-i, b = v-j
+  return a+b <= 1 ? values[k]*(1-a-b) + values[k+1]*a + values[k+columns]*b
+    : values[k+columns+1]*(a+b-1) + values[k+columns]*(1-a) + values[k+1]*(1-b)
+}
+
+export function shelter(x: number, y: number, z: number) {
+  if (x < west || x >= west+width || z < north || z >= north+depth || y > -1) return 0
+  return smooth((x-west)/12)*smooth((-1-y)/4)*smooth(heightAt(crown,x,z) - heightAt(ceiling,x,z))
+}
+
 function makeReef() {
   const reef = [
-    outcrop(-4.6, -3.3, 2.3, 1.45, 2.6),
-    outcrop(4.5, -5.7, 2.15, 1.35, 2.7),
-    outcrop(-7.6, -7.8, 3.5, 4.3, 3.2),
-    outcrop(-7.6, -12.9, 3.25, 4.65, 4.6),
-    outcrop(5.6, -10.6, 3.9, 4.9, 4.3),
-    outcrop(5.3, -15.7, 3.4, 5.3, 3.9),
-    outcrop(-8.8, -17.3, 4.2, 6.9, 4.1),
-    outcrop(-2.15, -2.55, .93, .87, .92),
-    outcrop(2.7, -3.35, .96, 1.33, 1.2),
+    outcrop(-4.6,-3.3,2.3,1.45,2.6), outcrop(4.5,-5.7,2.15,1.35,2.7),
+    outcrop(-7.6,-7.8,3.5,4.3,3.2), outcrop(-9,-13,3.25,4.65,4.6),
+    outcrop(-2.15,-2.55,.93,.87,.92), outcrop(2.7,-3.35,.96,1.33,1.2),
+    outcrop(14,-11,3.8,6.5,3.6), outcrop(15,1,4.3,5.4,3.4),
   ]
-  // Overlapping rock bridges form a continuous ceiling. These participate
-  // in the same contact and orbit-camera tests as the surrounding reef.
-  reef.push(
-    { x: -1.1, y: -2.37, z: -9.6, rx: 7.2, ry: 2.05, rz: 3.1 },
-    { x: -2.0, y: -2.15, z: -14, rx: 8.7, ry: 2.13, rz: 4.8 },
-    { x: -1, y: -2.02, z: -28, rx: 15.5, ry: 1.92, rz: 15.8 },
-    outcrop(-7.6, -24, 1.6, 5.1, 1.8), outcrop(5.8, -29, 1.9, 6.4, 1.6),
-    outcrop(-3.6, -34, 2.8, 3.7, 2.2), outcrop(5.7, -20, 2.7, 3.2, 3.1),
-  )
   const random = randomSequence(4607)
-  for (let i = 0; i < 23; i++) {
-    const a = i * 2 * Math.PI / 26 + .49
-    reef.push(outcrop(-1 + 14.8 * Math.sin(a), -29 + 14.7 * Math.cos(a),
-      3.1 + 1.6 * random(), 5.6 + 1.2 * random(), 3.6 + 1.7 * random()))
+  for (let i = 0; i < 300; i++) {
+    const angle = random()*Math.PI*2, radius = 10 + 112*random()
+    const x = radius*Math.cos(angle), z = radius*Math.sin(angle)
+    if (nearWreck(x,z) || (x > 7 && z > -48 && z < 39) || (Math.abs(x) < 7 && z < 0)) continue
+    const size = 1 + 3.1*random()
+    reef.push(outcrop(x,z,size,size*(.5+random()),size*(.65+random()*.5)))
   }
-  for (let i = 0; i < 105; i++) {
-    const angle = random() * Math.PI * 2
-    const radius = Math.sqrt(100 + 1720 * random())
-    const x = radius * Math.cos(angle)
-    const z = radius * Math.sin(angle)
-    if (Math.abs(x) < 18 && z < 0) continue
-    const size = 1 + 2.85 * random()
-    reef.push(outcrop(x, z, size, size * (0.5 + random()), size * (0.65 + random() * 0.5)))
+  // Columns, scree, and broken spurs divide the galleries.
+  for (const [x,z,h,r] of [[34,1,12,2.4],[42,-10,13,2.7],[60,-29,21,2.6],
+    [67,-20,20,2.4],[59,22,15,1.7],[54,10,11,1.8],[80,-11,14,2.5],
+    [84,0,16,3.2],[100,-14,12,1.7],[108,-5,15,2]]) {
+    reef.push(outcrop(x,z,r,h,r*1.2))
+  }
+  for (let i=0; i<180; i++) {
+    const x = 24 + random()*92, z = -38 + random()*68
+    const gap = heightAt(ceiling,x,z) - floorAt(x,z)
+    if (gap < 1 || gap > 9) continue
+    const r = .45 + random()*1.8
+    reef.push(outcrop(x,z,r,r*(.5+random()),r*1.3))
   }
   return reef
 }
-
-// Centre, radius and stone thickness of the drowned observatory's meridian.
-export const meridian = { x: -1.65, y: -8.92, z: -24, radius: 4.43, tube: .23 }
-
-export const relics = [
-  { x: -3.4, z: -13, name: 'The bathysquawk' },
-  { x: 3, z: -21, name: 'Player two' },
-  { x: -7, z: -31, name: 'The last keeper' },
-].map(site => ({ ...site, y: floorAt(site.x, site.z) + 1.04 }))
-
-const plinths = relics.map(({ x, z }) => outcrop(x, z, .89, .93, .78))
-export const rocks = [...makeReef(), ...plinths]
-export function isPlinth(rock: typeof rocks[number]) { return plinths.includes(rock) }
-export function nearRelic(x: number, z: number) {
-  return relics.some(site => (site.x - x)**2 + (site.z - z)**2 < 2.4)
-}
+export const rocks = makeReef()

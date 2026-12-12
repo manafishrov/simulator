@@ -1,14 +1,14 @@
 import * as THREE from 'three'
-import { createCamera } from './camera'
+import { cameraFrame, createCamera } from './camera'
 import { createCapture } from './capture'
-import { createRelics } from './discoveries'
-import { createGrotto } from './grotto'
+import { createLog } from './discoveries'
+import { createWrecks } from './wrecks'
 import { createHud } from './hud'
 import { addJellies } from './jellies'
 import { createLaunch } from './launch'
 import { createLens } from './lens'
 import { createMusic } from './music'
-import { createOcean } from './ocean'
+import { createOcean, wetMaterial } from './ocean'
 import { Simulation } from './physics'
 import { createTether } from './tether'
 
@@ -40,15 +40,16 @@ function start() {
   scene.add(lamp, lamp.target)
   const media = createCapture(canvas, notify)
   const hud = createHud(sim, media)
+  const fit = cameraFrame(canvas, document.querySelector('[data-camera-frame]')!)
   const music = createMusic()
   window.addEventListener('pointerdown', music.unlock)
   window.addEventListener('keydown', music.unlock, true)
 
-  const grotto = createGrotto(scene)
-  const relics = createRelics(scene, (name, count) => {
+  const models = createWrecks(scene, wetMaterial(ocean.uniforms,'wreck'), sim.wrecks, wetMaterial(ocean.uniforms,'airframe'))
+  const observe = createLog(models, (name, count) => {
     music.chime(count)
-    notify(count === 3 ? name + ' · 3/3 · A golden ray stirs beyond the ring' : name + ' · ' + count + '/3')
-    document.getElementById('finds')!.textContent = count + ' / 3'
+    notify(name + ' · ' + count + ' / ' + models.length)
+    document.getElementById('finds')!.textContent = count + ' / ' + models.length
   })
   const launch = createLaunch(scene, sim, ocean.uniforms.swell.value, music.plunge)
   document.getElementById('replay')!.onclick = () => {
@@ -68,7 +69,13 @@ function start() {
     } catch (error) {
       console.error(error)
       hud.pilot = true
-      if (launch.active) launch.done()
+      if (launch.active) {
+        const button = document.querySelector<HTMLButtonElement>('#deploy')!
+        button.textContent = 'Reload model'
+        button.disabled = false
+        button.onclick = () => location.reload()
+        return
+      }
       notify('Could not load the exterior model. Press C to try again.')
     } finally {
       dirty = true
@@ -83,12 +90,15 @@ function start() {
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas
     if (!width || !height) return
-    const scale = Math.min(devicePixelRatio, 1.6, Math.sqrt(2_200_000 / (width * height)))
+    const scale = Math.min(devicePixelRatio, 1.6, Math.sqrt((1440 * 1080) / (width * height)))
     renderer.setDrawingBufferSize(width, height, scale * quality)
     dirty = true
   }
   resize()
-  new ResizeObserver(resize).observe(canvas)
+  // During the short dolly, reframe the existing buffer each frame.
+  // Allocate the final native buffer once the camera has settled.
+  new ResizeObserver(() => { if (!launch.active) resize() }).observe(canvas)
+  window.addEventListener('resize', resize)
   let frameCount = 0
   let frameTime = 0
   function sampleFrame(seconds: number) {
@@ -97,8 +107,9 @@ function start() {
     frameCount++
     if (frameTime < 2) return
     const fps = frameCount / frameTime
-    if (fps < 38 && quality > 0.65) {
-      quality = Math.max(0.65, quality - 0.15)
+    const minimum = fps < 26 ? .5 : .65
+    if (fps < 38 && quality > minimum) {
+      quality = Math.max(minimum, quality - 0.15)
       resize()
     }
     frameCount = frameTime = 0
@@ -106,6 +117,7 @@ function start() {
 
   let last = performance.now()
   let lastHud = 0
+  let nextSurvey = 0
   let remainder = 0
   let version = hud.resetVersion
   document.addEventListener('visibilitychange', () => { last = performance.now() })
@@ -116,14 +128,17 @@ function start() {
   }
   canvas.addEventListener('pointermove', event => { if (event.buttons) invalidate() })
 
-  function draw(camera: THREE.PerspectiveCamera, glass: THREE.Vector3, time: number, onboard: boolean) {
+  function draw(camera: THREE.PerspectiveCamera, glass: THREE.Vector3, time: number, onboard: boolean, light = 1) {
     tether(camera)
-    lamp.intensity = hud.lights && (onboard || !launch.active) ? 32 : 0
+    lamp.intensity = hud.lights ? 32 * light : 0
     lamp.position.set(0, 0, -0.18).applyQuaternion(sim.orientation).add(sim.position)
     lamp.target.position.set(0, -0.26, -1.18).applyQuaternion(sim.orientation).add(sim.position)
     ocean.update(time, camera, sim.currentSpeed)
-    const found = relics(time, camera, onboard && !launch.active && !hud.paused)
-    grotto(time, camera.position, found, canvas.height)
+    for (const mesh of models) mesh.visible = mesh.geometry.boundingSphere!.distanceToPoint(camera.position) < 30
+    if (onboard && !launch.active && !hud.paused && sim.time >= nextSurvey) {
+      observe(camera)
+      nextSurvey = sim.time + .1
+    }
     // The tracking camera follows the ROV through the surface after impact.
     render(scene, camera, glass, time, onboard || (launch.active && glass.y < .14))
   }
@@ -133,19 +148,21 @@ function start() {
       version = hud.resetVersion
       view.center()
       remainder = 0
+      nextSurvey = 0
       last = now
     }
     const seconds = Math.min(0.15, Math.max(0, now - last) / 1000)
     last = now
     if (launch.active) {
-      const shot = launch.update(seconds, canvas.clientWidth / canvas.clientHeight)
+      const shot = launch.update(seconds, fit)
       if (shot) {
         music.update(hud.music, false, Math.max(0, -sim.position.y), 0)
         exterior?.(sim, seconds, shot.onboard)
-        draw(shot.camera, shot.eye, shot.time, shot.onboard)
+        draw(shot.camera, shot.eye, shot.time, shot.onboard, shot.approach)
         requestAnimationFrame(frame)
         return
       }
+      resize()
     }
     const before = sim.time
     if (!hud.paused) {
@@ -165,9 +182,9 @@ function start() {
     if (!hud.paused || dirty) {
       if (!hud.pilot && !exterior && !loading) void loadExterior()
       const onboard = hud.pilot || !exterior
-      view.update(sim, onboard)
+      view.update(sim, onboard, fit(onboard ? 1 : 0))
       exterior?.(sim, sim.time - before, hud.pilot)
-      draw(view.camera, view.glass, sim.time, onboard)
+      draw(view.camera, view.glass, sim.worldTime, onboard)
       media.afterRender()
       dirty = false
     }
