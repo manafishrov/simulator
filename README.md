@@ -1,6 +1,7 @@
 # Manafish ROV simulator
 
-Practice piloting the eight-thruster Manafish through a kelp channel in a browser.
+Pilot the eight-thruster Manafish through a kelp channel and into the Bellmouth,
+a fictional cavern in the Norwegian Sea.
 The simulator runs locally with WebGL 2 and WebAssembly. It has no connection to an ROV or the
 desktop app.
 
@@ -18,12 +19,23 @@ Open the local URL printed by Vite. Run `npm test` for control, physics and layo
 
 ## First dive
 
-You start at 6 m looking through the onboard camera. Both holds are off.
+Select **Launch ROV** or press **Enter** to release Manafish into the swell.
+The drop and camera moves are scripted. Control passes to you at 6 m through
+the onboard camera with both holds off. **Esc** or **Skip intro** takes you
+straight there. Choose **Replay launch** in Settings to watch the drop again.
+
 Watch the current carry you past the kelp, then press **U** to level the ROV
 and **O** to hold depth. You can still drift sideways. Try holding position
 beside a rock using short bursts of thrust.
 
-Hold **Space** to surface. Waves can wash over the lens as the ROV bobs.
+To find the cave, engage **U** and **O** as soon as the instruments appear,
+then hold **W** and follow the turquoise lights under the rock bridge.
+The current eases inside. Look below the amber sparks and approach with the
+onboard camera. Each of the three finds lights part of the ring. Check
+**Discoveries** in Settings for progress. Finds survive resets and replays
+until you reload the page.
+
+In open water, hold **Space** to surface. Waves can wash over the lens as the ROV bobs.
 Water drains off the glass and leaves beads that refract the view. Hold
 **Left Shift** to dive again. Photos and recordings include the wet lens.
 
@@ -101,7 +113,7 @@ produce simulated motion even when those motor commands cancel.
 
 - The exterior and icon come from Manafish app revision `3ab4d3c`
   (`public/manafish.glb` and `src-tauri/icons/64x64.png`). The simulator loads
-  the model only in chase view. Its mesh was simplified with glTF Transform
+  the model for the launch and exterior camera. Its mesh was simplified with glTF Transform
   4.5.1 and Meshoptimizer 1.3.0 (`simplify` with ratio 0.25 and error 0.002,
   then `meshopt`). All 207 model nodes and the eight moving rotors are preserved.
 - The camera feed fills the window. The overlay uses the app’s
@@ -122,9 +134,11 @@ produce simulated motion even when those motor commands cancel.
   by Greg Zaal and Jarod Guest (CC0). The panorama combines its upper hemisphere
   with a procedurally generated coastline. The distant mountains are scenery.
 - Drag depends on velocity relative to the local water in each body axis.
-  The flow field combines vertical shear and moving eddies. A 40-segment line
+  The flow field combines vertical shear, moving eddies and shelter inside the
+  cave. A 56-segment line
   experiences drag and buoyancy and pulls at a fitting on the top center rail.
-  The surface endpoint is fixed, and an automatic reel pays out up to 32 m.
+  The surface endpoint is fixed. The simulated reel pays out up to 58 m
+  to reach the far side of the basin.
   Turning toward the anchor can bring the cable into the onboard camera view.
 - Effective mass (5.8 kg), drag, buoyancy, thrust and tether
   properties are estimates. The site uses simplified collision shapes. The
@@ -133,7 +147,9 @@ produce simulated motion even when those motor commands cancel.
 
 The simulation and controls are independent of the scene. The seafloor and rock
 positions live in `src/terrain.ts`, shared by contact detection and rendering.
-The water and marine life are in `src/ocean.ts` and `src/jellies.ts`.
+The water and marine life are in `src/ocean.ts`, `src/jellies.ts` and
+`src/grotto.ts`. The launch sequence and hidden objects are in `src/launch.ts`
+and `src/discoveries.ts`.
 
 ## License
 

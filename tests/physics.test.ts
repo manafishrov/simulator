@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { Line3, Vector3 } from 'three'
-import { flowAt, Simulation } from '../src/physics.ts'
+import { flowAt, maxLine, Simulation } from '../src/physics.ts'
 import { floorAt, rockRadius, rocks } from '../src/terrain.ts'
 
 function near(actual: number, expected: number, tolerance = 0.005) {
@@ -144,13 +144,13 @@ describe('water and tether', () => {
     const anchor = new Vector3(-5, 0, 8)
     const initial = sim.payout
     sim.depthHold = sim.stabilized = true
-    advance(sim, 35, [1])
+    advance(sim, 62, [1, 1])
     const connector = new Vector3(0, 0.068, 0).applyQuaternion(sim.orientation).add(sim.position)
     assert(sim.tether[0].distanceTo(connector) < 1e-8)
     assert(sim.tether.at(-1)?.equals(anchor))
     assert(sim.payout > initial)
-    near(sim.payout, 32)
-    near(connector.distanceTo(anchor), 32)
+    near(sim.payout, maxLine)
+    near(connector.distanceTo(anchor), maxLine)
     assert(sim.tension > 10)
     assert(sim.velocity.length() < 0.1)
   })

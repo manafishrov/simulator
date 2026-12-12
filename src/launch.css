@@ -1,0 +1,83 @@
+#launch {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  color: #f6fcff;
+  font: 500 15px 'Geist Variable', system-ui, sans-serif;
+  --gutter: max(6vw, 24px);
+  --base: max(8vh, 30px);
+  user-select: none;
+  background: linear-gradient(0deg, #000f1fc9, transparent 52%),
+    linear-gradient(90deg, #041729aa, #03223730 58%, transparent 86%);
+}
+#launch[hidden] { display: none; }
+#launch button {
+  font: inherit;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  color: inherit;
+  background: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+#launch button:focus-visible { outline: 3px solid white; outline-offset: 4px; }
+#launch .brand, #launch .location {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  font-size: clamp(10px, 1vw, 13px);
+  font-weight: 650;
+}
+#launch .brand { position: absolute; top: var(--base); left: var(--gutter); }
+#launch .brand img { width: 33px; }
+#launch .location::before { content: ''; width: 36px; height: 2px; background: #ffc16c; }
+#launch .titles { position: absolute; left: var(--gutter); bottom: var(--base); }
+#launch h1 {
+  font-size: clamp(48px, min(10.2vw, 17vh), 172px);
+  font-weight: 640;
+  line-height: 1;
+  letter-spacing: -.072em;
+  margin: .14em 0 .33em -.052em;
+}
+#launch #deploy {
+  font-weight: 650;
+  color: #101e28;
+  background: #ffc16c;
+  padding: 15px 23px;
+  border-radius: 7px;
+  transition: background .15s;
+}
+#launch #deploy:hover { background: #ffda9f; }
+#launch #deploy:disabled { opacity: .6; cursor: progress; }
+#launch #deploy svg { width: 19px; height: 19px; }
+#launch #skip {
+  position: absolute;
+  right: var(--gutter);
+  bottom: var(--base);
+  padding: 14px 0 14px 12px;
+  text-shadow: 0 1px 5px #0008;
+  font-size: 14px;
+}
+#launch #skip:hover { text-decoration: underline; }
+#launch .brand, #launch .titles { transition: opacity .35s, transform .45s; }
+#launch.rolling { background: none; }
+#launch.rolling :is(.brand,.titles) { opacity: 0; pointer-events: none; transform: translateY(16px); }
+#launch.rolling #skip { opacity: .72; }
+#launch.rolling::before, #launch.rolling::after {
+  content: ''; position: absolute; left: 0; right: 0; height: min(5vh, 4vw); background: #02070d;
+}
+#launch.rolling::after { bottom: 0; }
+#hud[inert] { visibility: hidden; }
+@media (max-aspect-ratio: 1/1) {
+  #launch { --base: max(6vh, 24px); background: linear-gradient(0deg,#021321ed,transparent 56%,#07192d33 80%,#07192d88); }
+  #launch h1 { font-size: 17vw; }
+}
+@media (max-height: 460px) {
+  #launch { --base: 22px; }
+  #launch .brand img { width: 24px; }
+  #launch #deploy { padding: 11px 18px; }
+}

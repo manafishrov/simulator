@@ -170,7 +170,31 @@ function score(ctx: AudioContext) {
     index = (index + 1) % progression.length
     next += 4 * beat
   }
-  return { master, tone, rhythm, schedule }
+  function plunge() {
+    const start = ctx.currentTime
+    const noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 1.85), ctx.sampleRate)
+    const samples = noise.getChannelData(0)
+    for (let i = 0; i < samples.length; i++) {
+      const t = i / ctx.sampleRate
+      samples[i] = (Math.random()*2-1) * Math.min(1,t*55) * Math.exp(-t*2.75)
+    }
+    const splash = ctx.createBufferSource()
+    splash.buffer = noise
+    const filter = ctx.createBiquadFilter()
+    filter.frequency.setValueAtTime(5400, start)
+    filter.frequency.exponentialRampToValueAtTime(145, start + .61)
+    splash.connect(filter).connect(tone)
+    splash.start()
+    voice(start, 31, bass, .28, .025, 1.3, 0, keys)
+    for (let i = 0; i < 31; i++) {
+      voice(start+.16+Math.random()*1.26, 54+Math.random()*31, bell, .013, .004, .1, Math.sin(i), keys)
+    }
+  }
+  function chime(found: number) {
+    const notes = found === 3 ? [62,69,76,77,81,88] : [62,69,74+found*2]
+    notes.forEach((n,i) => voice(ctx.currentTime+i*.16, n, bell, .13, .012, 2.1, 0, keys))
+  }
+  return { master, tone, rhythm, schedule, plunge, chime }
 }
 
 export function createMusic() {
@@ -200,6 +224,8 @@ export function createMusic() {
 
   document.addEventListener('visibilitychange', sync)
   return {
+    plunge() { if (playing) track?.plunge() },
+    chime(found: number) { if (playing) track?.chime(found) },
     unlock() {
       if (!ctx && window.AudioContext) {
         ctx = new AudioContext({ latencyHint: 'playback' })

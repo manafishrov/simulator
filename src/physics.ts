@@ -1,7 +1,7 @@
 import { MathUtils, Quaternion, Vector3 } from 'three'
 import { Controller } from './controller.ts'
 import { surfaceAt } from './waves.ts'
-import { floorAt, rocks } from './terrain.ts'
+import { floorAt, meridian, rocks } from './terrain.ts'
 
 const { clamp, RAD2DEG } = MathUtils
 const anchor = new Vector3(-5, 0, 8)
@@ -10,8 +10,8 @@ const anchor = new Vector3(-5, 0, 8)
 export const connector = new Vector3(0, 0.068, 0)
 const hullRadii = new Vector3(0.19, 0.056, 0.185)
 const up = new Vector3(0, 1, 0)
-const maxLine = 32
-const segments = 40
+export const maxLine = 58
+const segments = 56
 const effectiveMass = 5.8
 
 // World axes are east, up, south. A sheared cross-current carries two travelling
@@ -25,7 +25,8 @@ export function flowAt(x: number, y: number, z: number, time: number, speed: num
     -shear * (1 + 0.34 * Math.sin(a) * Math.cos(b)) + 0.06 * Math.sin(c),
     0.07 * Math.sin(a + b) * Math.sin(y * 0.37),
     shear * (0.32 + 0.34 * Math.cos(a) * Math.sin(b)) - 0.12 * Math.sin(c),
-  ).multiplyScalar(speed)
+  ).multiplyScalar(speed * (1 - .8 * MathUtils.smoothstep(-z, 7, 17)
+    * (1 - MathUtils.smoothstep(Math.abs(x + 1), 11, 16)) * (1 - MathUtils.smoothstep(y, -4, -2))))
 }
 
 const normal = new Vector3()
@@ -39,12 +40,29 @@ function collide(p: Vector3, radius: number, velocity?: Vector3) {
     const z = (p.z - rock.z) / (rock.rz + radius)
     const r2 = x * x + y * y + z * z
     if (r2 >= 1) continue
-    const scale = 1 / Math.sqrt(r2 || 1)
-    p.set(rock.x + x * scale * (rock.rx + radius), rock.y + y * scale * (rock.ry + radius),
-      rock.z + z * scale * (rock.rz + radius))
-    if (velocity) {
-      normal.set(x / (rock.rx + radius), y / (rock.ry + radius), z / (rock.rz + radius)).normalize()
-      velocity.addScaledVector(normal, -Math.min(0, normal.dot(velocity)))
+    // Correct along the local surface normal. Projecting radially from
+    // the centre of a broad ceiling can fling the line sideways into a wall.
+    normal.set(x / (rock.rx + radius), y / (rock.ry + radius), z / (rock.rz + radius))
+    const gradient = normal.length()
+    if (!gradient) continue
+    normal.divideScalar(gradient)
+    const curvature = (normal.x / (rock.rx + radius)) ** 2
+      + (normal.y / (rock.ry + radius)) ** 2 + (normal.z / (rock.rz + radius)) ** 2
+    const gap = (1 - r2) / (gradient + Math.sqrt(gradient ** 2 + curvature * (1 - r2)))
+    p.addScaledVector(normal, gap)
+    if (velocity) velocity.addScaledVector(normal, -Math.min(0, normal.dot(velocity)))
+  }
+  const ring = meridian
+  if (Math.abs(p.z - ring.z) < ring.tube + radius) {
+    const x = p.x - ring.x, y = p.y - ring.y
+    const radial = Math.hypot(x, y)
+    const gap = Math.hypot(radial - ring.radius, p.z - ring.z)
+    if (gap < ring.tube + radius) {
+      const scale = 1 - ring.radius / radial
+      normal.set(x * scale, y * scale, p.z - ring.z).normalize()
+      if (gap === 0) normal.set(0, 0, 1)
+      p.addScaledVector(normal, ring.tube + radius - gap)
+      if (velocity) velocity.addScaledVector(normal, -Math.min(0, normal.dot(velocity)))
     }
   }
   const bottom = floorAt(p.x, p.z) + radius
@@ -89,7 +107,9 @@ class Cable {
   step(dt: number, time: number, speed: number, hull: Vector3, attitude: Quaternion, inverse: Quaternion) {
     const { nodes, delta, previous, water, tangent } = this
     const distance = nodes[0].distanceTo(anchor)
-    const target = clamp(distance + 1.05, 2, maxLine)
+    // Pay out extra line for the bend under the lip of the cave.
+    const bend = clamp((-hull.z - 7) / 9, 0, 1)
+    const target = clamp(distance + 1.05 + 3.2 * bend, 2, maxLine)
     this.payout += clamp(target - this.payout, -0.65 * dt, 2 * dt)
     const rest = this.payout / segments
     previous[0].copy(nodes[0])

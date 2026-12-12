@@ -1,0 +1,226 @@
+import * as T from 'three'
+import { connector, type Simulation } from './physics'
+import { randomSequence } from './terrain'
+import { surfaceAt } from './waves'
+import './launch.css'
+
+const impact = 1.16
+const finish = impact + 5.8
+const smooth = T.MathUtils.smoothstep
+
+// The first spray follows ballistic arcs. The second cloud is air entrained
+// by the falling frame, slowing in water and rising back into the swell.
+function splash(scene: T.Scene, swell: T.Texture) {
+  const random = randomSequence(270)
+  const count = 2100
+  const geometry = new T.BufferGeometry()
+  const positions = new T.Float32BufferAttribute(new Float32Array(count * 3), 3)
+  for (let i = 0; i < count; i++) positions.setXYZ(i, random(), random(), random())
+  geometry.setAttribute('position', positions)
+  const elapsed = { value: -1 }
+  const particles = new T.Points(geometry, new T.ShaderMaterial({
+    uniforms: { elapsed }, transparent: true, depthWrite: false,
+    vertexShader: `
+      uniform float elapsed;
+      varying float fade;
+      void main() {
+        vec2 dir = vec2(cos(position.x*6.2832),sin(position.x*6.2832));
+        float f = position.y, s = position.z;
+        float t = max(0., elapsed - .09*s);
+        vec3 p;
+        if (gl_VertexID < 1180) {
+          p.xz = dir * (.12 + .09*f + t*(.3+s));
+          p.y = t*(.38 + 2.48*f) - 4.905*t*t;
+          fade = smoothstep(-.09,.01,p.y) * (1.-smoothstep(.19,.64,t));
+        } else {
+          p.xz = dir * (.06 + .16*s + .12*t*f + .026*sin(13.*t+s*80.));
+          p.y = -(1.-exp(-3.*t))*(.27 + f*1.75) + (.15+s*.49)*t;
+          fade = smoothstep(.0,.16,t)*(1.-smoothstep(-.08,.0,p.y))*(1.-smoothstep(1.25,2.7,t));
+        }
+        vec4 eye = modelViewMatrix * vec4(p,1.);
+        gl_Position = projectionMatrix * eye;
+        gl_PointSize = clamp((1.8+8.*s*s)/max(.05,-eye.z),1.,48.);
+      }`,
+    fragmentShader: `
+      varying float fade;
+      void main() {
+        vec2 p = gl_PointCoord-.5;
+        float d = length(p);
+        float gleam = exp(-110.*dot(p+vec2(.19,.21),p+vec2(.19,.21)));
+        float rim = smoothstep(.22,.45,d);
+        gl_FragColor = vec4(.72+gleam,.91,1.,fade*(.17+.48*rim+.82*gleam)*(1.-smoothstep(.39,.5,d)));
+      }`,
+  }))
+  particles.frustumCulled = false
+  particles.renderOrder = 11
+  scene.add(particles)
+  const foam = new T.Mesh(new T.PlaneGeometry(1,1,224,16), new T.ShaderMaterial({
+    uniforms: { elapsed, swell: { value: swell } }, transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true,
+    vertexShader: `
+      uniform float elapsed;
+      uniform sampler2D swell;
+      varying vec2 sheet;
+      varying float opacity;
+      void main() {
+        float a = uv.x*6.283185, t = max(0.,elapsed);
+        sheet = uv * vec2(4.,.55);
+        float ripple = texture2D(swell,sheet*.5).r-.5;
+        float tooth = .58+.09*cos(7.*a)+.076*sin(15.*a)+.26*ripple;
+        float lip = max(.0, t*(2.61*tooth-4.905*t));
+        float r = .08 + t*(.74+.09*cos(5.*a)) + uv.y*.16 + lip*uv.y*.27 + .048*ripple;
+        vec3 p = vec3(cos(a)*r, lip*uv.y*uv.y + .023*ripple + .006, sin(a)*r);
+        opacity = (.64+.22*uv.y)*(1.-smoothstep(.21,.48,t));
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader: `
+      uniform sampler2D swell;
+      uniform float elapsed;
+      varying vec2 sheet;
+      varying float opacity;
+      void main() {
+        vec2 uv = sheet - vec2(0.,elapsed*.39);
+        vec3 fleck = texture2D(swell,uv).rgb;
+        float foam = texture2D(swell,uv*2.+.06*fleck.rb).r;
+        float edge = smoothstep(.23,.55,sheet.y);
+        float film = smoothstep(.12,.61,.36*fleck.r+.59*foam+.25*fleck.b-.38*edge);
+        vec3 color = mix(vec3(.28,.65,.74),vec3(.97,1.,1.),foam+.35*fleck.b);
+        gl_FragColor = vec4(color,opacity*film);
+      }`,
+  }))
+  foam.renderOrder = 11
+  scene.add(foam)
+  return (age: number, height = 0) => {
+    foam.visible = age >= 0 && age < .65
+    foam.position.y = height
+    particles.position.y = height
+    particles.visible = age >= 0 && age < 2.7
+    elapsed.value = age
+  }
+}
+
+export function createLaunch(scene: T.Scene, sim: Simulation, swell: T.Texture, onImpact: () => void) {
+  const hud = document.getElementById('hud')!
+  const title = document.createElement('section')
+  title.id = 'launch'
+  title.innerHTML = `
+    <div class="brand"><img src="/icon.png" alt="">ROV Simulator</div>
+    <div class="titles">
+      <div class="location">The Bellmouth &nbsp; / &nbsp; Norwegian Sea</div>
+      <h1>Manafish</h1>
+      <button id="deploy" disabled>Launch ROV
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M12 3v17m-7-7 7 7 7-7"/>
+        </svg>
+      </button>
+    </div>
+    <button id="skip">Skip intro &nbsp; ⏭</button>`
+  document.body.append(title)
+  const deploy = title.querySelector<HTMLButtonElement>('#deploy')!
+  const skip = title.querySelector<HTMLButtonElement>('#skip')!
+  const spray = splash(scene, swell)
+  const camera = new T.PerspectiveCamera(46, 1, .015, 95)
+  let rolling = false, elapsed = 0, waterTime = 0
+  const eye = new T.Vector3()
+  const attachment = new T.Vector3()
+
+  function show() {
+    hud.inert = true
+    title.hidden = false
+    rolling = false
+    elapsed = 0
+    title.classList.remove('rolling')
+    deploy.inert = false
+    spray(-1)
+  }
+  function done() {
+    title.hidden = true
+    hud.inert = false
+    spray(-1)
+    sim.reset()
+  }
+  function start() {
+    if (deploy.disabled || rolling) return
+    rolling = true
+    title.classList.add('rolling')
+    deploy.inert = true
+  }
+  deploy.onclick = start
+  skip.onclick = done
+  window.addEventListener('keydown', event => {
+    if (title.hidden || event.altKey || event.ctrlKey || event.metaKey || event.code === 'Tab') return
+    event.stopImmediatePropagation()
+    if (event.repeat) return
+    if (event.code === 'Escape') done()
+    if (event.code === 'Enter' || event.code === 'Space') {
+      event.preventDefault()
+      if (rolling || event.target === skip) done()
+      else start()
+    }
+  }, true)
+  show()
+
+  function update(dt: number, aspect: number) {
+    const previous = elapsed
+    if (rolling) elapsed += dt
+    if (elapsed >= finish) {
+      done()
+      return
+    }
+    waterTime += dt
+    const age = elapsed - impact
+    const portrait = 1 - smooth(aspect, .85, 1.22)
+    const pan = smooth(elapsed, 0, 1.2)
+    const turn = smooth(age, -.14, 3.76)
+    const settle = smooth(age, 2.8, 5.8)
+    const clock = waterTime
+    const height = surfaceAt(0, 0, clock)
+    const hanging = .94 + .023 * Math.sin(clock*1.16)
+    const fall = Math.max(0, age + .44)
+    const depth = .67*(1 - Math.exp(-4.6*Math.max(0, age))) + 5.33*(1 - (1-Math.max(0, age)/5.8)**1.48)
+    sim.position.set(0, age < 0 ? T.MathUtils.lerp(hanging, height, (fall/.44)**2)
+      : height * (1-smooth(age,0,.45)) - depth, 0)
+    const sway = Math.sin(clock*.81)
+    sim.orientation.setFromEuler(new T.Euler((1-settle) * (.048*sway - .19*Math.exp(-Math.abs(age)*1.8)),
+      (1-settle)*(.096*sway+.14*turn), (1-settle)*(.043*Math.sin(clock*1.27)+.17*Math.sin(age*5)*Math.exp(-Math.abs(age)*1.7))))
+    sim.thrusters.fill(0)
+    for (let i = 2; i <= 5; i++) sim.thrusters[i] = .24 * smooth(age,.1,.62) * (1-settle)
+    attachment.copy(connector).applyQuaternion(sim.orientation).add(sim.position)
+    for (let i = 0; i < sim.tether.length; i++) {
+      const t = i / (sim.tether.length-1)
+      sim.tether[i].copy(attachment)
+      sim.tether[i].y += (3+depth)*t
+      sim.tether[i].x += t*t*(-1.1-2*turn) + .055*t*sway
+      sim.tether[i].z += t*(.16 + 2.7*turn)
+    }
+    spray(age, height)
+    if (previous < impact && elapsed >= impact) onImpact()
+
+    camera.aspect = aspect
+    camera.fov = 44 + 15*pan + portrait*8
+    camera.updateProjectionMatrix()
+    const onboard = age >= 3.52
+    eye.set(0,0,-.144).applyQuaternion(sim.orientation).add(sim.position)
+    if (onboard) {
+      camera.quaternion.copy(sim.orientation)
+      camera.position.copy(eye)
+      camera.translateZ(camera.near)
+      camera.rotateX(-.19*(1-settle))
+      camera.fov = 71
+      camera.updateProjectionMatrix()
+    } else {
+      const angle = .7 + .09*sway + 2.77*turn
+      const radius = (.76 + .62*pan - .69*turn) * Math.max(1, .71/aspect)
+      camera.position.set(Math.sin(angle)*radius, sim.position.y + .16 + pan*.21 - turn*.24, -Math.cos(angle)*radius)
+      // Hold the lens above the impact for the crown, then follow the hull.
+      const delay = smooth(age,-.26,.24)*(1-smooth(age,.24,.92))
+      camera.position.y += delay*.83
+      camera.lookAt(0,sim.position.y+delay*.54,0)
+      camera.translateX(-(1-pan)*radius*aspect*.142*(1-portrait))
+      camera.translateY(-(1-pan)*radius*portrait*.16)
+    }
+    // Cut to the pilot on a pre-roll of the simulation clock. The water,
+    // lighting and wildlife keep moving continuously as the controls unlock.
+    return { camera, eye: onboard ? eye : camera.position, onboard, time: onboard ? elapsed - finish : clock }
+  }
+  return { update, show, done, ready() { deploy.disabled = false }, get active() { return !title.hidden } }
+}

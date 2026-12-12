@@ -3,7 +3,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createSurface, daylight } from './surface'
 import { waveShader } from './waves'
 import { flowAt } from './physics'
-import { floorAt, randomSequence, rockRadius, rocks } from './terrain'
+import { floorAt, isPlinth, nearRelic, randomSequence, rockRadius, rocks } from './terrain'
 
 // One tile supplies smooth swell, fine sediment and the focusing pattern of
 // sunlight. Splat a regular grid of light rays displaced by a sum of waves.
@@ -68,6 +68,10 @@ const water = /* glsl */ `
   const vec3 sun = vec3(-.48, .77, -.42);
   const vec3 skylight = vec3(-.385, .544, -.745);
   vec2 projectSun(vec3 p) { return p.xz - p.y * sun.xz / sun.y; }
+  float shadeAt(vec3 p) {
+    return smoothstep(6.5, 13., -p.z) * (1. - smoothstep(11., 16., abs(p.x+1.)))
+      * (1.-smoothstep(38.,44.,-p.z)) * (1.-smoothstep(-4.,-2.,p.y));
+  }
   vec3 scatter(vec3 ray) {
     float up = smoothstep(-.54, .62, ray.y + .022 * (cameraPosition.y + 6.));
     float incidence = clamp(dot(ray, skylight), 0., 1.);
@@ -82,7 +86,8 @@ const water = /* glsl */ `
     float transmission = smoothstep(-.57, .54, ray.y) * (.2 + .8 * incidence);
     haze += vec3(.11, .45, .38) * bloom;
     haze += vec3(.065,.211,.182) * rays * rays * transmission;
-    return haze;
+    vec3 cavern = mix(vec3(.002,.003,.017), vec3(.014,.031,.075), up);
+    return mix(haze, cavern, shadeAt(cameraPosition));
   }
 `
 
@@ -234,6 +239,13 @@ function wetMaterial(uniforms: WaterUniforms, kind: 'sand' | 'rock' | 'kelp' | '
         float gap = max(0., hull.y - world.y);
         vec2 offset = projectSun(world - hull) / (.19 + .18 * gap);
         outgoingLight *= 1. - .62 * exp(-dot(offset, offset) - 1.6 * gap);
+        float shade = shadeAt(world);
+        outgoingLight *= mix(vec3(1.), vec3(.072,.085,.22), shade);
+        // Diffuse light from the colonies catches the underside of the vault.
+        vec2 cav = world.xz + world.y * vec2(.39,.55);
+        float glimmer = texture2D(swell,cav*.064+clock*.003).r;
+        vec3 bounce = mix(vec3(.038,.004,.068),vec3(.001,.076,.117),glimmer);
+        outgoingLight += shade * bounce * (.18+glimmer) * (.45+caustic);
         float dist = length(world - cameraPosition);
         vec3 transmittance = exp(-dist * vec3(.254,.135,.115));
         outgoingLight = outgoingLight * transmittance + (1. - transmittance) * scatter((world - cameraPosition) / max(.001, dist));
@@ -272,7 +284,7 @@ function nearby(mesh: T.InstancedMesh, radius: number) {
 
 function reef(scene: T.Scene, uniforms: WaterUniforms) {
   const random = randomSequence(191)
-  const floor = new T.PlaneGeometry(120, 120, 160, 160).rotateX(-Math.PI / 2)
+  const floor = new T.PlaneGeometry(144, 144, 192, 192).rotateX(-Math.PI / 2)
   const p = floor.getAttribute('position')
   const color = new T.Color(0xbfb7a1)
   const sand = new T.Float32BufferAttribute(new Float32Array(p.count * 3), 3)
@@ -416,6 +428,7 @@ function rockLife(scene: T.Scene, uniforms: WaterUniforms, boulder: T.BufferGeom
     stone.position.set(rock.x,rock.y,rock.z)
     stone.scale.set(rock.rx,rock.ry,rock.rz)
     stone.updateMatrixWorld()
+    if (rock.y > -3 || isPlinth(rock)) continue
     const side = Math.sign(-rock.x)
     for (let i = 0; i < 3; i++) {
       const across = .38 + random() * .41
@@ -465,6 +478,7 @@ function kelp(scene: T.Scene, uniforms: WaterUniforms) {
   const patches = new Map<number, Patch>()
   const leaf = new T.Color()
   function clump(x: number, y: number, z: number, size: number) {
+    if (nearRelic(x, z)) return
     const tile = Math.floor(x / 9) * 100 + Math.floor(z / 9)
     let patch = patches.get(tile)
     if (!patch) {
@@ -504,6 +518,7 @@ function kelp(scene: T.Scene, uniforms: WaterUniforms) {
   }
 
   for (const r of rocks) {
+    if (r.y > -3 || isPlinth(r)) continue
     for (let i = 0; i < 6; i++) {
       const a = random() * 6.28
       const radius = .25 + random() * .69
@@ -632,7 +647,7 @@ function sprats(scene: T.Scene, uniforms: WaterUniforms) {
   shape.setIndex(indices)
   shape.computeVertexNormals()
   const school = new T.InstancedMesh(shape, wetMaterial(uniforms, 'sprat'), 218)
-  school.boundingSphere = new T.Sphere(new T.Vector3(0,-3.34,-8.7), 5.3)
+  school.boundingSphere = new T.Sphere(new T.Vector3(0,-4.99,-8.7), 5.3)
   const random = randomSequence(422)
   const shoal = Array.from({ length: school.count }, () => {
     const lag = random() * 2 - 1
@@ -649,7 +664,7 @@ function sprats(scene: T.Scene, uniforms: WaterUniforms) {
     shoal.forEach((f, i) => {
       const a = centre - f.lag * stretch + .018 * Math.sin(f.beat + time * 2.6)
       const sin = Math.sin(a), cos = Math.cos(a)
-      const height = -3.34 + .46 * Math.sin(3 * a + .38 * time) + .53 * f.rise / stretch
+      const height = -4.99 + .46 * Math.sin(3 * a + .38 * time) + .53 * f.rise / stretch
       const bank = .62 * Math.sin(4 * a + time * .44) + .15 * Math.sin(f.beat + time)
       const r = f.side * .81
       pose.position.set((3.12 + r) * sin, height, -8.7 - (1.84 + r) * cos)
@@ -716,6 +731,7 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
   const swim = shoals(scene, uniforms)
   const school = sprats(scene, uniforms)
   const motes = plankton(scene)
+  const caveFog = new T.Color(0x081332)
   function update(time: number, camera: T.PerspectiveCamera, speed: number) {
     if (time < uniforms.clock.value) motes.setScalar(0)
     const dt = Math.max(0, Math.min(.25, time - uniforms.clock.value))
@@ -723,6 +739,7 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
     swim(time)
     school(time)
     const eye = camera.position
+    scene.fog!.color.set(0x074269).lerp(caveFog, T.MathUtils.smoothstep(-eye.z, 7, 16) * (1 - T.MathUtils.smoothstep(eye.y, -4, -2)))
     updateSurface(camera)
     updateReef(eye)
     updateKelp(eye)

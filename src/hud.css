@@ -200,7 +200,7 @@
 }
 #hud input[type=range] { cursor: pointer; height: 24px; }
 #hud #reset, #hud footer button { border: 1px solid var(--scene-line); padding-inline: 13px; }
-#hud #reset { width: 100%; }
+#hud #options :is(#reset, #replay) { padding-inline: 5px; white-space: nowrap; }
 #hud footer { margin-top: 14px; }
 #hud #confirm { margin-left: auto; color: var(--scene-background); background: white; }
 

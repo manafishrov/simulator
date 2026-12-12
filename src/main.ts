@@ -1,8 +1,11 @@
 import * as THREE from 'three'
 import { createCamera } from './camera'
 import { createCapture } from './capture'
+import { createRelics } from './discoveries'
+import { createGrotto } from './grotto'
 import { createHud } from './hud'
 import { addJellies } from './jellies'
+import { createLaunch } from './launch'
 import { createLens } from './lens'
 import { createMusic } from './music'
 import { createOcean } from './ocean'
@@ -39,10 +42,20 @@ function start() {
   const hud = createHud(sim, media)
   const music = createMusic()
   window.addEventListener('pointerdown', music.unlock)
-  window.addEventListener('keydown', music.unlock)
+  window.addEventListener('keydown', music.unlock, true)
 
-  // The camera is inside the ROV. Only fetch and decode the exterior if
-  // the pilot switches to chase view. The live feed continues while it loads.
+  const grotto = createGrotto(scene)
+  const relics = createRelics(scene, (name, count) => {
+    music.chime(count)
+    notify(count === 3 ? name + ' · 3/3 · A golden ray stirs beyond the ring' : name + ' · ' + count + '/3')
+    document.getElementById('finds')!.textContent = count + ' / 3'
+  })
+  const launch = createLaunch(scene, sim, ocean.uniforms.swell.value, music.plunge)
+  document.getElementById('replay')!.onclick = () => {
+    document.getElementById('reset')!.click()
+    launch.show()
+    if (!exterior && !loading) void loadExterior()
+  }
   let exterior: Awaited<ReturnType<typeof import('./vehicle').loadVehicle>> | undefined
   let loading = false
   let dirty = true
@@ -51,15 +64,19 @@ function start() {
     try {
       const { loadVehicle } = await import('./vehicle')
       exterior = await loadVehicle(scene, ocean.uniforms)
+      launch.ready()
     } catch (error) {
       console.error(error)
       hud.pilot = true
+      if (launch.active) launch.done()
       notify('Could not load the exterior model. Press C to try again.')
     } finally {
       dirty = true
       loading = false
     }
   }
+
+  void loadExterior()
 
   // Only scale the 3D image. Keep the instrument text at native resolution.
   let quality = 1
@@ -99,6 +116,18 @@ function start() {
   }
   canvas.addEventListener('pointermove', event => { if (event.buttons) invalidate() })
 
+  function draw(camera: THREE.PerspectiveCamera, glass: THREE.Vector3, time: number, onboard: boolean) {
+    tether(camera)
+    lamp.intensity = hud.lights && (onboard || !launch.active) ? 32 : 0
+    lamp.position.set(0, 0, -0.18).applyQuaternion(sim.orientation).add(sim.position)
+    lamp.target.position.set(0, -0.26, -1.18).applyQuaternion(sim.orientation).add(sim.position)
+    ocean.update(time, camera, sim.currentSpeed)
+    const found = relics(time, camera, onboard && !launch.active && !hud.paused)
+    grotto(time, camera.position, found, canvas.height)
+    // The tracking camera follows the ROV through the surface after impact.
+    render(scene, camera, glass, time, onboard || (launch.active && glass.y < .14))
+  }
+
   function frame(now: number) {
     if (version !== hud.resetVersion) {
       version = hud.resetVersion
@@ -108,6 +137,16 @@ function start() {
     }
     const seconds = Math.min(0.15, Math.max(0, now - last) / 1000)
     last = now
+    if (launch.active) {
+      const shot = launch.update(seconds, canvas.clientWidth / canvas.clientHeight)
+      if (shot) {
+        music.update(hud.music, false, Math.max(0, -sim.position.y), 0)
+        exterior?.(sim, seconds, shot.onboard)
+        draw(shot.camera, shot.eye, shot.time, shot.onboard)
+        requestAnimationFrame(frame)
+        return
+      }
+    }
     const before = sim.time
     if (!hud.paused) {
       sampleFrame(seconds)
@@ -128,12 +167,7 @@ function start() {
       const onboard = hud.pilot || !exterior
       view.update(sim, onboard)
       exterior?.(sim, sim.time - before, hud.pilot)
-      tether(view.camera)
-      lamp.intensity = hud.lights ? 32 : 0
-      lamp.position.set(0, 0, -0.18).applyQuaternion(sim.orientation).add(sim.position)
-      lamp.target.position.set(0, -0.26, -1.18).applyQuaternion(sim.orientation).add(sim.position)
-      ocean.update(sim.time, view.camera, sim.currentSpeed)
-      render(scene, view.camera, view.glass, sim.time, onboard)
+      draw(view.camera, view.glass, sim.time, onboard)
       media.afterRender()
       dirty = false
     }
