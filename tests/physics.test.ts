@@ -1,0 +1,164 @@
+import assert from 'node:assert/strict'
+import { describe, test } from 'node:test'
+import { Line3, Vector3 } from 'three'
+import { flowAt, Simulation } from '../src/physics.ts'
+import { floorAt, rocks } from '../src/terrain.ts'
+
+function near(actual: number, expected: number, tolerance = 0.005) {
+  assert(Math.abs(actual - expected) < tolerance, `${actual} differs from ${expected} by at least ${tolerance}`)
+}
+
+function advance(sim: Simulation, seconds: number, axes: number[] = []) {
+  for (let i = 0; i < seconds * 120; i++) sim.step(1 / 120, axes)
+}
+
+function stillWater() {
+  const sim = new Simulation()
+  sim.currentSpeed = 0
+  return sim
+}
+
+describe('vehicle dynamics', () => {
+  test('each positive Manafish axis moves in the correct direction', () => {
+    const responses = [
+      (s: Simulation) => -s.velocity.z,
+      (s: Simulation) => s.velocity.x,
+      (s: Simulation) => -s.velocity.y,
+      (s: Simulation) => s.pitch,
+      (s: Simulation) => s.heading > 180 ? s.heading - 360 : s.heading,
+      (s: Simulation) => s.roll,
+    ]
+    responses.forEach((read, axis) => {
+      const sim = stillWater()
+      const input = Array(8).fill(0)
+      input[axis] = 1
+      advance(sim, 0.5, input)
+      assert(read(sim) > (axis < 3 ? 0.5 : 30))
+      assert.equal(sim.thrusters.filter(value => Math.abs(value) > 0.2).length, 4)
+    })
+  })
+
+  test('thrust spools up and the vehicle coasts before drag slows it', () => {
+    const sim = stillWater()
+    sim.step(1 / 120, [1])
+    assert(sim.thrusters[0] > 0)
+    assert(sim.thrusters[0] < 0.1)
+    advance(sim, 1, [1])
+    const speed = -sim.velocity.z
+    assert(speed > 0.9)
+    advance(sim, 0.5)
+    assert(-sim.velocity.z > 0.1)
+    assert(-sim.velocity.z < speed)
+  })
+
+  test('depth hold captures now or uses a pending target and updates at 0.5 m/s', () => {
+    const sim = stillWater()
+    advance(sim, 0.5, [0, 0, 1])
+    const depth = -sim.position.y
+    sim.depthHold = true
+    advance(sim, 1, [0, 0, -1])
+    near(sim.desiredDepth, depth - 0.5)
+    sim.depthHold = false
+    sim.desiredDepth = 5
+    sim.depthHold = true
+    advance(sim, 5)
+    near(-sim.position.y, 5, 0.05)
+    sim.depthHold = false
+    assert.equal(sim.desiredDepth, -sim.position.y)
+  })
+
+  test('stabilization levels the vehicle, preserves heading and integrates body commands', () => {
+    const sim = stillWater()
+    advance(sim, 0.4, [0, 0, 0, 1, -1, 1])
+    const heading = sim.heading
+    sim.stabilized = true
+    near(sim.desiredHeading, heading)
+    advance(sim, 2)
+    assert(Math.abs(sim.pitch) < 1)
+    assert(Math.abs(sim.roll) < 1)
+    advance(sim, 1, [0, 0, 0, 1, 1, -1])
+    near(sim.desiredPitch, 80)
+    near(sim.desiredRoll, -120)
+    near(sim.desiredHeading, (heading + 120) % 360)
+    near(sim.orientation.length(), 1, 5e-9)
+  })
+
+  test('surface, seafloor and reef contacts keep the hull in the water', () => {
+    const sim = stillWater()
+    advance(sim, 4, [0, 0, 1])
+    near(sim.position.y - floorAt(sim.position.x, sim.position.z), 0.16)
+    advance(sim, 13, [0, 0, -1])
+    near(sim.position.y, -0.16)
+    sim.reset()
+    const r = rocks[0]
+    sim.position.set(r.x, r.y + r.ry, r.z)
+    sim.velocity.set(0, -1, 0)
+    sim.step(1 / 120, [])
+    near(sim.position.y, r.y + r.ry + 0.16)
+    near(sim.velocity.y, 0)
+  })
+})
+
+describe('water and tether', () => {
+  test('flow varies with location, depth and time, and moves both vehicle and line', () => {
+    const sample = (x: number, y: number, t: number) => flowAt(x, y, 0, t, 0.5, new Vector3())
+    const here = sample(0, -6, 0)
+    assert(!here.equals(sample(2, -6, 0)))
+    assert(!here.equals(sample(0, -1, 0)))
+    assert(!here.equals(sample(0, -6, 5)))
+    const still = stillWater()
+    const moving = new Simulation()
+    advance(still, 3)
+    advance(moving, 3)
+    assert.equal(still.current.length(), 0)
+    assert(moving.position.x < still.position.x - 0.3)
+    assert(moving.tether[20].distanceTo(still.tether[20]) > 0.25)
+    assert(moving.tension > still.tension)
+  })
+
+  test('the aft connector follows rotation, the far end stays pinned, and the reel stops the ROV', () => {
+    const sim = stillWater()
+    const anchor = new Vector3(-5, 0, 8)
+    const initial = sim.payout
+    sim.depthHold = sim.stabilized = true
+    advance(sim, 35, [1])
+    const connector = new Vector3(0, 0.0233, 0.167).applyQuaternion(sim.orientation).add(sim.position)
+    assert(sim.tether[0].distanceTo(connector) < 1e-8)
+    assert(sim.tether.at(-1)?.equals(anchor))
+    assert(sim.payout > initial)
+    near(sim.payout, 32)
+    near(connector.distanceTo(anchor), 32)
+    assert(sim.tension > 10)
+    assert(sim.velocity.length() < 0.1)
+  })
+
+  test('the cable passes around the hull during a turn', () => {
+    const sim = stillWater()
+    sim.stabilized = true
+    const span = new Line3(), closest = new Vector3()
+    let minGap = Infinity
+    for (let i = 0; i < 360; i++) {
+      sim.step(1 / 120, [0, 0, 0, 0, 1])
+      for (let j = 1; j < sim.tether.length; j++) {
+        span.set(sim.tether[j - 1], sim.tether[j]).closestPointToPoint(sim.position, true, closest)
+        minGap = Math.min(minGap, closest.distanceTo(sim.position))
+      }
+    }
+    assert(minGap > 0.14)
+  })
+
+  test('reset restores all dynamic state for deterministic replay', () => {
+    const sim = new Simulation()
+    const input = [0.6, 1, -0.3, 1, 0.1, 0.9]
+    advance(sim, 2, input)
+    const position = sim.position.clone(), orientation = sim.orientation.clone()
+    const cable = sim.tether.map(p => p.clone())
+    sim.depthHold = sim.stabilized = true
+    advance(sim, 1)
+    sim.reset()
+    advance(sim, 2, input)
+    assert(sim.position.equals(position))
+    assert(sim.orientation.equals(orientation))
+    assert(sim.tether.every((p, i) => p.equals(cable[i])))
+  })
+})

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#031b27" />
+    <link rel="icon" href="/icon.png" />
+    <title>Manafish ROV Simulator</title>
+    <style>
+      html, body { margin: 0; overflow: hidden; background: #031b27; color: white; }
+      #ocean { display: block; width: 100vw; height: 100dvh; touch-action: none; cursor: grab; }
+      #ocean:active { cursor: grabbing; }
+      #ocean.pilot { cursor: default; }
+      #status { position: fixed; inset: 0; display: grid; place-content: center; text-align: center;
+        font: 500 1rem/1.5 system-ui; color: #d6f3fa; padding: 2rem; background: #031b27; z-index: 100; }
+    </style>
+  </head>
+  <body>
+    <canvas id="ocean" aria-label="Underwater view from the Manafish simulator"></canvas>
+    <div id="hud"></div>
+    <div id="status" role="status">Loading Manafish…</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
