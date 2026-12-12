@@ -1,7 +1,8 @@
-import { Euler, MathUtils, Quaternion, Vector3 } from 'three'
+import { MathUtils, Quaternion, Vector3 } from 'three'
+import { Controller } from './controller.ts'
 import { floorAt, rocks } from './terrain.ts'
 
-const { clamp, DEG2RAD, RAD2DEG } = MathUtils
+const { clamp, RAD2DEG } = MathUtils
 const anchor = new Vector3(-5, 0, 8)
 // The top rail in the app model is 48 mm above the origin. The cable
 // leaves its strain relief another 20 mm above the centre of that rail.
@@ -162,11 +163,13 @@ export class Simulation {
   readonly thrusters = Array<number>(8).fill(0)
   currentSpeed = 0.28
   time = 0
-  workPercent = 0
+  private readonly controller = new Controller()
+  get motors() { return this.controller.motors }
+  get workPercent() { return this.controller.work }
 
   private readonly cable = new Cable()
-  private readonly attitude = new Euler(0, 0, 0, 'YXZ')
-  private readonly target = new Euler(0, 0, 0, 'YXZ')
+  private readonly attitude = this.controller.attitude
+  private readonly target = this.controller.target
   private readonly angularVelocity = new Vector3()
   private readonly thrust = new Vector3()
   private readonly torque = new Vector3()
@@ -175,9 +178,8 @@ export class Simulation {
   private readonly force = new Vector3()
   private readonly moment = new Vector3()
   private readonly relative = new Vector3()
-  private holding = false
-  private leveling = false
-  private depthTarget?: number
+  depthHold = false
+  stabilized = false
 
   get tether() { return this.cable.nodes }
   get tension() { return this.cable.pull.length() }
@@ -186,30 +188,20 @@ export class Simulation {
   get pitch() { return this.attitude.x * RAD2DEG }
   get roll() { return -this.attitude.z * RAD2DEG }
   get desiredHeading() { return heading(this.target.y) }
-  get desiredPitch() { return this.target.x * RAD2DEG }
-  get desiredRoll() { return MathUtils.euclideanModulo(-this.target.z * RAD2DEG + 180, 360) - 180 }
-  get desiredDepth() { return this.depthTarget ?? -this.position.y }
-  set desiredDepth(value: number) { this.depthTarget = Math.max(0, value) }
-  get depthHold() { return this.holding }
-  set depthHold(value: boolean) {
-    this.depthTarget = value ? this.desiredDepth : undefined
-    this.holding = value
-  }
-  get stabilized() { return this.leveling }
-  set stabilized(value: boolean) {
-    if (value && !this.leveling) this.target.set(0, this.attitude.y, 0)
-    this.leveling = value
-  }
+  get desiredPitch() { return this.stabilized ? this.target.x * RAD2DEG : 0 }
+  get desiredRoll() { return this.stabilized ? -this.target.z * RAD2DEG : 0 }
+  get depth() { return this.controller.depth }
+  get desiredDepth() { return this.controller.targetDepth }
+  set desiredDepth(value: number) { this.controller.targetDepth = value }
 
   constructor() { this.reset() }
 
   reset() {
-    this.time = this.workPercent = 0
+    this.time = 0
     this.depthHold = this.stabilized = false
     this.position.set(0, -6, 0)
     this.orientation.identity()
-    this.attitude.set(0, 0, 0)
-    this.target.set(0, 0, 0)
+    this.controller.reset(-this.position.y)
     this.velocity.setScalar(0)
     this.angularVelocity.setScalar(0)
     this.thrust.setScalar(0)
@@ -219,47 +211,19 @@ export class Simulation {
     flowAt(0, -6, 0, 0, this.currentSpeed, this.current)
   }
 
-  // Manafish input order and target rates from the stock non-FPV regulator.
-  // PID gains, force limits and hydrodynamic coefficients are simulator estimates.
   private control(dt: number, axes: readonly number[]) {
-    const [surge = 0, sway = 0, down = 0, pitch = 0, yaw = 0, roll = 0] = axes
-    const { force, moment, target, rotation } = this
-    force.set(sway, -down, -surge)
-    if (this.depthHold) {
-      this.desiredDepth += down * 0.5 * dt
-      force.y = clamp(-3.2 * (this.desiredDepth + this.position.y) - 1.65 * this.velocity.y, -1, 1)
-      // With depth hold the pilots' movement axes stay level even at high pitch.
-      force.applyAxisAngle(up, this.attitude.y).applyQuaternion(this.inverse)
-    }
-    moment.set(pitch, -yaw, -roll)
-    if (this.stabilized) {
-      const angle = 120 * DEG2RAD * dt
-      target.x = clamp(target.x + pitch * angle, -80 * DEG2RAD, 80 * DEG2RAD)
-      target.y -= yaw * angle
-      target.z -= roll * angle
-      rotation.setFromEuler(target).premultiply(this.inverse)
-      moment.set(rotation.x, rotation.y, rotation.z).multiplyScalar(rotation.w < 0 ? -10 : 10)
-      moment.addScaledVector(this.angularVelocity, -0.88).clampScalar(-1, 1)
-    }
+    const controller = this.controller
+    controller.tick(axes, this.stabilized, this.depthHold, -this.position.y, this.inverse, this.angularVelocity)
+
+    // The controller issues instantaneous commands. Only the simulated
+    // physical response and the RPM estimate have propeller spin-up lag.
+    const [surge, sway, down, pitch, yaw, roll] = controller.axes
     const spool = 1 - Math.exp(-dt / 0.085)
-    this.thrust.lerp(force, spool)
-    this.torque.lerp(moment, spool)
-    const { x: s, y: h, z: f } = this.thrust
-    const { x: p, y, z: r } = this.torque
-    // Signed rotor commands in app chart order, before the default 30% power cap.
-    const t = this.thrusters
-    t[0] = -f + s + y
-    t[1] = -f - s - y
-    t[2] = -h + p - r
-    t[3] = -h + p + r
-    t[4] = -h - p - r
-    t[5] = -h - p + r
-    t[6] = -t[0]
-    t[7] = -t[1]
-    this.workPercent = 0
-    for (let i = 0; i < t.length; i++) {
-      this.workPercent += Math.min(1, Math.abs(t[i])) * 100 / t.length
-      t[i] = clamp(t[i] * 0.3, -1, 1)
+    this.thrust.lerp(this.force.set(sway, -down, -surge), spool)
+    this.torque.lerp(this.moment.set(pitch, -yaw, -roll), spool)
+    for (let i = 0; i < this.thrusters.length; i++) {
+      const command = (this.motors[i] - 1000) / 1000
+      this.thrusters[i] += (command - this.thrusters[i]) * spool
     }
   }
 
@@ -297,7 +261,6 @@ export class Simulation {
       relative.copy(angularVelocity).divideScalar(rate)
       orientation.multiply(rotation.setFromAxisAngle(relative, rate * dt)).normalize()
     }
-    this.attitude.setFromQuaternion(orientation)
 
     collide(position, 0.16, velocity)
     const end = this.tether[0].copy(connector).applyQuaternion(orientation).add(position)

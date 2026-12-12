@@ -3,6 +3,7 @@ import {
   ArrowUp, Circle, createElement, Flashlight, Keyboard, Layers, Pause, Play, RotateCcw, Square,
   Settings, SwitchCamera, Volume2, VolumeX, X, type IconNode,
 } from 'lucide'
+import { directionVector, movementKeys } from './input'
 import type { Simulation } from './physics'
 import { createInstruments, type MediaControls } from './overlay/instruments'
 import './overlay/touch.css'
@@ -12,13 +13,6 @@ const icon = (node: IconNode) => createElement(node, { 'aria-hidden': 'true' }).
 const button = (id: string, label: string, glyph: string, text = '') =>
   `<button id="${id}" type="button" title="${label}" aria-label="${label}">${glyph}${text ? `<span>${text}</span>` : ''}</button>`
 
-// Same order and signs as the app's direction vector, including its two auxiliary channels.
-const bindings = [
-  ['KeyW', 'KeyS'], ['KeyD', 'KeyA'], ['ShiftLeft', 'Space'],
-  ['KeyI', 'KeyK'], ['KeyL', 'KeyJ'], ['KeyE', 'KeyQ'],
-  ['Digit1', 'Digit2'], ['Digit3', 'Digit4'],
-]
-const movementKeys = new Set(bindings.flat())
 const shortcuts = [
   ['Forward / back', 'W S'], ['Left / right', 'A D'], ['Rise / dive', 'Space Shift'],
   ['Pitch up / down', 'I K'], ['Yaw left / right', 'J L'], ['Roll left / right', 'Q E'],
@@ -84,11 +78,13 @@ function layout() {
         `<div><dt>${label}</dt><dd>${keys.split(' ').map(key => `<kbd>${key}</kbd>`).join('')}</dd></div>`
       ).join('')}</dl>
       <p><b>Chase camera</b> Drag to orbit, scroll to zoom and double-click to center.</p>
-      <p><b>Gamepad</b> Move with the left stick and turn with the right. Use LT to dive, RT to rise and the bumpers to roll.</p>`)}
+      <p><b>Gamepad</b> Select a controller in Settings. Move with the left stick and turn with the right. Use LT to dive, RT to rise and the bumpers to roll.</p>`)}
     ${sheet('options', 'Simulation', `
       <div id="touch-extras"></div>
       <div class="options-row">${button('view', 'Switch camera (C)', icon(SwitchCamera), 'Pilot')}
         ${button('light', 'Lights (F)', icon(Flashlight), 'Lights')}</div>
+      <label for="gamepad">Gamepad</label>
+      <select id="gamepad"><option value="">Off</option></select>
       <label for="current">Current strength <output id="nominal" for="current"></output></label>
       <input type="range" id="current" min="0" max="1" step="0.01">
       <dl id="conditions">
@@ -103,7 +99,7 @@ function layout() {
       <form>
         <div class="depth-input">
           <button id="less" type="button" aria-label="Decrease target depth">−</button>
-          <input type="number" id="meters" aria-label="Desired depth (m)" min="0" step="0.1" required inputmode="decimal">
+          <input type="number" id="meters" aria-label="Desired depth (m)" min="0" step="any" required inputmode="decimal">
           <button id="more" type="button" aria-label="Increase target depth">+</button>
         </div>
         <footer><button id="release" type="button">Release</button><button id="confirm">Hold at depth</button></footer>
@@ -112,10 +108,29 @@ function layout() {
 }
 
 const get = <T extends Element = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
-const clamp = (value: number) => Math.max(-1, Math.min(1, value))
-const deadzone = (v: number) => Math.sign(v) * Math.max(0, (Math.abs(v) - 0.12) / 0.88)
+const textEntry = (target: EventTarget | null) => target instanceof Element &&
+  target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]')
+
+function gamepads() {
+  try {
+    return (navigator.getGamepads?.() ?? []).filter((p): p is Gamepad =>
+      !!p?.connected && p.mapping === 'standard')
+  } catch {
+    // Embedded contexts can deny the Gamepad API.
+    return []
+  }
+}
 
 function controls() {
+  const selector = get<HTMLSelectElement>('#gamepad')
+  function refreshGamepads() {
+    const selected = selector.value
+    selector.replaceChildren(new Option('Off', ''), ...gamepads().map(p => new Option(p.id, p.id)))
+    selector.value = selected
+    if (selector.selectedIndex < 0) selector.selectedIndex = 0
+  }
+  window.addEventListener('gamepadconnected', refreshGamepads)
+  window.addEventListener('gamepaddisconnected', refreshGamepads)
   const keys = new Set<string>()
   const touch = Array<number>(8).fill(0)
   const pads: Array<() => void> = []
@@ -138,22 +153,28 @@ function controls() {
     function move(event: PointerEvent) {
       if (pointer !== event.pointerId) return
       const rect = node.getBoundingClientRect()
+      if (!rect.width || !rect.height) return release()
       set(horizontal === null ? 0 : ((event.clientX - rect.left) / rect.width - 0.5) / travel,
           vertical === null ? 0 : ((event.clientY - rect.top) / rect.height - 0.5) / travel)
     }
     function release() {
+      if (pointer !== undefined && node.hasPointerCapture(pointer)) node.releasePointerCapture(pointer)
       pointer = undefined
       set(0, 0)
     }
     pads.push(release)
     node.onpointerdown = e => {
       if (pointer !== undefined) return
+      e.preventDefault()
       pointer = e.pointerId
       node.setPointerCapture(pointer)
       move(e)
     }
     node.onpointermove = move
-    node.onlostpointercapture = e => { if (pointer === e.pointerId) release() }
+    function end(e: PointerEvent) {
+      if (pointer === e.pointerId) release()
+    }
+    node.onpointerup = node.onpointercancel = node.onlostpointercapture = end
   }
   pad('move', 1, 0)
   pad('turn', 4, 3)
@@ -167,27 +188,15 @@ function controls() {
   window.addEventListener('blur', clear)
   window.addEventListener('keyup', event => keys.delete(event.code))
 
+  document.addEventListener('focusin', event => { if (textEntry(event.target)) keys.clear() })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) clear() })
+  window.addEventListener('resize', () => pads.forEach(release => release()))
+
   function axes() {
-    const values = bindings.map(([plus, minus], i) => +keys.has(plus) - +keys.has(minus) + touch[i])
-    // Embedded contexts may deny the Gamepad API even when it exists.
-    let pad: Gamepad | null | undefined
-    try {
-      pad = navigator.getGamepads?.().find(p => p?.mapping === 'standard')
-    } catch {
-      return values.map(clamp)
-    }
-    if (pad) {
-      const [x, y, yaw, pitch] = pad.axes.map(deadzone)
-      values[0] -= y
-      values[1] += x
-      values[2] += pad.buttons[6].value - pad.buttons[7].value
-      values[3] -= pitch
-      values[4] += yaw
-      values[5] += pad.buttons[5].value - pad.buttons[4].value
-    }
-    return values.map(clamp)
+    const pad = selector.value ? gamepads().find(p => p.id === selector.value) : undefined
+    return directionVector(keys, touch, pad)
   }
-  return { axes, keys, clear }
+  return { axes, keys, clear, refreshGamepads }
 }
 
 export function createHud(sim: Simulation, media: MediaControls) {
@@ -275,6 +284,7 @@ export function createHud(sim: Simulation, media: MediaControls) {
   music.setAttribute('aria-pressed', 'true')
   get('#view').onclick = () => { hud.pilot = !hud.pilot }
   get('#settings').onclick = () => {
+    input.refreshGamepads()
     current.value = String(sim.currentSpeed)
     show(options)
     setCurrent()
@@ -294,8 +304,11 @@ export function createHud(sim: Simulation, media: MediaControls) {
   get('#light').onclick = () => { hud.lights = !hud.lights }
   get('#stabilize').onclick = () => { sim.stabilized = !sim.stabilized }
   get('#hold').onclick = () => { sim.depthHold = !sim.depthHold }
+  let lastSent = 0
+  let syncTimer = 0
   get('#edit').onclick = () => {
-    meters.value = sim.desiredDepth.toFixed(1)
+    meters.value = Math.max(0, sim.depthHold ? sim.desiredDepth : sim.depth).toFixed(1)
+    lastSent = meters.valueAsNumber
     get('#release').hidden = !sim.depthHold
     updateConfirm()
     show(editor)
@@ -310,9 +323,21 @@ export function createHud(sim: Simulation, media: MediaControls) {
   function updateConfirm() {
     get('#confirm').textContent = sim.depthHold ? 'Done' : `Hold at ${meters.value || '0'} m`
   }
+  function draft() {
+    return meters.validity.valid ? Number(meters.valueAsNumber.toFixed(1)) : NaN
+  }
+  function syncDepth() {
+    window.clearTimeout(syncTimer)
+    const depth = draft()
+    if (Number.isFinite(depth) && depth !== lastSent) {
+      sim.desiredDepth = depth
+      lastSent = depth
+    }
+  }
   function changeDepth(increase: boolean) {
-    if (increase) meters.stepUp()
-    else meters.stepDown()
+    const value = draft()
+    const depth = Number.isFinite(value) ? value : sim.desiredDepth
+    meters.value = Math.max(0, depth + (increase ? 0.1 : -0.1)).toFixed(1)
     meters.dispatchEvent(new Event('input'))
   }
   get('#less').onclick = () => changeDepth(false)
@@ -323,14 +348,37 @@ export function createHud(sim: Simulation, media: MediaControls) {
   }
   get('#editor form').onsubmit = event => {
     event.preventDefault()
-    sim.desiredDepth = meters.valueAsNumber
-    sim.depthHold = true
+    if (!sim.depthHold) {
+      // Even an unchanged draft must be sent before enabling hold.
+      sim.desiredDepth = lastSent = draft()
+      sim.depthHold = true
+    }
     editor.close()
   }
-  // A held target follows the editor live. Before engaging hold, edits are a draft.
   meters.oninput = () => {
     updateConfirm()
-    if (sim.depthHold && meters.validity.valid) sim.desiredDepth = meters.valueAsNumber
+    window.clearTimeout(syncTimer)
+    syncTimer = window.setTimeout(syncDepth, 75)
+  }
+
+  const repeats = new Map<string, number>()
+  function stopRepeat(code: string) {
+    window.clearTimeout(repeats.get(code))
+    repeats.delete(code)
+  }
+  function stopRepeats() {
+    for (const code of repeats.keys()) stopRepeat(code)
+  }
+  function adjust(code: string, delay: number) {
+    changeDepth(code === 'ArrowUp')
+    repeats.set(code, window.setTimeout(() => adjust(code, 40), delay))
+  }
+  window.addEventListener('keyup', e => stopRepeat(e.code))
+  window.addEventListener('blur', stopRepeats)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopRepeats() })
+  editor.onclose = () => {
+    stopRepeats()
+    syncDepth()
   }
 
   const shortcuts: Record<string, string> = {
@@ -338,15 +386,23 @@ export function createHud(sim: Simulation, media: MediaControls) {
     KeyF: 'light', KeyR: 'record', KeyM: 'music', KeyP: 'photo', Escape: 'pause',
   }
   window.addEventListener('keydown', e => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) {
+      input.keys.clear()
+      stopRepeats()
+      return
+    }
     if (editor.open || guide.open || options.open || layouts.open) {
       // As in the app, these shortcuts apply anywhere in the depth editor.
       if (editor.open && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
         e.preventDefault()
-        changeDepth(e.code === 'ArrowUp')
+        if (!e.repeat && !repeats.has(e.code)) adjust(e.code, 200)
       }
       if (!e.repeat && e.code === 'KeyH') guide.close()
       if (!e.repeat && e.code === 'KeyT') editor.close()
+      return
+    }
+    if (textEntry(e.target)) {
+      input.keys.clear()
       return
     }
     if (shortcuts[e.code]) {

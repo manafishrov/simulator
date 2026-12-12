@@ -190,6 +190,14 @@
 #hud #layouts::backdrop, #hud #options::backdrop, #hud #editor::backdrop { background: transparent; }
 #hud #options p { margin: 3px 0 15px; }
 #hud input { margin: 9px 0 0; width: 100%; accent-color: #88d9ff; }
+#hud #gamepad {
+  width: 100%;
+  margin: 6px 0 14px;
+  padding: 6px;
+  background: var(--scene-background);
+  border: 1px solid var(--scene-line);
+  border-radius: 4px;
+}
 #hud input[type=range] { cursor: pointer; height: 24px; }
 #hud #reset, #hud footer button { border: 1px solid var(--scene-line); padding-inline: 13px; }
 #hud #reset { width: 100%; }

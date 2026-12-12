@@ -170,7 +170,7 @@ export function createInstruments(root: HTMLElement, sim: Simulation, media: Med
     }
     lastTime = sim.time
     // Estimated sensor channels. The MCU reports unsigned shaft speed.
-    const depth = -sim.position.y
+    const depth = sim.depth
     const water = 11.2 - depth * .22
     let amps = 1.8
     for (let i = 0; i < 8; i++) {

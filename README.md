@@ -1,7 +1,7 @@
 # Manafish ROV simulator
 
 Practice piloting the eight-thruster Manafish through a kelp channel in a browser.
-The simulator runs locally with WebGL 2. It has no connection to an ROV or the
+The simulator runs locally with WebGL 2 and WebAssembly. It has no connection to an ROV or the
 desktop app.
 
 ## Run
@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. Run `npm test` for physics and layout tests and
+Open the local URL printed by Vite. Run `npm test` for control, physics and layout tests and
 `npm run build` to type-check the project and build the static site in `dist/`.
 
 ## First dive
@@ -46,6 +46,17 @@ Press **M** to mute it. On touchscreens, music and help are in Settings.
 | Toggle music | M |
 | Pause or resume / show controls | Esc / H |
 
+The app sends each keyboard axis independently. Holding **W+D** commands full
+forward and full right. A touch stick limits diagonal travel to its circular
+edge. With both holds off, thrust follows the hull, so cable pull can tip the
+camera up and carry the vehicle to the surface. Use **U** and **O** to practise
+level movement at a fixed depth.
+
+**T** opens on the held target or the current depth. Edits reach the controller
+after 75 ms or when you close the editor. **Enter** engages hold at the draft
+depth. Closing without engaging leaves a pending target for **O**. Releasing
+hold clears it.
+
 Photos and recordings save the camera feed to your browser’s downloads without
 the instruments or soundtrack. Video capture requires MediaRecorder support.
 
@@ -55,9 +66,32 @@ heading. **Reset dive** restores the starting pose, tether and onboard camera.
 It keeps the current strength you selected.
 
 On touchscreens, use the move and turn sticks and the heave and roll sliders.
-For a standard gamepad, the simulator maps movement to the left stick, yaw and
-pitch to the right stick, dive and rise to LT and RT, and roll to LB and RB.
-Custom bindings from the desktop app stay in the app.
+Gamepads are off by default. Press a gamepad button so the browser can detect
+it, then choose the controller in Settings. The simulator’s standard preset maps
+movement to the left stick, yaw and pitch to the right stick, dive and rise to
+LT and RT, and roll to LB and RB. Custom app bindings stay in the app.
+
+## Flight controller
+
+The browser runs the unmodified Pico controller from `mcu-firmware` revision
+`fb8fe7e`, compiled to WebAssembly with the adapter in `controller/bridge.c`.
+The adapter uses the factory settings from `firmware` revision `cc11455`.
+The checked-in `src/controller.wasm` is sufficient for normal builds and tests.
+To regenerate it, put that revision of `mcu-firmware` beside this repository
+and run `sh controller/build.sh` with Zig 0.13.0 on your PATH.
+
+The app’s eight direction channels reach the controller at 60 Hz. The simulated
+pressure sensor samples at 20 Hz and filters depth rate over 100 ms. The Pico
+processes idealized gravity and angular velocity at 500 Hz. The instruments use
+its attitude estimate, targets and work percentage. Motor commands take effect
+immediately and the estimated propeller speeds lag behind.
+
+The factory mixer assigns opposite coefficients to sway and yaw on every motor.
+For example, equal positive sway and yaw commands cancel in the motor output.
+The eight motor readings follow that mixer. To simulate independent movement
+and turning, the hull uses the six demands before mixing, measured by running
+the same sample on a copy of the controller with an identity matrix. This can
+produce simulated motion even when those motor commands cancel.
 
 ## Model and assumptions
 
@@ -75,14 +109,13 @@ Custom bindings from the desktop app stay in the app.
   detection and hardware connections are outside the simulator.
 - Physics advances at 120 Hz. The first six inputs follow the app's order
   and signs (forward, right, down, pitch up, yaw right, roll right). The two
-  auxiliary channels have no attached equipment. Control rates and the rotor
-  display use the stock firmware settings at `cc11455`.
+  auxiliary channels (1/2 and 3/4) have no attached equipment.
 - Drag depends on velocity relative to the local water in each body axis.
   The flow field combines vertical shear and moving eddies. A 40-segment line
   experiences drag and buoyancy and pulls at a fitting on the top center rail.
   The surface endpoint is fixed, and an automatic reel pays out up to 32 m.
   Turning toward the anchor can bring the cable into the onboard camera view.
-- Effective mass (5.8 kg), drag, buoyancy, thrust, controller gains and tether
+- Effective mass (5.8 kg), drag, buoyancy, thrust and tether
   properties are estimates. The site uses simplified collision shapes. The
   simulation omits knots and propeller entanglement. Treat speeds, loads and
   stopping distances as practice feedback until calibrated against dive data.

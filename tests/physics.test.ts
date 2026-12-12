@@ -64,7 +64,8 @@ describe('vehicle dynamics', () => {
     advance(sim, 5)
     near(-sim.position.y, 5, 0.05)
     sim.depthHold = false
-    assert.equal(sim.desiredDepth, -sim.position.y)
+    advance(sim, 1 / 60)
+    near(sim.desiredDepth, sim.depth)
   })
 
   test('stabilization levels the vehicle, preserves heading and integrates body commands', () => {
@@ -72,14 +73,18 @@ describe('vehicle dynamics', () => {
     advance(sim, 0.4, [0, 0, 0, 1, -1, 1])
     const heading = sim.heading
     sim.stabilized = true
-    near(sim.desiredHeading, heading)
-    advance(sim, 2)
+    advance(sim, 1 / 60)
+    const locked = sim.desiredHeading
+    near(locked, heading)
+    near(sim.desiredPitch, 0)
+    near(sim.desiredRoll, 0)
+    advance(sim, 8)
     assert(Math.abs(sim.pitch) < 1)
     assert(Math.abs(sim.roll) < 1)
     advance(sim, 1, [0, 0, 0, 1, 1, -1])
     near(sim.desiredPitch, 80)
     near(sim.desiredRoll, -120)
-    near(sim.desiredHeading, (heading + 120) % 360)
+    near(sim.desiredHeading, (locked + 120) % 360)
     near(sim.orientation.length(), 1, 5e-9)
   })
 
