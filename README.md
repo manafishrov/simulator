@@ -23,6 +23,10 @@ Watch the current carry you past the kelp, then press **U** to level the ROV
 and **O** to hold depth. You can still drift sideways. Try holding position
 beside a rock using short bursts of thrust.
 
+Hold **Space** to surface. Waves can wash over the lens as the ROV bobs.
+Water drains off the glass and leaves beads that refract the view. Hold
+**Left Shift** to dive again. Photos and recordings include the wet lens.
+
 **View** switches between the app’s Piloting and Viewing presets. You can also
 hide the instruments there. Press **C** for an exterior view of the thrusters
 and tether. Drag to orbit, scroll to zoom and double-click to recenter.
@@ -110,6 +114,13 @@ produce simulated motion even when those motor commands cancel.
 - Physics advances at 120 Hz. The first six inputs follow the app's order
   and signs (forward, right, down, pitch up, yaw right, roll right). The two
   auxiliary channels (1/2 and 3/4) have no attached equipment.
+- Five overlapping waves drive the surface mesh, pressure readings, floating
+  tether and the waterline on the camera glass. The surface response uses four
+  buoyancy samples and reduces thrust as propellers emerge. The lens uses
+  screen-space refraction, runoff and short-lived bubbles.
+- The sky uses [Aristea Wreck (Pure Sky)](https://polyhaven.com/a/aristea_wreck_puresky)
+  by Greg Zaal and Jarod Guest (CC0). The panorama combines its upper hemisphere
+  with a procedurally generated coastline. The distant mountains are scenery.
 - Drag depends on velocity relative to the local water in each body axis.
   The flow field combines vertical shear and moving eddies. A 40-segment line
   experiences drag and buoyancy and pulls at a fitting on the top center rail.

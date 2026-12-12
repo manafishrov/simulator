@@ -1,0 +1,154 @@
+import * as T from 'three'
+import { surfaceAt, waveShader } from './waves.ts'
+
+// Timers follow simulation time so the water on the port pauses with the dive.
+// Hysteresis stops tiny ripples repeatedly reseeding the same set of beads.
+export class WetLens {
+  private last = 0
+  private emerged = -Infinity
+  private submerged = -Infinity
+  inAir = false
+  runoff = 0
+  bubbles = 0
+  age = 0
+  seed = 0
+
+  update(time: number, clearance: number) {
+    if (time < this.last) {
+      this.emerged = this.submerged = -Infinity
+      this.inAir = false
+    }
+    this.last = time
+    if (!this.inAir && clearance > .002) {
+      this.inAir = true
+      this.emerged = time
+      this.seed = time % 93
+    } else if (this.inAir && clearance < -.002) {
+      this.inAir = false
+      this.submerged = time
+    }
+    this.age = time - (this.inAir ? this.emerged : this.submerged)
+    this.runoff = this.inAir ? 1 - T.MathUtils.smoothstep(this.age, 1.4, 6) : 0
+    this.bubbles = this.inAir ? 0 : 1 - T.MathUtils.smoothstep(this.age, .04, .65)
+    return Math.abs(clearance) < .045 || this.runoff > 0 || this.bubbles > 0
+  }
+}
+
+// Refract the actual camera feed, including the cable and anything behind
+// the glass. The DOM instruments stay sharp and out of photos and recordings.
+export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
+  const wet = new WetLens()
+  const feed = new T.WebGLRenderTarget(1, 1, { colorSpace: T.SRGBColorSpace })
+  const screen = new T.Scene()
+  const quadCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  const dimensions = new T.Vector2()
+  const uniforms = {
+    image: { value: feed.texture }, swell: { value: swell },
+    port: { value: new T.Matrix4() }, gravity: { value: new T.Vector2() },
+    aspect: { value: 1 }, clock: { value: 0 }, age: { value: 0 },
+    seed: { value: 0 }, runoff: { value: 0 }, bubbles: { value: 0 },
+  }
+  screen.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
+    uniforms, depthTest: false, depthWrite: false,
+    vertexShader: waveShader + `
+      uniform mat4 port;
+      uniform float clock;
+      varying vec2 coord;
+      varying float height;
+      void main() {
+        coord = uv;
+        // Project each corner onto the camera's near plane. The meniscus
+        // follows the pitch and roll of the port relative to the local wave.
+        vec4 p = port * vec4(position.xy, -1., 1.);
+        vec3 world = p.xyz / p.w;
+        height = world.y - waves(world.xz, clock).x;
+        gl_Position = vec4(position.xy, 0., 1.);
+      }`,
+    fragmentShader: `
+      uniform sampler2D image, swell;
+      uniform float aspect, clock, age, runoff, bubbles, seed;
+      uniform vec2 gravity;
+      varying vec2 coord;
+      varying float height;
+
+      vec3 hash(vec2 p) {
+        vec3 h = fract(p.xyx * vec3(.1031,.1030,.0973));
+        h += dot(h,h.yzx+33.33);
+        return fract((h.xxy+h.yzz)*h.zyx);
+      }
+      // A rounded cap refracts the scene in opposite directions at either
+      // edge. Big drops stretch and slide further while fine beads cling.
+      vec4 beads(vec2 p, float scale, float motion) {
+        vec2 cell = p * scale + floor(seed * 12.) * vec2(1.,-1.);
+        vec3 shape = hash(floor(cell));
+        vec2 q = fract(cell) - .5 - .61*(shape.xy-.5);
+        float radius = .025 + .145*pow(shape.z, 3.);
+        q.y /= 1. + motion * radius * 2.4;
+        q.x += q.y * .11 * sin(shape.x*62.+age*2.);
+        vec2 local = q / radius;
+        float r = length(local);
+        float mask = 1. - smoothstep(.69,1.15,r);
+        float glint = exp(-28.*dot(local-vec2(-.29,.46),local-vec2(-.29,.46)));
+        float rim = exp(-48.*(r-.81)*(r-.81));
+        return vec4(local * mask * (radius + .055), mask * glint, rim);
+      }
+      void main() {
+        vec2 stretch = vec2(aspect,1.);
+        vec2 p = (coord-.5)*stretch;
+        vec2 down = gravity / max(length(gravity), .01);
+        vec2 flow = p - gravity * min(1.,age) * (.16 + .25*min(1.,age));
+        vec2 film = vec2(texture2D(swell, flow*vec2(.67,.26)+clock*.009).r,
+                         texture2D(swell, flow.yx*.42-clock*.013).r) - .5;
+        float capillary = texture2D(swell,p*vec2(1.87,.97)+clock*.065).r - .5;
+        float line = height + .00072*film.x + .00026*capillary;
+        float edge = exp(-abs(line)*1550.);
+        float air = smoothstep(-.0003,.0015,line);
+        float sheet = exp(-age*4.8) * runoff;
+        float lane = dot(p,vec2(-down.y,down.x));
+        float speed = .108 + .066*sin(lane*16.+seed*3.);
+        vec2 origin = p - gravity*speed*age*age;
+        vec4 large = beads(origin,5.8,1.);
+        large *= 1. - smoothstep(.47,.53,max(abs(origin.y),abs(origin.x)/aspect));
+        vec4 small = beads(p+vec2(.31,.2), 16., .1);
+        vec4 drops = (large + small*vec4(.52,.52,.68,.74)) * air * max(runoff, edge);
+        vec4 foam = beads(p+gravity*(age*.65+.1), 11., .1) * bubbles * (1.-air);
+        vec2 shift = film * (sheet*air*.058 + edge*.052) - drops.xy*.68 + foam.xy*.19;
+        shift += down * (.026*edge*tanh(line*3800.) + .018*sheet*air);
+        vec2 uv = clamp(coord + shift/stretch, .001,.999);
+        vec3 color = texture2D(image, uv).rgb;
+        float blur = .005*edge + .002*sheet*air + .003*(drops.w+foam.w);
+        vec2 offset = vec2(blur/aspect,blur);
+        color = color*.46 + .18*(texture2D(image,uv+offset).rgb +
+                texture2D(image,uv-offset).rgb + texture2D(image,uv+vec2(offset.x,-offset.y)).rgb);
+        color *= 1.-.35*drops.w-.29*foam.w-.52*edge;
+        float sheen = exp(-abs(line-.00064)*5200.);
+        color += vec3(.72,.92,1.) * (.54*drops.z + .64*foam.z + .18*foam.w + .26*sheen);
+        gl_FragColor = vec4(color, 1.);
+        #include <colorspace_fragment>
+      }`,
+  })))
+
+  return (scene: T.Scene, camera: T.PerspectiveCamera, glass: T.Vector3, time: number, onboard: boolean) => {
+    const gap = glass.y - surfaceAt(glass.x, glass.z, time)
+    const active = wet.update(time, gap)
+    if (!onboard || !active) {
+      renderer.render(scene, camera)
+      return
+    }
+    renderer.getDrawingBufferSize(dimensions)
+    feed.setSize(dimensions.x, dimensions.y)
+    renderer.setRenderTarget(feed)
+    renderer.render(scene, camera)
+    renderer.setRenderTarget(null)
+    uniforms.port.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
+    const m = camera.matrixWorld.elements
+    uniforms.gravity.value.set(-m[1], -m[5])
+    uniforms.aspect.value = camera.aspect
+    uniforms.clock.value = time
+    uniforms.age.value = Math.min(6, wet.age)
+    uniforms.seed.value = wet.seed
+    uniforms.runoff.value = wet.runoff
+    uniforms.bubbles.value = wet.bubbles
+    renderer.render(screen, quadCamera)
+  }
+}

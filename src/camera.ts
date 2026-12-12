@@ -8,6 +8,7 @@ export function createCamera(canvas: HTMLCanvasElement) {
   const camera = new THREE.PerspectiveCamera(58, 1, 0.015, 95)
   const compact = matchMedia('(pointer: coarse) and (max-height: 555px)')
   const bearing = new THREE.Vector3()
+  const glass = new THREE.Vector3()
   let azimuth = 0, elevation = 0.36, distance = 1.03
   let pilot = false
   let drag: PointerEvent | undefined
@@ -46,8 +47,12 @@ export function createCamera(canvas: HTMLCanvasElement) {
       camera.fov = pilot ? 71 : 58
       camera.updateProjectionMatrix()
     }
+    // Keep tracking the physical port in chase view so returning to the
+    // onboard feed doesn't trigger a second wash across the lens.
+    glass.set(0, 0, -0.144).applyQuaternion(sim.orientation).add(sim.position)
     if (pilot) {
-      camera.position.set(0, 0, -0.144).applyQuaternion(sim.orientation).add(sim.position)
+      camera.position.copy(glass)
+      camera.position.addScaledVector(bearing.set(0, 0, 1).applyQuaternion(sim.orientation), camera.near)
       camera.quaternion.copy(sim.orientation)
       return
     }
@@ -71,10 +76,10 @@ export function createCamera(canvas: HTMLCanvasElement) {
       if (b < 0 && disc >= 0) radius = Math.min(radius, (-b - Math.sqrt(disc)) / a)
     }
     camera.position.copy(sim.position).addScaledVector(bearing, Math.max(0.31, radius))
-    camera.position.y = clamp(camera.position.y, floorAt(camera.position.x, camera.position.z) + 0.12, -0.065)
+    camera.position.y = Math.max(camera.position.y, floorAt(camera.position.x, camera.position.z) + 0.12)
     camera.lookAt(sim.position)
     // Keep the entire vehicle above the centre telemetry block on short touch displays.
     camera.rotateX(compact.matches ? 0.045 : 0.165)
   }
-  return { camera, center, update }
+  return { camera, glass, center, update }
 }

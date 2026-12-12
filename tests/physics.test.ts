@@ -108,12 +108,10 @@ describe('vehicle dynamics', () => {
     }
   })
 
-  test('surface, seafloor and reef contacts keep the hull in the water', () => {
+  test('seafloor and reef contacts keep the hull clear of rock', () => {
     const sim = stillWater()
     advance(sim, 4, [0, 0, 1])
     near(sim.position.y - floorAt(sim.position.x, sim.position.z), 0.16)
-    advance(sim, 13, [0, 0, -1])
-    near(sim.position.y, -0.16)
     sim.reset()
     const r = rocks[0]
     sim.position.set(r.x, r.y + r.ry, r.z)

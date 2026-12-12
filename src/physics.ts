@@ -1,5 +1,6 @@
 import { MathUtils, Quaternion, Vector3 } from 'three'
 import { Controller } from './controller.ts'
+import { surfaceAt } from './waves.ts'
 import { floorAt, rocks } from './terrain.ts'
 
 const { clamp, RAD2DEG } = MathUtils
@@ -50,10 +51,6 @@ function collide(p: Vector3, radius: number, velocity?: Vector3) {
   if (p.y < bottom) {
     p.y = bottom
     if (velocity) velocity.y = Math.max(0, velocity.y)
-  }
-  if (p.y > -radius) {
-    p.y = -radius
-    if (velocity) velocity.y = Math.min(0, velocity.y)
   }
 }
 
@@ -111,6 +108,7 @@ class Cable {
       p.add(delta).add(water)
       p.y += 0.055 * dt * dt
       collide(p, 0.006)
+      if (p.y > -0.14) p.y = Math.min(p.y, surfaceAt(p.x, p.z, time) - 0.006)
     }
     this.pull.setScalar(0)
     const near = (rest + 0.2) ** 2
@@ -178,6 +176,8 @@ export class Simulation {
   private readonly force = new Vector3()
   private readonly moment = new Vector3()
   private readonly relative = new Vector3()
+  private readonly surfaceTorque = new Vector3()
+  private readonly column = new Vector3()
   depthHold = false
   stabilized = false
 
@@ -213,7 +213,10 @@ export class Simulation {
 
   private control(dt: number, axes: readonly number[]) {
     const controller = this.controller
-    controller.tick(axes, this.stabilized, this.depthHold, -this.position.y, this.inverse, this.angularVelocity)
+    const { x, y, z } = this.position
+    // Wave pressure decays with depth. An exposed sensor reads zero.
+    const pressure = Math.max(0, -y + surfaceAt(x, z, this.time) * Math.exp(Math.min(0, y) * 1.5))
+    controller.tick(axes, this.stabilized, this.depthHold, pressure, this.inverse, this.angularVelocity)
 
     // The controller issues instantaneous commands. Only the simulated
     // physical response and the RPM estimate have propeller spin-up lag.
@@ -225,6 +228,29 @@ export class Simulation {
       const command = (this.motors[i] - 1000) / 1000
       this.thrusters[i] += (command - this.thrusters[i]) * spool
     }
+  }
+
+  // Approximate the displaced volume with four columns around the lower
+  // pressure housing. A crest lifts the wet side while buoyancy falls away
+  // on the exposed side. Fully submerged, the usual trim model takes over.
+  private surfaceForces() {
+    const { position, velocity, orientation, column, moment, surfaceTorque } = this
+    surfaceTorque.setScalar(0)
+    if (position.y < -0.32) return
+    let exposed = 0
+    for (let i = 0; i < 4; i++) {
+      column.set(i & 1 ? 0.079 : -0.079, -0.024, i & 2 ? 0.10 : -0.10).applyQuaternion(orientation)
+      const water = surfaceAt(position.x + column.x, position.z + column.z, this.time)
+      const dry = clamp(0.5 + (position.y + column.y - water) / 0.076, 0, 1)
+      exposed += dry * 0.25
+      moment.crossVectors(column, up)
+      surfaceTorque.addScaledVector(moment, -dry * effectiveMass * 9.81 * 0.25)
+    }
+    // Propellers ventilate as the hull emerges. Resist water entry and
+    // exit without imposing a position clamp at mean sea level.
+    this.force.multiplyScalar(1 - exposed)
+    this.force.y -= exposed * effectiveMass * 9.81 + 32 * Math.min(1, exposed * 4) * velocity.y
+    surfaceTorque.applyQuaternion(this.inverse)
   }
 
   /** Integrate one 1/120 s tick. Positions and velocities are in SI units. */
@@ -241,7 +267,9 @@ export class Simulation {
     // water. A small upward trim allows recovery with neutral controls.
     force.set(14 * this.thrust.x - drag(relative.x, 16),
       16 * this.thrust.y - drag(relative.y, 21), 19 * this.thrust.z - drag(relative.z, 12))
-    force.applyQuaternion(orientation).add(this.cable.pull)
+    force.applyQuaternion(orientation)
+    this.surfaceForces()
+    force.add(this.cable.pull)
     force.y += 0.1
     velocity.addScaledVector(force, dt / effectiveMass)
     position.addScaledVector(velocity, dt)
@@ -249,7 +277,7 @@ export class Simulation {
     // Angular acceleration in the body frame. The small offset between buoyancy
     // and mass centres gives a passive righting torque. The line pulls at the top rail.
     relative.copy(this.cable.pull).applyQuaternion(this.inverse)
-    moment.crossVectors(connector, relative).multiplyScalar(7)
+    moment.crossVectors(connector, relative).add(this.surfaceTorque).multiplyScalar(7)
     relative.copy(up).applyQuaternion(this.inverse)
     moment.x += 1.7 * relative.z
     moment.z -= 1.7 * relative.x

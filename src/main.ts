@@ -3,6 +3,7 @@ import { createCamera } from './camera'
 import { createCapture } from './capture'
 import { createHud } from './hud'
 import { addJellies } from './jellies'
+import { createLens } from './lens'
 import { createMusic } from './music'
 import { createOcean } from './ocean'
 import { Simulation } from './physics'
@@ -29,6 +30,7 @@ function start() {
   const sim = new Simulation()
   const view = createCamera(canvas)
   const ocean = createOcean(scene, sim.position)
+  const render = createLens(renderer, ocean.uniforms.swell.value)
   addJellies(scene, ocean.uniforms)
   const tether = createTether(scene, sim)
   const lamp = new THREE.SpotLight(0xe2f7ff, 32, 10, 0.52, 0.85, 2)
@@ -123,14 +125,15 @@ function start() {
     }
     if (!hud.paused || dirty) {
       if (!hud.pilot && !exterior && !loading) void loadExterior()
-      view.update(sim, hud.pilot || !exterior)
+      const onboard = hud.pilot || !exterior
+      view.update(sim, onboard)
       exterior?.(sim, sim.time - before, hud.pilot)
       tether(view.camera)
       lamp.intensity = hud.lights ? 32 : 0
       lamp.position.set(0, 0, -0.18).applyQuaternion(sim.orientation).add(sim.position)
       lamp.target.position.set(0, -0.26, -1.18).applyQuaternion(sim.orientation).add(sim.position)
       ocean.update(sim.time, view.camera, sim.currentSpeed)
-      renderer.render(scene, view.camera)
+      render(scene, view.camera, view.glass, sim.time, onboard)
       media.afterRender()
       dirty = false
     }

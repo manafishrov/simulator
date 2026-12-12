@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { createSurface, daylight } from './surface'
+import { waveShader } from './waves'
 import { flowAt } from './physics'
 import { floorAt, randomSequence, rockRadius, rocks } from './terrain'
 
@@ -85,22 +87,38 @@ const water = /* glsl */ `
 `
 
 function waterSurface(scene: T.Scene, uniforms: WaterUniforms) {
+  const surface = createSurface(scene, uniforms)
+  const portDepth = { value: 0 }
   // A camera-centred dome lets the ripples meet the distant haze without a
   // hard horizon, even on an ascent just below the air/water interface.
   const dome = new T.Mesh(new T.SphereGeometry(1, 24, 16), new T.ShaderMaterial({
-    uniforms, side: T.BackSide, depthWrite: false,
-    vertexShader: `
+    uniforms: { ...surface.uniforms, portDepth }, side: T.BackSide, depthWrite: false,
+    vertexShader: waveShader + `
+      uniform float clock;
+      uniform float portDepth;
       varying vec3 direction;
+      varying float portHeight;
       void main() {
         direction = position;
+        vec3 wave = waves(cameraPosition.xz, clock);
+        // Perspective-correct signed distance at the glass, before any
+        // ray hits the displaced grid. No sky bleed through a rising wave.
+        float forward = -(mat3(viewMatrix) * position).z;
+        portHeight = forward * (cameraPosition.y - wave.x)
+                   + portDepth * (position.y - dot(position.xz, wave.yz));
         gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.)).xyww;
       }`,
-    fragmentShader: water + `
+    fragmentShader: water + daylight + `
+      varying float portHeight;
       varying vec3 direction;
       void main() {
         vec3 ray = normalize(direction);
         vec3 color = scatter(ray);
-        if (ray.y > .001) {
+        if (portHeight > 0. && ray.y <= 0.) {
+          color = mix(vec3(.014,.093,.114), atmosphere(ray), .4);
+        } else if (portHeight > 0.) {
+          color = atmosphere(ray);
+        } else if (ray.y > .001 && cameraPosition.y < -1.25) {
           float d = -cameraPosition.y / ray.y;
           vec2 coord = cameraPosition.xz + d * ray.xz;
           vec2 uv = coord * vec2(.071,.12);
@@ -114,7 +132,7 @@ function waterSurface(scene: T.Scene, uniforms: WaterUniforms) {
           vec3 surface = mix(vec3(.001,.094,.167), vec3(.029,.565,.585), slope);
           surface += vec3(.35,.61,.61) * skylightWindow * (.33 + slope * .84);
           surface += vec3(.82,1.,.92) * pow(facing, 31.) * (.12 + glint * 2.1 + ripples.y);
-          color = mix(color, surface, exp(-max(d,0.) * .076));
+          color = mix(color, surface, (1.-smoothstep(-2.6,-1.25,cameraPosition.y)) * exp(-max(d,0.) * .076));
         }
         gl_FragColor = vec4(color, 1.);
         #include <colorspace_fragment>
@@ -123,6 +141,10 @@ function waterSurface(scene: T.Scene, uniforms: WaterUniforms) {
   dome.frustumCulled = false
   dome.renderOrder = 2
   scene.add(dome)
+  return (camera: T.PerspectiveCamera) => {
+    surface.mesh.visible = camera.position.y > -2.6
+    portDepth.value = camera.near
+  }
 }
 
 export type WaterUniforms = {
@@ -662,7 +684,7 @@ function plankton(scene: T.Scene) {
         gl_Position = projectionMatrix * view;
         float seed = fract(float(gl_VertexID) * .618);
         gl_PointSize = clamp((3.5 + 7. * seed) / d, 1., 8.);
-        alpha = (.13 + .52 * seed) * (1. - smoothstep(2., 8., d)) * smoothstep(.12,.7,d);
+        alpha = (1. - smoothstep(-.18, .0, cameraPosition.y + offset.y)) * (.13 + .52 * seed) * (1. - smoothstep(2., 8., d)) * smoothstep(.12,.7,d);
       }`,
     fragmentShader: `
       varying float alpha;
@@ -688,7 +710,7 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
     clock: { value: 0 },
     drift: { value: new T.Vector3() },
   }
-  waterSurface(scene, uniforms)
+  const updateSurface = waterSurface(scene, uniforms)
   const updateReef = reef(scene, uniforms)
   const updateKelp = kelp(scene, uniforms)
   const swim = shoals(scene, uniforms)
@@ -701,6 +723,7 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
     swim(time)
     school(time)
     const eye = camera.position
+    updateSurface(camera)
     updateReef(eye)
     updateKelp(eye)
     const flow = flowAt(eye.x, eye.y, eye.z, time, speed, uniforms.drift.value)
