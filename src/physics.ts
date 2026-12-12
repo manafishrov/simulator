@@ -3,7 +3,10 @@ import { floorAt, rocks } from './terrain.ts'
 
 const { clamp, DEG2RAD, RAD2DEG } = MathUtils
 const anchor = new Vector3(-5, 0, 8)
-const connector = new Vector3(0, 0.0233, 0.167)
+// The top rail in the app model is 48 mm above the origin. The cable
+// leaves its strain relief another 20 mm above the centre of that rail.
+export const connector = new Vector3(0, 0.068, 0)
+const hullRadii = new Vector3(0.19, 0.056, 0.185)
 const up = new Vector3(0, 1, 0)
 const maxLine = 32
 const segments = 40
@@ -85,7 +88,7 @@ class Cable {
     this.nodes[segments].copy(anchor)
   }
 
-  step(dt: number, time: number, speed: number, hull: Vector3) {
+  step(dt: number, time: number, speed: number, hull: Vector3, attitude: Quaternion, inverse: Quaternion) {
     const { nodes, delta, previous, water, tangent } = this
     const distance = nodes[0].distanceTo(anchor)
     const target = clamp(distance + 1.05, 2, maxLine)
@@ -116,12 +119,15 @@ class Cable {
         // On reversal an entire span can cut through the vehicle even with
         // both ends outside it. Push the closest point clear of the hull.
         if (a.distanceToSquared(hull) < near) {
-          delta.subVectors(b, a)
-          const t = clamp(normal.subVectors(hull, a).dot(delta) / (delta.lengthSq() || 1), 0, 1)
-          normal.negate().addScaledVector(delta, t)
+          // A sphere large enough to clear the thrusters would also bury
+          // the centre mount. Test the span in the hull's ellipsoid instead.
+          delta.subVectors(b, a).applyQuaternion(inverse).divide(hullRadii)
+          normal.subVectors(a, hull).applyQuaternion(inverse).divide(hullRadii)
+          const t = clamp(-normal.dot(delta) / (delta.lengthSq() || 1), 0, 1)
+          normal.addScaledVector(delta, t)
           const gap = normal.length()
-          if (gap < 0.15) {
-            normal.setLength(0.15 - gap)
+          if (gap < 1) {
+            normal.setLength(1 - gap).multiply(hullRadii).applyQuaternion(attitude)
             if (i > 0) a.addScaledVector(normal, 1 - t)
             if (i < segments - 1) b.addScaledVector(normal, i === 0 ? 1 : t)
           }
@@ -263,7 +269,7 @@ export class Simulation {
     const { position, orientation, velocity, relative, angularVelocity, rotation, force, moment } = this
     this.inverse.copy(orientation).invert()
     this.control(dt, axes)
-    this.cable.step(dt, this.time, this.currentSpeed, position)
+    this.cable.step(dt, this.time, this.currentSpeed, position, orientation, this.inverse)
     flowAt(position.x, position.y, position.z, this.time, this.currentSpeed, this.current)
     relative.subVectors(velocity, this.current).applyQuaternion(this.inverse)
 
@@ -277,7 +283,7 @@ export class Simulation {
     position.addScaledVector(velocity, dt)
 
     // Angular acceleration in the body frame. The small offset between buoyancy
-    // and mass centres gives a passive righting torque. The line pulls aft.
+    // and mass centres gives a passive righting torque. The line pulls at the top rail.
     relative.copy(this.cable.pull).applyQuaternion(this.inverse)
     moment.crossVectors(connector, relative).multiplyScalar(7)
     relative.copy(up).applyQuaternion(this.inverse)

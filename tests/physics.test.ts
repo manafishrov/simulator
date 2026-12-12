@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { Line3, Vector3 } from 'three'
 import { flowAt, Simulation } from '../src/physics.ts'
-import { floorAt, rocks } from '../src/terrain.ts'
+import { floorAt, rockRadius, rocks } from '../src/terrain.ts'
 
 function near(actual: number, expected: number, tolerance = 0.005) {
   assert(Math.abs(actual - expected) < tolerance, `${actual} differs from ${expected} by at least ${tolerance}`)
@@ -83,6 +83,26 @@ describe('vehicle dynamics', () => {
     near(sim.orientation.length(), 1, 5e-9)
   })
 
+  test('a strong cross-current cannot push the pilot camera inside a weathered reef face', () => {
+    const sim = new Simulation()
+    sim.currentSpeed = 1
+    sim.reset()
+    sim.stabilized = sim.depthHold = true
+    const eye = new Vector3()
+    const local = new Vector3()
+    for (let i = 0; i < 10 * 120; i++) {
+      sim.step(1 / 120, [1])
+      eye.set(0, 0, -0.144).applyQuaternion(sim.orientation).add(sim.position)
+      for (const r of rocks) {
+        local.set((eye.x - r.x) / r.rx, (eye.y - r.y) / r.ry, (eye.z - r.z) / r.rz)
+        const distance = local.length()
+        if (distance > 1.15) continue
+        const { x, y, z } = local.normalize()
+        assert(distance >= rockRadius(x, y, z), `camera clipped the reef at ${sim.time} s`)
+      }
+    }
+  })
+
   test('surface, seafloor and reef contacts keep the hull in the water', () => {
     const sim = stillWater()
     advance(sim, 4, [0, 0, 1])
@@ -116,13 +136,13 @@ describe('water and tether', () => {
     assert(moving.tension > still.tension)
   })
 
-  test('the aft connector follows rotation, the far end stays pinned, and the reel stops the ROV', () => {
+  test('the top center fitting follows rotation, the far end stays pinned, and the reel stops the ROV', () => {
     const sim = stillWater()
     const anchor = new Vector3(-5, 0, 8)
     const initial = sim.payout
     sim.depthHold = sim.stabilized = true
     advance(sim, 35, [1])
-    const connector = new Vector3(0, 0.0233, 0.167).applyQuaternion(sim.orientation).add(sim.position)
+    const connector = new Vector3(0, 0.068, 0).applyQuaternion(sim.orientation).add(sim.position)
     assert(sim.tether[0].distanceTo(connector) < 1e-8)
     assert(sim.tether.at(-1)?.equals(anchor))
     assert(sim.payout > initial)
@@ -132,19 +152,30 @@ describe('water and tether', () => {
     assert(sim.velocity.length() < 0.1)
   })
 
+  test('a cross-current does not spin the idle vehicle around an aft tow point', () => {
+    const sim = new Simulation()
+    advance(sim, 6)
+    assert(Math.min(sim.heading, 360 - sim.heading) < 3)
+    assert(sim.position.x < -0.5)
+  })
+
   test('the cable passes around the hull during a turn', () => {
     const sim = stillWater()
     sim.stabilized = true
     const span = new Line3(), closest = new Vector3()
     let minGap = Infinity
+    const hull = new Vector3(0.19, 0.056, 0.185)
+    const origin = new Vector3()
     for (let i = 0; i < 360; i++) {
       sim.step(1 / 120, [0, 0, 0, 0, 1])
+      const inverse = sim.orientation.clone().invert()
+      const local = (p: Vector3) => p.clone().sub(sim.position).applyQuaternion(inverse).divide(hull)
       for (let j = 1; j < sim.tether.length; j++) {
-        span.set(sim.tether[j - 1], sim.tether[j]).closestPointToPoint(sim.position, true, closest)
-        minGap = Math.min(minGap, closest.distanceTo(sim.position))
+        span.set(local(sim.tether[j - 1]), local(sim.tether[j])).closestPointToPoint(origin, true, closest)
+        minGap = Math.min(minGap, closest.length())
       }
     }
-    assert(minGap > 0.14)
+    assert(minGap > 0.98)
   })
 
   test('reset restores all dynamic state for deterministic replay', () => {

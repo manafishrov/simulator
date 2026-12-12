@@ -13,6 +13,15 @@ export function randomSequence(seed: number) {
   }
 }
 
+// Radial weathering of the unit sphere before scaling to the rock ellipsoid.
+export function rockRadius(x: number, y: number, z: number) {
+  const relief = .069 * Math.sin(x * 7 + y * 2) * Math.sin(z * 8 - y * 4)
+    + .041 * Math.cos(y * 17 + x * 5 + z * 3) + .028 * Math.sin(z * 19 + x * 14)
+  // Erode into the contact surface. Even the highest ridges must stay
+  // inside it so the lens can approach the reef without looking through it.
+  return .955 + .045 * Math.tanh(18 * relief)
+}
+
 function outcrop(x: number, z: number, rx: number, ry: number, rz: number) {
   return { x, y: floorAt(x, z) + ry * 0.14, z, rx, ry, rz }
 }
@@ -27,6 +36,8 @@ function makeReef() {
     outcrop(8.7, -11.6, 4.6, 4.5, 4.3),
     outcrop(3.1, -15.7, 2.15, 2.9, 2.5),
     outcrop(-1.8, -22, 3.8, 3.65, 3.1),
+    outcrop(-2.15, -2.55, .93, .87, .92),
+    outcrop(2.7, -3.35, .96, 1.33, 1.2),
   ]
   const random = randomSequence(4607)
   for (let i = 0; i < 105; i++) {

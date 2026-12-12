@@ -1,24 +1,12 @@
 import '@fontsource-variable/geist'
 import {
-  ArrowUp, createElement, Flashlight, Keyboard, Pause, Pencil, Play, RotateCcw,
-  SlidersHorizontal, SwitchCamera, X, type IconNode,
+  ArrowUp, Circle, createElement, Flashlight, Keyboard, Layers, Pause, Play, RotateCcw, Square,
+  Settings, SwitchCamera, Volume2, VolumeX, X, type IconNode,
 } from 'lucide'
 import type { Simulation } from './physics'
+import { createInstruments, type MediaControls } from './overlay/instruments'
+import './overlay/touch.css'
 import './hud.css'
-
-// The logo and mode glyphs are from app/src/components/icons.
-const logo = `<svg viewBox="0 0 1024 1024" fill="none" aria-hidden="true">
-  <path d="M512 833.4L166.2 633.7V234.3L512 34.6L857.8 234.3V633.7ZM512 872L135.6 220H888.4Z" stroke="currentColor" stroke-width="60"/>
-  <path d="M512 439.3L83.6 190H940.4ZM512 873.1L387.3 441.1L512 561L636.7 441.1ZM512 967.5L574.4 868L784 750.6L857.9 868L512 1024L166.2 868L240 750.6L449.6 868Z" fill="currentColor"/>
-</svg>`
-const stabilization = `<svg viewBox="24 24 24 24" fill="currentColor" aria-hidden="true">
-  <path fill-rule="evenodd" d="M41.71 30.29a6 6 0 0 0-5.8 1.56l-5.57 5.56 4.25 4.25 5.56-5.57a6 6 0 0 0 1.56-5.8Zm-1.81 1.81a4 4 0 0 0-2.57 1.16l-4.16 4.15 1.42 1.42 4.15-4.16a4 4 0 0 0 1.16-2.57Z"/>
-  <path d="M35 43V47H37V43ZM29 37H25V35H29ZM35 25V29H37V25ZM43 37H47V35H43Z"/>
-</svg>`
-const depthHold = `<svg viewBox="24 24 24 24" fill="currentColor" aria-hidden="true">
-  <path d="M26 29Q29 29 31.5 27Q36 31 40.5 27Q43 29 46 29M27 45H46" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="23 2 2 2 2 2 2 2 2"/>
-  <path d="M39 34H37V39.5H39L36 42.5L33 39.5H35V34H33L36 31Z"/>
-</svg>`
 
 const icon = (node: IconNode) => createElement(node, { 'aria-hidden': 'true' }).outerHTML
 const button = (id: string, label: string, glyph: string, text = '') =>
@@ -35,42 +23,9 @@ const shortcuts = [
   ['Forward / back', 'W S'], ['Left / right', 'A D'], ['Rise / dive', 'Space Shift'],
   ['Pitch up / down', 'I K'], ['Yaw left / right', 'J L'], ['Roll left / right', 'Q E'],
   ['Stabilization', 'U'], ['Depth hold', 'O'], ['Edit target depth', 'T'],
-  ['Camera', 'C'], ['Lights', 'F'], ['Pause / resume', 'Esc'],
+  ['Take photo', 'P'], ['Start / stop recording', 'R'], ['Switch camera', 'C'],
+  ['Lights', 'F'], ['Music', 'M'], ['Pause / resume', 'Esc'],
 ]
-
-function compass() {
-  const points = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
-  // Repeat the ends of the scale so north passes through without a jump.
-  return Array.from({ length: 109 }, (_, i) => {
-    const degree = i * 5 - 90
-    const bearing = (degree + 360) % 360
-    const label = degree % 15 === 0 ? points[bearing / 45] ?? bearing : ''
-    return `<i style="left:${degree * 4}px">${label}</i>`
-  }).join('')
-}
-
-// Manafish's scientific attitude display. Pitch spans ±90° and roll rotates the wings.
-function attitude() {
-  const grid = [-90, -60, -30, -15, 0, 15, 30, 60, 90].map(deg =>
-    `<path d="M-76 ${deg}h152" stroke="currentColor" opacity=".32"/>
-    ${Math.abs(deg) === 15 ? '' : `<text x="-81" y="${deg + 4}" text-anchor="end">${deg}</text>
-    <text x="81" y="${deg + 4}">${deg}</text>`}`).join('')
-  const ticks = Array.from({ length: 8 }, (_, i) =>
-    `<path d="M0 ${i % 4 === 2 ? -76 : -85}v10" transform="rotate(${i * 45})" stroke="currentColor" stroke-width="2"/>`).join('')
-  return `<div id="attitude" class="surface">
-    <svg viewBox="-110 -103 220 206" fill="currentColor" aria-label="Attitude">
-      <circle r="90" fill="none" stroke="currentColor" opacity=".25"/>
-      ${grid}${ticks}
-      <g id="desired"><path d="M-50 0H50" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4"/><path d="M-4 -4L0 -8L4 -4Z"/></g>
-      <g id="actual"><path d="M-50 0H-15M15 0H50" stroke="currentColor" stroke-width="3"/><circle r="4"/><path d="M-4 -4L0 -8L4 -4Z"/></g>
-    </svg>
-    <div><span>Pitch <b id="pitch"></b></span><span>Roll <b id="roll"></b></span></div>
-  </div>`
-}
-
-function reading(id: string, name: string, unit: string, glyph = '') {
-  return `<span class="reading"><span>${name}${glyph}</span><span><b id="${id}"></b> ${unit}</span></span>`
-}
 
 function sheet(id: string, title: string, content: string) {
   return `<dialog id="${id}" aria-labelledby="${id}-title">
@@ -78,35 +33,51 @@ function sheet(id: string, title: string, content: string) {
     ${content}</dialog>`
 }
 
+function cluster(side: 'move' | 'turn') {
+  const move = side === 'move'
+  return `<div class="touch-cluster touch-cluster--${side}">
+    <div class="touch-item">
+      <span class="touch-axis-label">${move ? 'Heave' : 'Roll'}</span>
+      <div id="${move ? 'heave' : 'bank'}" role="group" aria-label="${move ? 'Heave' : 'Roll'}"
+        class="touch-pad ${move ? 'touch-heave' : 'touch-roll'}"><i class="touch-knob"></i></div>
+    </div>
+    <div class="touch-item">
+      <span class="touch-axis-label touch-stick-label">${move ? 'Move' : 'Turn'}</span>
+      <div id="${side}" class="touch-stick touch-pad" role="group" aria-label="${move ? 'Surge and sway' : 'Yaw and pitch'}">
+        <span class="touch-crosshair"></span><i class="touch-knob"></i>
+      </div>
+    </div>
+  </div>`
+}
+
 function layout() {
   return `
-    <div id="brand">${logo}<span>Manafish <small>Simulator</small></span></div>
-    <div id="compass"><div><div id="scale">${compass()}</div></div><b id="bearing"></b></div>
-    <div class="surface" id="toolbar">
-      ${button('view', 'Switch camera (C)', icon(SwitchCamera), 'Chase')}
-      ${button('pause', 'Pause (Esc)', icon(Pause))}
-      ${button('settings', 'Simulation settings', icon(SlidersHorizontal))}
-      ${button('help', 'Controls (H)', icon(Keyboard), 'Controls')}
+    <div class="cockpit-scene">
+      <div class="camera-instruments instrument-material" data-camera-frame>
+        <div class="overlay-grid" data-overlay-grid style="--overlay-columns:64;--overlay-rows:48"></div>
+      </div>
     </div>
-    <div class="surface" id="modes">
-      ${button('stabilize', 'Auto stabilization (U)', stabilization)}
-      ${button('hold', 'Depth hold (O)', depthHold)}
-      ${button('light', 'Lights (F)', icon(Flashlight))}
+    <div class="touch-controls">${cluster('move')}${cluster('turn')}</div>
+    <div id="toolbar">
+      <div class="actions" id="tools">
+        ${button('settings', 'Simulation settings', icon(Settings))}
+        ${button('pause', 'Pause (Esc)', icon(Pause))}
+      </div>
+      <div class="actions" id="scene-actions">
+        ${button('record', 'Start recording (R)', icon(Circle), 'Record')}
+        ${button('layers', 'View options', icon(Layers), 'View')}
+      </div>
+      <div class="actions" id="extras">
+        ${button('music', 'Mute music (M)', icon(Volume2), 'Music')}
+        ${button('help', 'Controls (H)', icon(Keyboard), 'Controls')}
+      </div>
     </div>
-    ${attitude()}
-    <div id="telemetry" class="surface">
-      <button id="edit" title="Edit target depth (T)" aria-label="Edit target depth (T)">${reading('target', 'Target', 'm', icon(Pencil))}</button>
-      ${reading('depth', 'Depth', 'm')}
-      ${reading('flow', '<span class="full">Current</span><span class="short">Flow</span>', 'm/s', icon(ArrowUp))}
-      ${reading('speed', 'Speed', 'm/s')}
-      ${reading('payout', 'Tether', 'm')}
-      ${reading('load', 'Tension', 'N')}
-    </div>
-    <div id="effort" class="surface">${reading('work', 'Work', '%')}<i></i></div>
-    <div id="touch">
-      <div><div id="heave" class="pad" aria-label="Heave"><i></i></div><div id="move" class="pad" aria-label="Move"><i></i></div></div>
-      <div><div id="bank" class="pad" aria-label="Roll"><i></i></div><div id="turn" class="pad" aria-label="Turn"><i></i></div></div>
-    </div>
+    ${sheet('layouts', 'View', `
+      <fieldset id="preset"><legend>Overlay layout</legend>
+        <label><input type="radio" name="layout" value="piloting" checked>Piloting</label>
+        <label><input type="radio" name="layout" value="viewing">Viewing</label>
+      </fieldset>
+      <button type="button" id="instruments" aria-pressed="true">Hide instruments</button>`)}
     ${button('resume', 'Resume simulation', icon(Play), 'Resume')}
     ${sheet('guide', 'Controls', `
       <dl>${shortcuts.map(([label, keys]) =>
@@ -115,13 +86,26 @@ function layout() {
       <p><b>Chase camera</b> Drag to orbit, scroll to zoom and double-click to center.</p>
       <p><b>Gamepad</b> Move with the left stick and turn with the right. Use LT to dive, RT to rise and the bumpers to roll.</p>`)}
     ${sheet('options', 'Simulation', `
+      <div id="touch-extras"></div>
+      <div class="options-row">${button('view', 'Switch camera (C)', icon(SwitchCamera), 'Pilot')}
+        ${button('light', 'Lights (F)', icon(Flashlight), 'Lights')}</div>
       <label for="current">Current strength <output id="nominal" for="current"></output></label>
       <input type="range" id="current" min="0" max="1" step="0.01">
-      <p>Local flow varies with depth, position and time.</p>
+      <dl id="conditions">
+        <div><dt>Local current ${icon(ArrowUp)}</dt><dd><span id="flow"></span> m/s</dd></div>
+        <div><dt>Speed</dt><dd><span id="speed"></span> m/s</dd></div>
+        <div><dt>Tether</dt><dd><span id="payout"></span> m</dd></div>
+        <div><dt>Tension</dt><dd><span id="load"></span> N</dd></div>
+      </dl>
+      <p>RPM, power and temperatures are simulated estimates.</p>
       ${button('reset', 'Reset dive', icon(RotateCcw), 'Reset dive')}`)}
     ${sheet('editor', 'Depth hold', `
-      <form><label for="meters">Target depth (m)</label>
-        <input type="number" id="meters" min="0" step="0.1" required inputmode="decimal">
+      <form>
+        <div class="depth-input">
+          <button id="less" type="button" aria-label="Decrease target depth">−</button>
+          <input type="number" id="meters" aria-label="Desired depth (m)" min="0" step="0.1" required inputmode="decimal">
+          <button id="more" type="button" aria-label="Increase target depth">+</button>
+        </div>
         <footer><button id="release" type="button">Release</button><button id="confirm">Hold at depth</button></footer>
       </form>`)}
   `
@@ -139,19 +123,23 @@ function controls() {
   function pad(id: string, horizontal: number | null, vertical: number | null) {
     const node = get('#' + id)
     const thumb = node.querySelector('i')!
+    const stick = horizontal !== null && vertical !== null
+    const travel = stick ? 0.3 : 0.35
     let pointer: number | undefined
     function set(x: number, y: number) {
       const length = Math.max(1, Math.hypot(x, y))
       if (horizontal !== null) touch[horizontal] = x / length
       if (vertical !== null) touch[vertical] = (vertical === 2 ? y : -y) / length
-      thumb.style.left = `${50 + 32 * x / length}%`
-      thumb.style.top = `${50 + 32 * y / length}%`
+      node.dataset.active = String(x !== 0 || y !== 0)
+      const range = stick ? '30%' : 'calc(50% - 18px)'
+      thumb.style.left = `calc(50% + ${x / length} * ${range})`
+      thumb.style.top = `calc(50% + ${y / length} * ${range})`
     }
     function move(event: PointerEvent) {
       if (pointer !== event.pointerId) return
       const rect = node.getBoundingClientRect()
-      set(horizontal === null ? 0 : ((event.clientX - rect.left) / rect.width - 0.5) / 0.32,
-          vertical === null ? 0 : ((event.clientY - rect.top) / rect.height - 0.5) / 0.32)
+      set(horizontal === null ? 0 : ((event.clientX - rect.left) / rect.width - 0.5) / travel,
+          vertical === null ? 0 : ((event.clientY - rect.top) / rect.height - 0.5) / travel)
     }
     function release() {
       pointer = undefined
@@ -202,30 +190,56 @@ function controls() {
   return { axes, keys, clear }
 }
 
-export function createHud(sim: Simulation) {
+export function createHud(sim: Simulation, media: MediaControls) {
   const root = get('#hud')
   root.innerHTML = layout()
+  const instruments = createInstruments(root, sim, media)
   const input = controls()
   const editor = get<HTMLDialogElement>('#editor')
   const meters = get<HTMLInputElement>('#meters')
   const options = get<HTMLDialogElement>('#options')
   const guide = get<HTMLDialogElement>('#guide')
+  const layouts = get<HTMLDialogElement>('#layouts')
+  const touch = matchMedia('(pointer: coarse)')
+  function arrangeTools() {
+    get(touch.matches ? '#touch-extras' : '#toolbar').append(get('#extras'))
+  }
+  arrangeTools()
+  touch.addEventListener('change', arrangeTools)
   const current = get<HTMLInputElement>('#current')
   const pause = get('#pause')
   const resume = get('#resume')
   const camera = get('#view span')
-  const compass = get('#scale')
-  const flowArrow = get<SVGElement>('#telemetry > .reading:has(#flow) svg')
-  const actual = get('#actual')
-  const desired = get('#desired')
-  const work = get('#effort i')
+  const flowArrow = get<SVGElement>('#conditions svg')
+  const music = get('#music')
+  const record = get('#record')
+  let wasRecording = false
   let paused = false
+  let pilot = true
+
+  function setButton(node: HTMLElement, label: string, glyph: IconNode) {
+    node.title = label
+    node.setAttribute('aria-label', label)
+    node.innerHTML = icon(glyph)
+    if (node === music || node === record) {
+      const caption = document.createElement('span')
+      caption.textContent = node === music ? 'Music' : wasRecording ? 'Stop' : 'Record'
+      node.append(caption)
+    }
+  }
+  function pressed(id: string, value: boolean) {
+    const node = get('#' + id)
+    if (node.getAttribute('aria-pressed') !== String(value)) {
+      node.setAttribute('aria-pressed', String(value))
+      node.toggleAttribute('data-pressed', value)
+    }
+  }
 
   function show(dialog: HTMLDialogElement) {
     input.clear()
     dialog.showModal()
   }
-  for (const dialog of [options, editor, guide]) {
+  for (const dialog of [options, editor, guide, layouts]) {
     get('#' + dialog.id + '-close').onclick = () => dialog.close()
     dialog.onclick = e => {
       if (e.target !== dialog) return
@@ -237,18 +251,29 @@ export function createHud(sim: Simulation) {
   function togglePause() {
     input.clear()
     paused = !paused
-    pause.innerHTML = icon(paused ? Play : Pause)
-    pause.title = paused ? 'Resume (Esc)' : 'Pause (Esc)'
-    pause.setAttribute('aria-label', pause.title)
+    setButton(pause, paused ? 'Resume (Esc)' : 'Pause (Esc)', paused ? Play : Pause)
     resume.hidden = !paused
   }
   resume.hidden = true
   pause.onclick = resume.onclick = togglePause
-  get('#help').onclick = () => show(guide)
-  get('#view').onclick = () => {
-    hud.pilot = !hud.pilot
-    camera.textContent = hud.pilot ? 'Pilot' : 'Chase'
+  get('#layers').onclick = () => show(layouts)
+  get('#help').onclick = () => {
+    options.close()
+    show(guide)
   }
+  record.onclick = () => media.toggleRecording()
+  get('#photo').onclick = () => {
+    media.photo()
+    pressed('photo', true)
+    setTimeout(() => pressed('photo', false), 180)
+  }
+  music.onclick = () => {
+    hud.music = !hud.music
+    setButton(music, hud.music ? 'Mute music (M)' : 'Play music (M)', hud.music ? Volume2 : VolumeX)
+    music.setAttribute('aria-pressed', String(hud.music))
+  }
+  music.setAttribute('aria-pressed', 'true')
+  get('#view').onclick = () => { hud.pilot = !hud.pilot }
   get('#settings').onclick = () => {
     current.value = String(sim.currentSpeed)
     show(options)
@@ -261,6 +286,7 @@ export function createHud(sim: Simulation) {
   current.oninput = setCurrent
   get('#reset').onclick = () => {
     sim.reset()
+    hud.pilot = true
     hud.resetVersion++
     options.close()
     if (paused) togglePause()
@@ -271,11 +297,26 @@ export function createHud(sim: Simulation) {
   get('#edit').onclick = () => {
     meters.value = sim.desiredDepth.toFixed(1)
     get('#release').hidden = !sim.depthHold
-    get('#confirm').textContent = sim.depthHold ? 'Done' : 'Hold at depth'
+    updateConfirm()
     show(editor)
+    const anchor = get('#edit').getBoundingClientRect()
+    const left = anchor.width ? anchor.right - editor.offsetWidth : (innerWidth - editor.offsetWidth) / 2
+    const top = anchor.height ? anchor.top - editor.offsetHeight - 8 : (innerHeight - editor.offsetHeight) / 2
+    editor.style.left = Math.max(12, Math.min(left, innerWidth - editor.offsetWidth - 12)) + 'px'
+    editor.style.top = Math.max(12, top) + 'px'
     meters.focus()
     meters.select()
   }
+  function updateConfirm() {
+    get('#confirm').textContent = sim.depthHold ? 'Done' : `Hold at ${meters.value || '0'} m`
+  }
+  function changeDepth(increase: boolean) {
+    if (increase) meters.stepUp()
+    else meters.stepDown()
+    meters.dispatchEvent(new Event('input'))
+  }
+  get('#less').onclick = () => changeDepth(false)
+  get('#more').onclick = () => changeDepth(true)
   get('#release').onclick = () => {
     sim.depthHold = false
     editor.close()
@@ -288,22 +329,21 @@ export function createHud(sim: Simulation) {
   }
   // A held target follows the editor live. Before engaging hold, edits are a draft.
   meters.oninput = () => {
+    updateConfirm()
     if (sim.depthHold && meters.validity.valid) sim.desiredDepth = meters.valueAsNumber
   }
 
   const shortcuts: Record<string, string> = {
     KeyC: 'view', KeyU: 'stabilize', KeyO: 'hold', KeyT: 'edit', KeyH: 'help',
-    KeyF: 'light', Escape: 'pause',
+    KeyF: 'light', KeyR: 'record', KeyM: 'music', KeyP: 'photo', Escape: 'pause',
   }
   window.addEventListener('keydown', e => {
     if (e.altKey || e.ctrlKey || e.metaKey) return
-    if (editor.open || guide.open || options.open) {
+    if (editor.open || guide.open || options.open || layouts.open) {
       // As in the app, these shortcuts apply anywhere in the depth editor.
       if (editor.open && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
         e.preventDefault()
-        if (e.code === 'ArrowUp') meters.stepUp()
-        else meters.stepDown()
-        meters.dispatchEvent(new Event('input'))
+        changeDepth(e.code === 'ArrowUp')
       }
       if (!e.repeat && e.code === 'KeyH') guide.close()
       if (!e.repeat && e.code === 'KeyT') editor.close()
@@ -329,39 +369,36 @@ export function createHud(sim: Simulation) {
     if (node.textContent !== value) node.textContent = value
   }
 
-  function angle(value: number) {
-    return (Math.abs(value) < 0.05 ? 0 : value).toFixed(1) + '°'
-  }
-
   function update() {
-    readout('depth', (-sim.position.y).toFixed(1))
-    readout('target', sim.depthHold ? sim.desiredDepth.toFixed(1) : '—')
-    readout('flow', sim.current.length().toFixed(2))
-    readout('speed', sim.velocity.length().toFixed(2))
-    readout('payout', sim.payout.toFixed(1))
-    readout('load', sim.tension.toFixed(1))
-    readout('work', sim.workPercent.toFixed(0))
-    readout('pitch', angle(sim.pitch))
-    readout('roll', angle(sim.roll))
-    readout('bearing', String(Math.round(sim.heading) % 360).padStart(3, '0') + '°')
-    compass.style.transform = `translateX(${-4 * sim.heading}px)`
-    work.style.width = sim.workPercent + '%'
-    const flowBearing = Math.atan2(sim.current.x, -sim.current.z) * 180 / Math.PI
-    flowArrow.style.transform = `rotate(${flowBearing - sim.heading}deg)`
-    flowArrow.style.visibility = sim.current.lengthSq() > 0 ? '' : 'hidden'
-    const yawError = (sim.desiredHeading - sim.heading + 540) % 360 - 180
-    desired.style.display = sim.stabilized ? '' : 'none'
-    desired.setAttribute('transform', `translate(${yawError * 200 / 180} ${-sim.desiredPitch}) rotate(${sim.desiredRoll})`)
-    actual.setAttribute('transform', `translate(0 ${-sim.pitch}) rotate(${sim.roll})`)
-    get('#hold').setAttribute('aria-pressed', String(sim.depthHold))
-    get('#stabilize').setAttribute('aria-pressed', String(sim.stabilized))
-    get('#light').setAttribute('aria-pressed', String(hud.lights))
+    instruments()
+    if (options.open) {
+      readout('flow', sim.current.length().toFixed(2))
+      readout('speed', sim.velocity.length().toFixed(2))
+      readout('payout', sim.payout.toFixed(1))
+      readout('load', sim.tension.toFixed(1))
+      const bearing = Math.atan2(sim.current.x, -sim.current.z) * 180 / Math.PI
+      flowArrow.style.transform = `rotate(${bearing - sim.heading}deg)`
+      flowArrow.style.visibility = sim.current.lengthSq() > 0 ? '' : 'hidden'
+    }
+    if (media.recording() !== wasRecording) {
+      wasRecording = media.recording()
+      setButton(record, wasRecording ? 'Stop recording (R)' : 'Start recording (R)', wasRecording ? Square : Circle)
+      pressed('record', wasRecording)
+    }
+    pressed('hold', sim.depthHold)
+    pressed('stabilize', sim.stabilized)
+    pressed('light', hud.lights)
   }
 
   const hud = {
-    pilot: false, lights: true, resetVersion: 0,
+    get pilot() { return pilot },
+    set pilot(value: boolean) {
+      pilot = value
+      camera.textContent = value ? 'Pilot' : 'Chase'
+    },
+    lights: true, music: true, resetVersion: 0,
     get paused() { return paused || guide.open },
-    axes: () => paused || guide.open || editor.open || options.open ? Array(8).fill(0) : input.axes(),
+    axes: () => paused || guide.open || editor.open || options.open || layouts.open ? Array(8).fill(0) : input.axes(),
     update,
   }
   update()
