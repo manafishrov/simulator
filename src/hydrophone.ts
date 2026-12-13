@@ -29,7 +29,14 @@ export function createHydrophone(ctx: AudioContext) {
 
   // Slightly detuned partials on the same envelope give a distant call
   // or the resonance of a steel plate without loading audio samples.
-  function call(hz: number, peak: number, end: number, length: number, volume: number, pan: number) {
+  function call(
+    hz: number,
+    peak: number,
+    end: number,
+    length: number,
+    volume: number,
+    pan: number,
+  ) {
     const t = ctx.currentTime
     const spread = ctx.createStereoPanner()
     spread.pan.value = pan
@@ -91,16 +98,16 @@ export function createHydrophone(ctx: AudioContext) {
   function failure(flooded: boolean) {
     call(121, 70, 32, 1.4, 0.105, 0)
     if (!flooded) return
-    call(920, 340, 105, .19, .09, .25)
+    call(920, 340, 105, 0.19, 0.09, 0.25)
     const rush = ctx.createBufferSource()
     rush.buffer = bed
     const env = ctx.createGain()
     const filter = ctx.createBiquadFilter()
     const t = ctx.currentTime
-    env.gain.setValueAtTime(.42, t)
-    env.gain.exponentialRampToValueAtTime(.001,t+2.6)
-    filter.frequency.setValueAtTime(6100,t)
-    filter.frequency.exponentialRampToValueAtTime(240,t+.89)
+    env.gain.setValueAtTime(0.42, t)
+    env.gain.exponentialRampToValueAtTime(0.001, t + 2.6)
+    filter.frequency.setValueAtTime(6100, t)
+    filter.frequency.exponentialRampToValueAtTime(240, t + 0.89)
     rush.connect(filter).connect(env).connect(bus)
     rush.start(t)
   }

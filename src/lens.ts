@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { randomSequence } from './terrain.ts'
-import { balances,denoise } from './video.ts'
+import { balances, denoise } from './video.ts'
 import type { Profile } from './profile.ts'
 import { surfaceAt, waveScale, waveShader } from './waves.ts'
 
@@ -22,18 +22,18 @@ export class WetLens {
       this.inAir = false
     }
     this.last = time
-    if (!this.inAir && clearance > .002) {
+    if (!this.inAir && clearance > 0.002) {
       this.inAir = true
       this.emerged = time
       this.seed = time % 93
-    } else if (this.inAir && clearance < -.002) {
+    } else if (this.inAir && clearance < -0.002) {
       this.inAir = false
       this.submerged = time
     }
     this.age = time - (this.inAir ? this.emerged : this.submerged)
     this.runoff = this.inAir ? 1 - T.MathUtils.smoothstep(this.age, 1.4, 6) : 0
-    this.bubbles = this.inAir ? 0 : 1 - T.MathUtils.smoothstep(this.age, .04, .65)
-    return Math.abs(clearance) < .045 || this.runoff > 0 || this.bubbles > 0
+    this.bubbles = this.inAir ? 0 : 1 - T.MathUtils.smoothstep(this.age, 0.04, 0.65)
+    return Math.abs(clearance) < 0.045 || this.runoff > 0 || this.bubbles > 0
   }
 }
 
@@ -51,22 +51,29 @@ function fracture() {
     path.moveTo(x, y)
     while (length > 0) {
       const step = Math.min(length, 5 + random() * (width > 1 ? 44 : 22))
-      angle += (random() - .5) * .48
+      angle += (random() - 0.5) * 0.48
       x += Math.cos(angle) * step
       y += Math.sin(angle) * step
       path.lineTo(x, y)
       length -= step
-      if (width > .7 && random() < .21) {
-        const turn = (.27 + .58 * random()) * (random() < .5 ? 1 : -1)
-        split(x, y, angle + turn, length * (.13 + .34 * random()), width * .55)
+      if (width > 0.7 && random() < 0.21) {
+        const turn = (0.27 + 0.58 * random()) * (random() < 0.5 ? 1 : -1)
+        split(x, y, angle + turn, length * (0.13 + 0.34 * random()), width * 0.55)
       }
     }
     ctx.strokeStyle = 'rgba(210,241,255,.66)'
     ctx.lineWidth = width
     ctx.stroke(path)
   }
-  for (let i = 0; i < 13; i++) split(985, 205, (i + random()*.82)*Math.PI*2/13, 170+random()*780, 1.05+random())
-  for (let i = 0; i < 38; i++) split(985, 205, random()*Math.PI*2, 8+random()**3*131, .8)
+  for (let i = 0; i < 13; i++)
+    split(
+      985,
+      205,
+      ((i + random() * 0.82) * Math.PI * 2) / 13,
+      170 + random() * 780,
+      1.05 + random(),
+    )
+  for (let i = 0; i < 38; i++) split(985, 205, random() * Math.PI * 2, 8 + random() ** 3 * 131, 0.8)
   return new T.CanvasTexture(canvas)
 }
 
@@ -79,19 +86,35 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
   const quadCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   const dimensions = new T.Vector2()
   const uniforms = {
-    flood: {value:0},
-    cracks: {value: null as T.CanvasTexture | null},
+    flood: { value: 0 },
+    cracks: { value: null as T.CanvasTexture | null },
     waveScale,
-    balance:{value:new T.Vector3()},
-    grade: {value:new T.Vector4()}, flip:{value:new T.Vector2()}, sharpen:{value:0}, wet:{value:false},
-    image: { value: feed.texture }, swell: { value: swell },
-    port: { value: new T.Matrix4() }, gravity: { value: new T.Vector2() },
-    aspect: { value: 1 }, clock: { value: 0 }, age: { value: 0 },
-    seed: { value: 0 }, runoff: { value: 0 }, bubbles: { value: 0 },
+    balance: { value: new T.Vector3() },
+    grade: { value: new T.Vector4() },
+    flip: { value: new T.Vector2() },
+    sharpen: { value: 0 },
+    wet: { value: false },
+    image: { value: feed.texture },
+    swell: { value: swell },
+    port: { value: new T.Matrix4() },
+    gravity: { value: new T.Vector2() },
+    aspect: { value: 1 },
+    clock: { value: 0 },
+    age: { value: 0 },
+    seed: { value: 0 },
+    runoff: { value: 0 },
+    bubbles: { value: 0 },
   }
-  screen.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
-    uniforms, depthTest: false, depthWrite: false,
-    vertexShader: waveShader + `
+  screen.add(
+    new T.Mesh(
+      new T.PlaneGeometry(2, 2),
+      new T.ShaderMaterial({
+        uniforms,
+        depthTest: false,
+        depthWrite: false,
+        vertexShader:
+          waveShader +
+          `
       uniform mat4 port;
       uniform vec2 flip;
       uniform float clock;
@@ -106,7 +129,7 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
         height = world.y - waves(world.xz, clock).x;
         gl_Position = vec4(position.xy, 0., 1.);
       }`,
-    fragmentShader: `
+        fragmentShader: `
       uniform sampler2D image, swell, cracks;
       uniform float aspect, clock, age, runoff, bubbles, seed;
       uniform vec2 gravity, flip;
@@ -207,7 +230,9 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
         gl_FragColor = vec4(max(color,vec3(0.)), 1.);
         #include <colorspace_fragment>
       }`,
-  })))
+      }),
+    ),
+  )
 
   // Three compiles separate programs for the display and the wet camera
   // target. Prepare both before the first wave reaches the glass.
@@ -220,13 +245,31 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
     await Promise.all([display, lens, submerged])
   }
 
-  function render(scene: T.Scene, camera: T.PerspectiveCamera, glass: T.Vector3, time: number, onboard: boolean, config:Profile['camera'], flood = 0) {
+  function render(
+    scene: T.Scene,
+    camera: T.PerspectiveCamera,
+    glass: T.Vector3,
+    time: number,
+    onboard: boolean,
+    config: Profile['camera'],
+    flood = 0,
+  ) {
     const gap = glass.y - surfaceAt(glass.x, glass.z, time)
     const active = wet.update(time, gap)
-    const {brightness,contrast,saturation,sharpness,exposureValue,rotation,hflip,vflip} = config
-    const x = hflip !== (rotation===180) ? -1 : 1
-    const y = vflip !== (rotation===180) ? -1 : 1
-    const adjusted = config.awb!=='auto' || config.denoise!=='off' || x<0 || y<0 || brightness || contrast!==1 || saturation!==1 || sharpness!==1 || exposureValue
+    const { brightness, contrast, saturation, sharpness, exposureValue, rotation, hflip, vflip } =
+      config
+    const x = hflip !== (rotation === 180) ? -1 : 1
+    const y = vflip !== (rotation === 180) ? -1 : 1
+    const adjusted =
+      config.awb !== 'auto' ||
+      config.denoise !== 'off' ||
+      x < 0 ||
+      y < 0 ||
+      brightness ||
+      contrast !== 1 ||
+      saturation !== 1 ||
+      sharpness !== 1 ||
+      exposureValue
     if (!onboard || (!active && !adjusted && !flood)) {
       renderer.render(scene, camera)
       return
@@ -234,10 +277,10 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
     if (flood) uniforms.cracks.value ??= fracture()
     uniforms.flood.value = flood
     uniforms.wet.value = active
-    uniforms.grade.value.set(brightness,contrast,saturation,2**exposureValue)
+    uniforms.grade.value.set(brightness, contrast, saturation, 2 ** exposureValue)
     uniforms.balance.value.fromArray(balances[config.awb])
-    uniforms.sharpen.value = sharpness-1-denoise[config.denoise]
-    uniforms.flip.value.set(x,y)
+    uniforms.sharpen.value = sharpness - 1 - denoise[config.denoise]
+    uniforms.flip.value.set(x, y)
     renderer.getDrawingBufferSize(dimensions)
     feed.setSize(dimensions.x, dimensions.y)
     renderer.setRenderTarget(feed)

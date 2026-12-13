@@ -44,7 +44,9 @@ const spaces = wrecks.flatMap((s) => {
     {
       s,
       cabins,
-      inverse: new Quaternion().setFromEuler(new Euler(Math.atan(s.grade), s.yaw, s.list, 'YXZ')).invert(),
+      inverse: new Quaternion()
+        .setFromEuler(new Euler(Math.atan(s.grade), s.yaw, s.list, 'YXZ'))
+        .invert(),
     },
   ]
 })
@@ -64,8 +66,10 @@ export function insideWreck(p: Vector3) {
       )
     )
       return s.id
-    if (s.id === 'titanic' && y > 3 && y < 13.9 && Math.abs(x) < 8.2 && z > -10 && z < 30) return s.id
-    if (s.id === 'oriskany' && y > 15.2 && y < 23.7 && Math.abs(x) < 12 && Math.abs(z) < 75) return s.id
+    if (s.id === 'titanic' && y > 3 && y < 13.9 && Math.abs(x) < 8.2 && z > -10 && z < 30)
+      return s.id
+    if (s.id === 'oriskany' && y > 15.2 && y < 23.7 && Math.abs(x) < 12 && Math.abs(z) < 75)
+      return s.id
   }
 }
 
@@ -87,7 +91,8 @@ export function deckhouses(m: Yard, id: (typeof rooms)[number]['id']) {
       m.box(tint, side, y + 2.24, z, 0.11, 0.42, d, true)
       m.box(iron, side, y + 0.99, z, 0.16, 0.08, d, true)
       const n = Math.max(2, Math.round(d / 1.13))
-      for (let j = 0; j <= n; j++) m.box(tint, side, y + 1.51, aft + (j * d) / n, 0.115, 1.1, 0.115, true)
+      for (let j = 0; j <= n; j++)
+        m.box(tint, side, y + 1.51, aft + (j * d) / n, 0.115, 1.1, 0.115, true)
       m.box(tint, x, y + 2.24, end, w, 0.42, 0.12, true)
       for (const k of [-1, 1]) {
         const span = (w - 1.02) / 2
@@ -182,7 +187,8 @@ export function deckhouses(m: Yard, id: (typeof rooms)[number]['id']) {
           }
         } else {
           m.box(0x42514b, a - 0.41, y + 0.89, u + 0.6, 0.71, 1.78, 1.25, true)
-          for (let k = 0; k < 6; k++) m.box(iron, a - 0.04, y + 1.29 + 0.05 * k, u + 0.6, 0.04, 0.026, 0.74)
+          for (let k = 0; k < 6; k++)
+            m.box(iron, a - 0.04, y + 1.29 + 0.05 * k, u + 0.6, 0.04, 0.026, 0.74)
           m.rod(brass, [a, y + 0.67, u + 0.24], [a, y + 0.95, u + 0.24], 0.022)
         }
       }

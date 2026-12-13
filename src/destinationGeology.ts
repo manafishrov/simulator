@@ -64,7 +64,7 @@ export function quarry() {
         const h = 3.4 * (tier + 1),
           offset = 9.6 + tier * 2.38
         const span = offset + (crossed ? 1.24 : -1.24)
-        for (let a = -span; a < span - 0.01; ) {
+        for (let a = -span; a < span - 0.01;) {
           const b = Math.min(span, a + 2.7 + random() * 3.5)
           const width = b - a - 0.032
           const along = (a + b) / 2,
@@ -136,7 +136,11 @@ export function winch() {
   }
   m.rod(rust, [-0.86, 1.41, 0], [0.86, 1.41, 0], 0.58, true)
   for (let i = 0; i < 21; i++) {
-    m.part(new T.TorusGeometry(0.59, 0.034, 4, 16).rotateY(Math.PI / 2), iron, [-0.72 + 0.072 * i, 1.41, 0])
+    m.part(new T.TorusGeometry(0.59, 0.034, 4, 16).rotateY(Math.PI / 2), iron, [
+      -0.72 + 0.072 * i,
+      1.41,
+      0,
+    ])
   }
   m.rod(iron, [0.63, 1.41, 0.58], [1.54, 0.26, 2.2], 0.034)
   m.rod(iron, [1.54, 0.26, 2.2], [6.22, 0.25, 3.1], 0.034)
@@ -152,7 +156,11 @@ export function winch() {
   )
   for (const s of sides) {
     const a = 0.32 * s - 0.54
-    m.part(new T.BoxGeometry(0.164, 0.042, 0.59).rotateY(a), 0x38b5b0, [0.49 + s * 0.19, 0.16, 1.94])
+    m.part(new T.BoxGeometry(0.164, 0.042, 0.59).rotateY(a), 0x38b5b0, [
+      0.49 + s * 0.19,
+      0.16,
+      1.94,
+    ])
     m.part(new T.SphereGeometry(1, 9, 6).scale(0.085, 0.067, 0.13).rotateY(a), black, [
       0.49 + s * 0.19 + 0.24 * Math.sin(a),
       0.19,
@@ -227,7 +235,9 @@ export function iceCavern() {
       const reach = 3.1 + 1.85 * vault + 1.4 * mouth + random() * 0.53
       const length = 2.6 + random() ** 2 * 5.5
       const r = 0.065 + random() * 0.27
-      const shape = new T.CylinderGeometry(r, 0.022, length, 6).rotateZ(side * (random() - 0.5) * 0.18)
+      const shape = new T.CylinderGeometry(r, 0.022, length, 6).rotateZ(
+        side * (random() - 0.5) * 0.18,
+      )
       m.part(shape, clean, [centre + reach * side, roof - 1.24 - length * 0.3, z], r > 0.105)
     }
   }

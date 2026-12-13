@@ -14,7 +14,11 @@ function eyes(m: Yard, x: number, y: number, z: number, r: number) {
   for (const s of sides) {
     m.part(new T.SphereGeometry(r, 16, 10), 0x876e45, [x, y, z * s])
     m.part(new T.SphereGeometry(r * 0.87, 16, 10), 0x030b10, [x + r * 0.1, y, (z + r * 0.34) * s])
-    m.part(new T.SphereGeometry(r * 0.115, 6, 5), ivory, [x + r * 0.32, y + r * 0.31, (z + r * 1.15) * s])
+    m.part(new T.SphereGeometry(r * 0.115, 6, 5), ivory, [
+      x + r * 0.32,
+      y + r * 0.31,
+      (z + r * 1.15) * s,
+    ])
   }
 }
 
@@ -105,7 +109,12 @@ function shark() {
   for (const s of sides) {
     for (let i = 0; i < 5; i++) {
       const x = 1.41 + i * 0.132
-      m.rod(ink, [x, 0.34, s * (0.75 + i * 0.009)], [x - 0.092, -0.27, s * (0.833 + i * 0.012)], 0.024)
+      m.rod(
+        ink,
+        [x, 0.34, s * (0.75 + i * 0.009)],
+        [x - 0.092, -0.27, s * (0.833 + i * 0.012)],
+        0.024,
+      )
     }
     fin(
       m,
@@ -315,7 +324,14 @@ function squid() {
 
 // Tapered fins with a curved leading edge. Stations are distance from
 // the spine, chord centre and half-chord, in metres.
-function fin(m: Yard, stations: number[][], color: number, horizontal = false, offset = 0, sweep = 0) {
+function fin(
+  m: Yard,
+  stations: number[][],
+  color: number,
+  horizontal = false,
+  offset = 0,
+  sweep = 0,
+) {
   m.skin(
     curved(stations).map(([d, x, r]) => {
       const p = (u: number, v: number): Point =>
@@ -611,7 +627,12 @@ function tuna() {
     for (let i = 0; i < 7; i++) {
       const x = -0.37 - 0.069 * i,
         y = 0.173 - 0.019 * i
-      m.face([x + 0.044, s * y, 0], [x - 0.041, s * (y + 0.042), 0], [x - 0.023, s * (y - 0.018), 0], gold)
+      m.face(
+        [x + 0.044, s * y, 0],
+        [x - 0.041, s * (y + 0.042), 0],
+        [x - 0.023, s * (y - 0.018), 0],
+        gold,
+      )
     }
   }
   fin(
@@ -844,7 +865,9 @@ function seadevil() {
     ]
     const axis = new T.Vector3(...tip).sub(new T.Vector3(x, y, z))
     const fang = new T.ConeGeometry(0.0016, axis.length(), 6)
-    fang.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), axis.normalize()))
+    fang.applyQuaternion(
+      new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), axis.normalize()),
+    )
     m.part(fang, 0xe6d9ac, [(x + tip[0]) / 2, (y + tip[1]) / 2, (z + tip[2]) / 2])
   }
   const stalk = new T.CatmullRomCurve3([
@@ -867,7 +890,12 @@ function lureGlow() {
   for (let i = 0; i < size * size; i++) {
     const r = Math.hypot((i % size) - 31.5, Math.floor(i / size) - 31.5) / 32
     pixels.set(
-      [131, 244, 255, Math.min(255, Math.round(620 * Math.exp(-r * r * 182) + 94 * Math.exp(-r * r * 6)))],
+      [
+        131,
+        244,
+        255,
+        Math.min(255, Math.round(620 * Math.exp(-r * r * 182) + 94 * Math.exp(-r * r * 6))),
+      ],
       i * 4,
     )
   }
@@ -946,7 +974,11 @@ function humpback() {
     m.part(new T.TubeGeometry(lip, 24, 0.028, 6), ink, [0, 0, 0])
     // Raised tubercles along the jaw and scalloped pectoral leading edge.
     for (const [x, y, h, w] of spine.slice(-18, -3)) {
-      m.part(new T.SphereGeometry(0.057 - 0.008 * (x - 3), 8, 5), 0x465257, [x, y + 0.8 * h, s * 0.6 * w])
+      m.part(new T.SphereGeometry(0.057 - 0.008 * (x - 3), 8, 5), 0x465257, [
+        x,
+        y + 0.8 * h,
+        s * 0.6 * w,
+      ])
     }
     for (const [z, x, r] of curved(flipper).slice(2, -1)) {
       m.part(new T.SphereGeometry(0.06, 8, 6), ivory, [x + r, -0.3 - 0.21 * Math.abs(z), z])
@@ -1010,7 +1042,11 @@ function seal() {
       -0.02,
       -0.33,
     )
-    m.part(new T.SphereGeometry(1, 16, 9).scale(0.071, 0.051, 0.053), 0xc6b7a0, [0.757, 0.067, 0.053 * s])
+    m.part(new T.SphereGeometry(1, 16, 9).scale(0.071, 0.051, 0.053), 0xc6b7a0, [
+      0.757,
+      0.067,
+      0.053 * s,
+    ])
     m.part(new T.SphereGeometry(1, 9, 5).scale(0.026, 0.022, 0.019), ink, [0.807, 0.103, 0.018 * s])
     for (let j = 0; j < 8; j++) {
       const y = 0.042 + 0.009 * j
@@ -1028,12 +1064,20 @@ function seal() {
 function octopus() {
   const m = new Yard(),
     mantle = 0xad5030
-  m.part(new T.SphereGeometry(1, 20, 13).scale(0.238, 0.17, 0.181).rotateZ(-0.4), mantle, [-0.096, 0.25, 0])
+  m.part(
+    new T.SphereGeometry(1, 20, 13).scale(0.238, 0.17, 0.181).rotateZ(-0.4),
+    mantle,
+    [-0.096, 0.25, 0],
+  )
   m.part(new T.SphereGeometry(1, 18, 11).scale(0.148, 0.128, 0.178), 0xc76538, [0.095, 0.18, 0])
   for (const s of sides) {
     m.part(new T.SphereGeometry(0.055, 14, 9), 0xdb9a36, [0.138, 0.245, 0.138 * s])
     m.part(new T.SphereGeometry(1, 12, 7).scale(0.044, 0.009, 0.014), ink, [0.147, 0.25, 0.182 * s])
-    m.part(new T.SphereGeometry(1, 10, 6).scale(0.077, 0.043, 0.068), mantle, [0.123, 0.287, 0.128 * s])
+    m.part(new T.SphereGeometry(1, 10, 6).scale(0.077, 0.043, 0.068), mantle, [
+      0.123,
+      0.287,
+      0.128 * s,
+    ])
   }
   for (let i = 0; i < 8; i++) {
     const a = ((i + 0.5) * Math.PI) / 4,
@@ -1089,21 +1133,29 @@ export type Species = keyof typeof species
 // An encounter can recur along several routes, but only the first sighting
 // of the species goes in the log.
 type Route = [
-  id: Species, x: number, y: number, z: number, rx: number, rz: number,
-  speed: number, phase: number, scale: number, feedingEnd?: 1 | -1,
+  id: Species,
+  x: number,
+  y: number,
+  z: number,
+  rx: number,
+  rz: number,
+  speed: number,
+  phase: number,
+  scale: number,
+  feedingEnd?: 1 | -1,
 ]
 const routes: Route[] = [
   ['shark', -8, -5.4, -201, 13, 9, 0.084, -0.18, 1.14],
-  ['humpback', -14, -5.5, -158, 26, 19, .077, .61, 1.08],
-  ['humpback', -80, -4.6, 41, 22, 16, .084, 2.05, .86],
-  ['humpback', -306, -5.2, -222, 24, 21, .069, -.81, 1.12],
-  ['humpback', 65, -5.9, 214, 21, 25, .076, 1.42, .98],
-  ['seal', -203, -6, -67, 9.4, 8.6, .187, .56, 1.04],
-  ['seal', -202, -9.6, -66, 8.8, 10.4, .162, 2.31, .81],
-  ['seal', 126, -4.8, -159, 8, 11, .185, -1.3, .92],
-  ['octopus', -136, floorAt(-136,-42), -42, .16, .11, .31, .2, 1],
-  ['octopus', -130, floorAt(-130,104), 104, .16, .11, .27, 2.51, .95],
-  ['octopus', 99, floorAt(99,-91), -91, .16, .11, .29, 1.11, 1.07],
+  ['humpback', -14, -5.5, -158, 26, 19, 0.077, 0.61, 1.08],
+  ['humpback', -80, -4.6, 41, 22, 16, 0.084, 2.05, 0.86],
+  ['humpback', -306, -5.2, -222, 24, 21, 0.069, -0.81, 1.12],
+  ['humpback', 65, -5.9, 214, 21, 25, 0.076, 1.42, 0.98],
+  ['seal', -203, -6, -67, 9.4, 8.6, 0.187, 0.56, 1.04],
+  ['seal', -202, -9.6, -66, 8.8, 10.4, 0.162, 2.31, 0.81],
+  ['seal', 126, -4.8, -159, 8, 11, 0.185, -1.3, 0.92],
+  ['octopus', -136, floorAt(-136, -42), -42, 0.16, 0.11, 0.31, 0.2, 1],
+  ['octopus', -130, floorAt(-130, 104), 104, 0.16, 0.11, 0.27, 2.51, 0.95],
+  ['octopus', 99, floorAt(99, -91), -91, 0.16, 0.11, 0.29, 1.11, 1.07],
   ['shark', -192, -13, 20, 11, 8, 0.091, 1.4, 0.89],
   ['manta', 17, -5.7, 164, 6, 8, 0.116, -0.91, 1],
   ['manta', 18, -4.2, 162, 6, 8, 0.116, -0.45, 0.76],
@@ -1140,8 +1192,8 @@ const routes: Route[] = [
   ['tuna', -119, -6, 22, 14, 8, 0.2, -0.24, 1],
   // Slow passes through the light above the whale fall and along the deep channels.
   ['sixgill', -17, -92, -208, 8, 5, 0.103, -0.42, 1],
-  ['sixgill', -315, -34, -204, 9, 9, .12, -1.56, 1.11],
-  ['sixgill', -303, -54, 93, 13, 9, .088, .79, 1.02],
+  ['sixgill', -315, -34, -204, 9, 9, 0.12, -1.56, 1.11],
+  ['sixgill', -303, -54, 93, 13, 9, 0.088, 0.79, 1.02],
   ['sixgill', -224, -88, 24, 9, 7, 0.082, 1.2, 0.92],
   ['sixgill', 94, -79, 243, 6, 9, 0.093, 0.72, 0.95],
   ['sixgill', -6, -56, -55, 9, 7, 0.099, 1.8, 0.88],
@@ -1193,7 +1245,11 @@ const routes: Route[] = [
 ]
 
 const heaveBySpecies: Partial<Record<Species, number>> = {
-  octopus: 0.015, seadevil: 0.15, dolphin: 0.98, orca: 0.98, turtle: 0.26,
+  octopus: 0.015,
+  seadevil: 0.15,
+  dolphin: 0.98,
+  orca: 0.98,
+  turtle: 0.26,
 }
 
 export function routeCount(id: Species) {
@@ -1255,19 +1311,39 @@ export function createWildlife(
   const encounters = createEncounters(scene, animals, scenery, mineral)
   function update(t: number, eye: T.Vector3, sim?: Simulation) {
     let proximity = 0
-    for (const { id, mesh, x, y, z, rx, rz, speed, phase, heave, frequency, lure, jetAt, jets } of animals) {
+    for (const {
+      id,
+      mesh,
+      x,
+      y,
+      z,
+      rx,
+      rz,
+      speed,
+      phase,
+      heave,
+      frequency,
+      lure,
+      jetAt,
+      jets,
+    } of animals) {
       // Each jet adds one arc to the accumulated offset, eased in from zero.
       const arc = jets ? (6 / Math.max(rx, rz)) * (jets - Math.exp(-1.2 * (t - jetAt))) : 0
       // Humpbacks alternate slow cruising with surface rest. Integrating
       // a periodic speed profile keeps the body continuous through a pause.
       const rest = id === 'humpback' && sim ? (t + phase * 64 + 220) % 220 : 0
       const slow = rest > 0 ? T.MathUtils.smootherstep(rest, 35, 90) : 0
-      const elapsed = id === 'humpback' && sim ? t - 27 * (Math.floor((t + phase * 64) / 220) + slow) : t
+      const elapsed =
+        id === 'humpback' && sim ? t - 27 * (Math.floor((t + phase * 64) / 220) + slow) : t
       const a = elapsed * speed + phase - arc,
         h = t * frequency + phase
       const sin = Math.sin(a),
         cos = Math.cos(a)
-      mesh.position.set(x + rx * sin, y + heave * Math.sin(h) + (id === 'octopus' ? 0.21 : 0), z + rz * cos)
+      mesh.position.set(
+        x + rx * sin,
+        y + heave * Math.sin(h) + (id === 'octopus' ? 0.21 : 0),
+        z + rz * cos,
+      )
       if (id === 'humpback' && sim) mesh.position.y += 2.35 * Math.sin(Math.PI * slow) ** 2
       const distance2 = mesh.position.distanceToSquared(eye)
       mesh.visible = distance2 < (lure ? 16 : 30) ** 2
@@ -1275,7 +1351,9 @@ export function createWildlife(
       if (lure) {
         const d = Math.sqrt(distance2)
         lure.scale.setScalar(
-          (0.095 + 0.047 * d) * (1 + 0.095 * Math.sin(h * 5)) * (1 - T.MathUtils.smoothstep(d, 9, 16)),
+          (0.095 + 0.047 * d) *
+            (1 + 0.095 * Math.sin(h * 5)) *
+            (1 - T.MathUtils.smoothstep(d, 9, 16)),
         )
       }
       if (id === 'squid' || (!sim && id === 'sixgill')) {

@@ -27,7 +27,10 @@ export function createDestinations(
       meshes.push(mesh)
     }
     const place = (m: Yard, material: T.Material, x = 0, z = 0, yaw = 0, list = 0, h = 0) => {
-      add(m.finish(contacts, { x: site.x + x, y: site.bed + h, z: site.z + z, yaw, list }), material)
+      add(
+        m.finish(contacts, { x: site.x + x, y: site.bed + h, z: site.z + z, yaw, list }),
+        material,
+      )
     }
     switch (site.id) {
       case 'rorbu':

@@ -22,7 +22,17 @@ test('a new dive keeps the chosen power limit without changing other vehicles', 
 })
 
 test('opposing keys cancel and touch is added before the per-axis limits', () => {
-  const keys = new Set(['KeyW', 'KeyS', 'KeyA', 'Space', 'KeyI', 'KeyL', 'KeyQ', 'Digit2', 'Digit3'])
+  const keys = new Set([
+    'KeyW',
+    'KeyS',
+    'KeyA',
+    'Space',
+    'KeyI',
+    'KeyL',
+    'KeyQ',
+    'Digit2',
+    'Digit3',
+  ])
   const touch = [0.4, 0.25, -0.1, -0.25, 0.15, 0.3]
   assert.deepEqual(directionVector(keys, touch), [0.4, -0.75, -1, 0.75, 1, -0.7, -1, 1])
 })

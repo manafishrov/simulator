@@ -32,7 +32,13 @@ export function createDetector(
       box.hidden = true
       point.copy(school.boundingSphere!.center).applyMatrix4(school.matrixWorld)
       const distance = point.distanceTo(camera.position)
-      if (!school.visible || distance > 14 || masked(camera.position, point) || blocked(camera.position, point)) return
+      if (
+        !school.visible ||
+        distance > 14 ||
+        masked(camera.position, point) ||
+        blocked(camera.position, point)
+      )
+        return
       let x0 = 1,
         y0 = 1,
         x1 = 0,
@@ -54,7 +60,8 @@ export function createDetector(
       if (count < 5 || confidence < detection.confidenceThreshold) return
       box.hidden = false
       box.style.cssText = `left:${100 * x0}%;top:${100 * y0}%;width:${100 * (x1 - x0)}%;height:${100 * (y1 - y0)}%`
-      box.textContent = (detection.showLabels ? 'Fish ' : '') + (detection.showTrackIds ? '#' + (i + 1) : '')
+      box.textContent =
+        (detection.showLabels ? 'Fish ' : '') + (detection.showTrackIds ? '#' + (i + 1) : '')
     })
   }
 }

@@ -114,9 +114,13 @@ export function createLog(
     camera.updateMatrixWorld()
     ray.far = 9.5
     for (const [i, site] of wrecks.entries()) {
-      if ((found.has(site.id) && !needsSight?.(site.id)) || (p.y >= 0 && site.id !== 'curon')) continue
+      if ((found.has(site.id) && !needsSight?.(site.id)) || (p.y >= 0 && site.id !== 'curon'))
+        continue
       const model = models[i]
-      if ((model.geometry.boundingBox ?? model.geometry.boundingSphere!).distanceToPoint(p) > ray.far) continue
+      if (
+        (model.geometry.boundingBox ?? model.geometry.boundingSphere!).distanceToPoint(p) > ray.far
+      )
+        continue
       for (const sample of samples) {
         ray.setFromCamera(sample, camera)
         const hit = ray.intersectObject(model, true)[0]
@@ -129,9 +133,22 @@ export function createLog(
     }
     if (p.y >= 0) return
     for (const { id, mesh } of animals) {
-      if (!mesh.visible || (found.has(id) && (!sightings || sightings.has(id)) && !needsSight?.(id))) continue
+      if (
+        !mesh.visible ||
+        (found.has(id) && (!sightings || sightings.has(id)) && !needsSight?.(id))
+      )
+        continue
       const distance = mesh.position.distanceTo(p)
-      const range = id === 'humpback' ? 9.5 : id === 'seadevil' ? 3.2 : id === 'sixgill' ? 5 : id === 'turtle' ? 4 : 8
+      const range =
+        id === 'humpback'
+          ? 9.5
+          : id === 'seadevil'
+            ? 3.2
+            : id === 'sixgill'
+              ? 5
+              : id === 'turtle'
+                ? 4
+                : 8
       if (distance > range) continue
       point.copy(mesh.position).project(camera)
       if (Math.abs(point.x) > 0.83 || Math.abs(point.y) > 0.83 || Math.abs(point.z) > 1) continue
@@ -141,7 +158,10 @@ export function createLog(
         const { x, y, z } = mesh.position
         sightings.set(id, { x, y, z })
         try {
-          ;(storage ?? localStorage).setItem(sightingKey, JSON.stringify(Object.fromEntries(sightings)))
+          ;(storage ?? localStorage).setItem(
+            sightingKey,
+            JSON.stringify(Object.fromEntries(sightings)),
+          )
         } catch {
           /* Session only. */
         }

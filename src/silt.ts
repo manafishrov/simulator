@@ -28,7 +28,8 @@ export function createSilt() {
     if (rpm > 0.16) {
       let gap = p.y - floorAt(p.x, p.z)
       if (gap > 0.82 && sim.wrecks.crosses(p, offset.copy(p).setY(p.y - 0.82))) gap = 0.47
-      const wash = MathUtils.smoothstep(rpm, 0.16, 0.37) * (1 - MathUtils.smoothstep(gap, 0.16, 0.82))
+      const wash =
+        MathUtils.smoothstep(rpm, 0.16, 0.37) * (1 - MathUtils.smoothstep(gap, 0.16, 0.82))
       if (wash > 0) {
         offset.set(0, 0, 0.28).applyQuaternion(sim.orientation).add(p)
         offset.y = p.y - gap + 0.19

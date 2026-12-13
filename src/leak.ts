@@ -56,7 +56,10 @@ export function createLeak(scene: T.Scene) {
       return
     }
     while (emitted < count && bubbles[emitted].release <= time) {
-      bubbles[emitted++].origin.set(0.02, 0.02, -0.146).applyQuaternion(sim.orientation).add(sim.position)
+      bubbles[emitted++].origin
+        .set(0.02, 0.02, -0.146)
+        .applyQuaternion(sim.orientation)
+        .add(sim.position)
     }
     for (let i = 0; i < emitted; i++) {
       const { origin, phase, release, speed } = bubbles[i]

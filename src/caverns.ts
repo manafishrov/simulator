@@ -28,7 +28,8 @@ function buttresses() {
         angle = (j * Math.PI) / 18
       const curl = phase + angle * 7 + 1.3 * Math.sin(4 * t + phase)
       const rib = 0.83 + 0.12 * Math.sin(curl) + 0.09 * Math.cos(angle * 13 - 0.8 * t)
-      const r = width * rib * (0.7 + 0.25 * Math.sin(4 * t + phase) + 1.33 * t ** 9 + 1.86 * (1 - t) ** 6)
+      const r =
+        width * rib * (0.7 + 0.25 * Math.sin(4 * t + phase) + 1.33 * t ** 9 + 1.86 * (1 - t) ** 6)
       return [
         x + Math.cos(angle) * r + 0.3 * Math.sin(8 * t + phase),
         bottom + (top - bottom) * t,
@@ -51,7 +52,11 @@ function gypsum() {
   const rng = randomSequence(193)
   function blade(x: number, z: number, h: number, w: number, lean: number, azimuth: number) {
     const hanging = lean > Math.PI / 2
-    const root = new T.Vector3(x, hanging ? heightAt(ceiling, x, z) + 0.36 : floorAt(x, z) - 0.22, z)
+    const root = new T.Vector3(
+      x,
+      hanging ? heightAt(ceiling, x, z) + 0.36 : floorAt(x, z) - 0.22,
+      z,
+    )
     const axis = new T.Vector3(
       Math.sin(azimuth) * Math.sin(lean),
       Math.cos(lean),
@@ -71,7 +76,8 @@ function gypsum() {
     const section = (level: number) =>
       edge.map(([a, b]): Point => {
         const end = level === 2
-        const length = level === 0 ? -0.4 : level === 1 ? h - w * 1.7 : h - w * (0.66 - 0.59 * a + 0.1 * b)
+        const length =
+          level === 0 ? -0.4 : level === 1 ? h - w * 1.7 : h - w * (0.66 - 0.59 * a + 0.1 * b)
         const scale = end ? 0.68 : 1
         return root
           .clone()
@@ -147,7 +153,10 @@ function gallery(contacts: WreckContacts) {
     p.setXYZ(i, 32 + x, -12 + y, 24.5 - 0.066 * x * x + relief + 5 * (y / 8) ** 4)
   }
   wall.computeVertexNormals()
-  wall.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(p.count * 3).fill(0.75), 3))
+  wall.setAttribute(
+    'color',
+    new T.Float32BufferAttribute(new Float32Array(p.count * 3).fill(0.75), 3),
+  )
   contacts.add(wall.toNonIndexed())
   return wall
 }
@@ -198,7 +207,9 @@ export function pigment() {
     c.translate(x, y)
     c.rotate(angle)
     c.scale(s, Math.abs(s))
-    const body = new Path2D(strokes[0] + ' L 256 122 ' + strokes[1].replace('M 256 122 ', '') + ' Z')
+    const body = new Path2D(
+      strokes[0] + ' L 256 122 ' + strokes[1].replace('M 256 122 ', '') + ' Z',
+    )
     c.fillStyle = '#97331391'
     c.fill(body)
     c.lineCap = 'round'

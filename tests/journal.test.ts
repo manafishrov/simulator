@@ -87,7 +87,9 @@ test('a late JPEG callback cannot replace a better photo, even with IndexedDB di
     configurable: true,
     value: { createElement: () => thumbnail },
   })
-  t.onTestFinished(() => { Reflect.deleteProperty(globalThis, 'document') })
+  t.onTestFinished(() => {
+    Reflect.deleteProperty(globalThis, 'document')
+  })
   let changes = 0
   const album = createAlbum(new Set(['seal']), {} as HTMLCanvasElement, () => changes++)
   assert.equal(album.persistent, false)

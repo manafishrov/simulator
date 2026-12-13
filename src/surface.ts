@@ -28,15 +28,18 @@ export const daylight = /* glsl */ `
 // Radial grid with centimetre-scale detail near the lens. Vertex displacement
 // gives real crest silhouettes and occlusion from either side of the interface.
 function oceanGrid() {
-  const spokes = 128, rings = 88
-  const points: number[] = [], faces: number[] = []
+  const spokes = 128,
+    rings = 88
+  const points: number[] = [],
+    faces: number[] = []
   for (let i = 0; i <= rings; i++) {
-    const radius = .12 * (Math.exp(i * 6.55 / rings) - 1)
+    const radius = 0.12 * (Math.exp((i * 6.55) / rings) - 1)
     for (let j = 0; j < spokes; j++) {
-      const a = j * Math.PI * 2 / spokes
+      const a = (j * Math.PI * 2) / spokes
       points.push(radius * Math.cos(a), 0, radius * Math.sin(a))
       if (i === rings) continue
-      const p = i * spokes + j, q = i * spokes + (j + 1) % spokes
+      const p = i * spokes + j,
+        q = i * spokes + ((j + 1) % spokes)
       faces.push(p, q, p + spokes, q, q + spokes, p + spokes)
     }
   }
@@ -52,8 +55,13 @@ export function createSurface(scene: T.Scene, water: WaterUniforms) {
   sky.wrapS = T.RepeatWrapping
   const uniforms = { ...water, sky: { value: sky } }
   const material = new T.ShaderMaterial({
-    uniforms, side: T.DoubleSide, transparent: true, forceSinglePass: true,
-    vertexShader: waveShader + `
+    uniforms,
+    side: T.DoubleSide,
+    transparent: true,
+    forceSinglePass: true,
+    vertexShader:
+      waveShader +
+      `
       uniform float clock;
       varying vec3 point;
       varying vec2 slope;
@@ -64,7 +72,10 @@ export function createSurface(scene: T.Scene, water: WaterUniforms) {
         slope = field.yz;
         gl_Position = projectionMatrix * viewMatrix * vec4(point, 1.);
       }`,
-    fragmentShader: 'uniform float sunlight;\n' + daylight + `
+    fragmentShader:
+      'uniform float sunlight;\n' +
+      daylight +
+      `
       uniform float clock;
       uniform sampler2D swell;
       uniform vec3 hull;

@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { BoxGeometry, DoubleSide, Euler, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Vector3 } from 'three'
+import {
+  BoxGeometry,
+  DoubleSide,
+  Euler,
+  Mesh,
+  MeshBasicMaterial,
+  PerspectiveCamera,
+  Scene,
+  Vector3,
+} from 'three'
 import { collideHeadland } from '../src/contacts.ts'
 import { randomDrop, revisitDrop } from '../src/drop.ts'
 import { createDestinations } from '../src/destinations.ts'
@@ -46,13 +55,33 @@ test('the launch channel is open water and the eastern cave has a roof and open 
 
 test('the northern, western and southern depths share a continuous channel below 40 m', () => {
   const routes = [
-    [[-17, -208], [12, -158], [-22, -104], [-6, -55], [-55, -24], [-75, 23]],
-    [[-224, 24], [-182, 39], [-133, 23], [-99, 31], [-75, 23]],
-    [[56, 196], [46, 142], [19, 88], [-48, 64], [-75, 23]],
+    [
+      [-17, -208],
+      [12, -158],
+      [-22, -104],
+      [-6, -55],
+      [-55, -24],
+      [-75, 23],
+    ],
+    [
+      [-224, 24],
+      [-182, 39],
+      [-133, 23],
+      [-99, 31],
+      [-75, 23],
+    ],
+    [
+      [56, 196],
+      [46, 142],
+      [19, 88],
+      [-48, 64],
+      [-75, 23],
+    ],
   ]
   for (const route of routes) {
     for (let i = 1; i < route.length; i++) {
-      const [x, z] = route[i - 1], [u, v] = route[i]
+      const [x, z] = route[i - 1],
+        [u, v] = route[i]
       const steps = Math.ceil(Math.hypot(u - x, v - z))
       for (let j = 0; j <= steps; j++) {
         const t = j / steps
@@ -116,15 +145,25 @@ test('a wreck can be framed off centre, but a wall between it and the camera blo
 test('a descent onto each wreck stops at the same surface seen by the camera', () => {
   const { sim } = dive()
   for (const site of wrecks) {
-    const p = new Vector3(site.x, site.y + (site.id === 'curon' ? 26 : site.length > 100 ? 34 : 10), site.z)
+    const p = new Vector3(
+      site.x,
+      site.y + (site.id === 'curon' ? 26 : site.length > 100 ? 34 : 10),
+      site.z,
+    )
     const velocity = new Vector3(0, -1, 0)
     for (let i = 0; i < 1700 && velocity.y < -0.95; i++) {
       p.y -= 0.02
       sim.wrecks.collide(p, 0.16, velocity)
     }
-    const tall = ['kystbas', 'kraft', 'sunderland', 'ishpeming', 'alpena', 'marine', 'vents'].includes(
-      site.id,
-    )
+    const tall = [
+      'kystbas',
+      'kraft',
+      'sunderland',
+      'ishpeming',
+      'alpena',
+      'marine',
+      'vents',
+    ].includes(site.id)
     if (site.id === 'curon') assert(p.y > site.y + 25, 'the descent must stop at the spire')
     else assert(p.y > site.y + (tall ? 2 : 0.4), site.name)
     assert(velocity.y > -0.95)
@@ -164,12 +203,32 @@ for (const [name, fork] of Object.entries({
 }
 
 test('the outer gullies lead into the cave from three sides', () => {
-  driveRoute([[68, -6, -56], [68, -10, -51], [73, -10, -43], [79, -11, -36], [86, -11, -35]])
-  driveRoute([[44, -6, 45], [47, -9, 39], [55, -10, 29], [56, -10, 17]])
-  driveRoute([[130, -6, 2], [124, -9, 0], [115, -10, -6], [104, -10, -9]])
+  driveRoute([
+    [68, -6, -56],
+    [68, -10, -51],
+    [73, -10, -43],
+    [79, -11, -36],
+    [86, -11, -35],
+  ])
+  driveRoute([
+    [44, -6, 45],
+    [47, -9, 39],
+    [55, -10, 29],
+    [56, -10, 17],
+  ])
+  driveRoute([
+    [130, -6, 2],
+    [124, -9, 0],
+    [115, -10, -6],
+    [104, -10, -9],
+  ])
 })
 
-function driveRoute([[startX, , startZ], ...route]: number[][], sim = dive().sim, onArrival?: () => void) {
+function driveRoute(
+  [[startX, , startZ], ...route]: number[][],
+  sim = dive().sim,
+  onArrival?: () => void,
+) {
   sim.reset(0, startX, startZ)
   sim.stabilized = sim.depthHold = true
   const limit = (v: number) => Math.max(-1, Math.min(1, v))
@@ -230,7 +289,12 @@ test('the log stores only unique discovery IDs and restores valid entries after 
     assert(found.has(site.id), site.id)
   }
   assert.deepEqual(JSON.parse(saved), [...found])
-  const again = createLog(models, () => assert.fail('duplicate notification'), loadFinds(storage), storage)
+  const again = createLog(
+    models,
+    () => assert.fail('duplicate notification'),
+    loadFinds(storage),
+    storage,
+  )
   again(camera)
   assert.equal(total, Object.keys(references).length)
   assert.equal(new Set(targets.map((s) => s.id)).size, total)
@@ -257,7 +321,9 @@ test('drops cover open water across the survey, clear of the cave, rocks and rew
     cells.add(Math.floor(x / 20) + ',' + Math.floor(z / 20))
     assert(floorAt(x, z) < -6.9)
     assert(!Number.isFinite(heightAt(crown, x, z)))
-    assert(rocks.every((r) => r.y + r.ry < -6.5 || Math.hypot((r.x - x) / r.rx, (r.z - z) / r.rz) > 1))
+    assert(
+      rocks.every((r) => r.y + r.ry < -6.5 || Math.hypot((r.x - x) / r.rx, (r.z - z) / r.rz) > 1),
+    )
     camera.position.set(x, -6, z)
     observe(camera, [], scenery)
   }
@@ -316,11 +382,19 @@ test('the open-water sites are spread out independently of the launch', () => {
       if (a === b || a.length < b.length) continue
       // For long ships use the actual deck perimeter rather than the
       // circumcircle, which would reserve 280 m even across the beam.
-      for (const side of [-1,1]) for (let z=-b.length/2; z<=b.length/2; z+=.5) {
-        const x = side*b.beam/2
-        assert(!inFootprint(a, b.x+x*Math.cos(b.yaw)+z*Math.sin(b.yaw),
-          b.z-x*Math.sin(b.yaw)+z*Math.cos(b.yaw),6),a.id+' and '+b.id)
-      }
+      for (const side of [-1, 1])
+        for (let z = -b.length / 2; z <= b.length / 2; z += 0.5) {
+          const x = (side * b.beam) / 2
+          assert(
+            !inFootprint(
+              a,
+              b.x + x * Math.cos(b.yaw) + z * Math.sin(b.yaw),
+              b.z - x * Math.sin(b.yaw) + z * Math.cos(b.yaw),
+              6,
+            ),
+            a.id + ' and ' + b.id,
+          )
+        }
     }
 })
 
@@ -332,12 +406,19 @@ test('wildlife has to be visible, close and in front of the camera, and only cou
   let saved = '["kraft"]'
   const storage = {
     getItem: () => saved,
-    setItem: (_key: string, value: string) => { saved = value },
+    setItem: (_key: string, value: string) => {
+      saved = value
+    },
   }
-  const observe = createLog(models, (id, count) => {
-    logged.push(id)
-    assert.equal(count, 1 + logged.length)
-  }, loadFinds(storage), storage)
+  const observe = createLog(
+    models,
+    (id, count) => {
+      logged.push(id)
+      assert.equal(count, 1 + logged.length)
+    },
+    loadFinds(storage),
+    storage,
+  )
   for (const id of speciesIds) {
     const animal = life.animals.find((a) => a.id === id)!
     life.update(0, new Vector3(animal.x, animal.y, animal.z))
@@ -473,8 +554,18 @@ test('the cloud shaft leads below the stone sill to the fossils and back up to d
 })
 
 test('the pilot can follow the sandy lanes through both reef discoveries', () => {
-  driveRoute([[-89, -6, -76], [-87, -10, -76], [-81, -10, -76], [-74, -10, -76]])
-  driveRoute([[98, -6, -67], [98, -14, -69], [98, -15, -76], [98, -15, -84]])
+  driveRoute([
+    [-89, -6, -76],
+    [-87, -10, -76],
+    [-81, -10, -76],
+    [-74, -10, -76],
+  ])
+  driveRoute([
+    [98, -6, -67],
+    [98, -14, -69],
+    [98, -15, -76],
+    [98, -15, -84],
+  ])
 })
 
 test('deep animals approach quietly and the lure is visible before it earns a sighting', () => {
@@ -515,26 +606,64 @@ test('all ten cave discoveries can be logged in one dive from the western mouth 
   const observe = createLog(models, (id) => found.add(id))
   assert(floorAt(37, -5) < -40)
   assert(heightAt(ceiling, 48, -5) < -27)
-  driveRoute([
-    [5, -6, -5], [20, -7, -5], [37, -10, -5],
-    // North loop through the crystal chamber.
-    [36, -11, -11], [31, -12, -21], [31, -16, -29], [36, -12, -28], [46, -10, -25],
-    [55, -10, -23], [39, -9, -5], [37, -10, -5],
-    // South loop past the painted wall and the dugout.
-    [37, -11, 4], [33, -11, 14], [32, -12, 21], [42, -11, 19], [53, -10, 16],
-    [63, -10, 18], [70, -10, 14], [84, -10, 15], [87, -11, 16], [89, -10, 15],
-    // Cross the eastern chambers and descend through the cloud.
-    [104, -10, -9], [103, -10, -15], [100, -11, -21], [97, -12, -27], [94, -12, -34],
-    [86, -12, -35], [80, -12, -36], [64, -12, -26], [67, -12, -24], [81, -9, -5],
-    [76, -15, -8], [76, -26, -6], [76, -35, -5], [66, -35, -5], [57, -36, -4],
-    // Return through the lower breach and ascend the western shaft.
-    [57, -43, -4], [57, -36, -4], [48, -35, -5], [37, -35, -5], [37, -23, -5],
-    [37, -11, -5], [36, -6, -8], [36, -1, -8],
-  ], sim, () => {
-    camera.position.copy(sim.position)
-    camera.lookAt(sim.position.x, sim.position.y - 1, sim.position.z)
-    observe(camera, [], scenery)
-  })
+  driveRoute(
+    [
+      [5, -6, -5],
+      [20, -7, -5],
+      [37, -10, -5],
+      // North loop through the crystal chamber.
+      [36, -11, -11],
+      [31, -12, -21],
+      [31, -16, -29],
+      [36, -12, -28],
+      [46, -10, -25],
+      [55, -10, -23],
+      [39, -9, -5],
+      [37, -10, -5],
+      // South loop past the painted wall and the dugout.
+      [37, -11, 4],
+      [33, -11, 14],
+      [32, -12, 21],
+      [42, -11, 19],
+      [53, -10, 16],
+      [63, -10, 18],
+      [70, -10, 14],
+      [84, -10, 15],
+      [87, -11, 16],
+      [89, -10, 15],
+      // Cross the eastern chambers and descend through the cloud.
+      [104, -10, -9],
+      [103, -10, -15],
+      [100, -11, -21],
+      [97, -12, -27],
+      [94, -12, -34],
+      [86, -12, -35],
+      [80, -12, -36],
+      [64, -12, -26],
+      [67, -12, -24],
+      [81, -9, -5],
+      [76, -15, -8],
+      [76, -26, -6],
+      [76, -35, -5],
+      [66, -35, -5],
+      [57, -36, -4],
+      // Return through the lower breach and ascend the western shaft.
+      [57, -43, -4],
+      [57, -36, -4],
+      [48, -35, -5],
+      [37, -35, -5],
+      [37, -23, -5],
+      [37, -11, -5],
+      [36, -6, -8],
+      [36, -1, -8],
+    ],
+    sim,
+    () => {
+      camera.position.copy(sim.position)
+      camera.lookAt(sim.position.x, sim.position.y - 1, sim.position.z)
+      observe(camera, [], scenery)
+    },
+  )
   assert.deepEqual(found, caveIds)
 })
 
@@ -546,14 +675,20 @@ test('Blücher slopes from the raised stern to the buried bow and has a navigabl
   const { min, max } = hull.boundingBox!
   assert(Math.abs(max.y + 60) < 1)
   assert(Math.abs(min.y + 92.9) < 1.5)
-  const s=wrecks[index]
-  const at = (x:number,y:number,z:number) => new Vector3(x,y,z)
-    .applyEuler(new Euler(Math.atan(s.grade),s.yaw,s.list,'YXZ')).add(s)
-  const bow=at(0,0,94)
-  assert(Math.abs(floorAt(bow.x,bow.z)+90) < 1)
-  const start=at(-14,3.8,-75)
-  driveRoute([
-    ...[-6,-22,-38,-54,-69].map(y=>[start.x,y,start.z]),
-    start.toArray(), at(0,3.8,-75).toArray(), at(14,3.8,-75).toArray(), at(14,16,-75).toArray(),
-  ], sim)
+  const s = wrecks[index]
+  const at = (x: number, y: number, z: number) =>
+    new Vector3(x, y, z).applyEuler(new Euler(Math.atan(s.grade), s.yaw, s.list, 'YXZ')).add(s)
+  const bow = at(0, 0, 94)
+  assert(Math.abs(floorAt(bow.x, bow.z) + 90) < 1)
+  const start = at(-14, 3.8, -75)
+  driveRoute(
+    [
+      ...[-6, -22, -38, -54, -69].map((y) => [start.x, y, start.z]),
+      start.toArray(),
+      at(0, 3.8, -75).toArray(),
+      at(14, 3.8, -75).toArray(),
+      at(14, 16, -75).toArray(),
+    ],
+    sim,
+  )
 })

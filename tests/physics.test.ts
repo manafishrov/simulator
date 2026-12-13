@@ -5,7 +5,10 @@ import { flowAt, maxLine, Simulation } from '../src/physics.ts'
 import { floorAt, rockRadius, rocks } from '../src/terrain.ts'
 
 function near(actual: number, expected: number, tolerance = 0.005) {
-  assert(Math.abs(actual - expected) < tolerance, `${actual} differs from ${expected} by at least ${tolerance}`)
+  assert(
+    Math.abs(actual - expected) < tolerance,
+    `${actual} differs from ${expected} by at least ${tolerance}`,
+  )
 }
 
 function advance(sim: Simulation, seconds: number, axes: number[] = []) {
@@ -25,7 +28,7 @@ describe('vehicle dynamics', () => {
       (s: Simulation) => s.velocity.x,
       (s: Simulation) => -s.velocity.y,
       (s: Simulation) => s.pitch,
-      (s: Simulation) => s.heading > 180 ? s.heading - 360 : s.heading,
+      (s: Simulation) => (s.heading > 180 ? s.heading - 360 : s.heading),
       (s: Simulation) => s.roll,
     ]
     responses.forEach((read, axis) => {
@@ -34,7 +37,7 @@ describe('vehicle dynamics', () => {
       input[axis] = 1
       advance(sim, 0.5, input)
       assert(read(sim) > (axis < 3 ? 0.5 : 30))
-      assert.equal(sim.thrusters.filter(value => Math.abs(value) > 0.2).length, 4)
+      assert.equal(sim.thrusters.filter((value) => Math.abs(value) > 0.2).length, 4)
     })
   })
 
@@ -103,7 +106,7 @@ describe('vehicle dynamics', () => {
       for (let tick = 0; tick < 240; tick++) {
         sim.step(1 / 120, [])
         attitude.setFromQuaternion(sim.orientation)
-        const angle = [attitude.x, -attitude.y, -attitude.z][axis - 3] * 180 / Math.PI
+        const angle = ([attitude.x, -attitude.y, -attitude.z][axis - 3] * 180) / Math.PI
         peak = Math.max(peak, angle - target)
         if (tick >= 96) assert(Math.abs(angle - target) < 3, 'still swinging on axis ' + axis)
       }
@@ -193,16 +196,20 @@ describe('water and tether', () => {
   test('the cable passes around the hull during a turn', () => {
     const sim = stillWater()
     sim.stabilized = true
-    const span = new Line3(), closest = new Vector3()
+    const span = new Line3(),
+      closest = new Vector3()
     let minGap = Infinity
     const hull = new Vector3(0.19, 0.056, 0.185)
     const origin = new Vector3()
     for (let i = 0; i < 360; i++) {
       sim.step(1 / 120, [0, 0, 0, 0, 1])
       const inverse = sim.orientation.clone().invert()
-      const local = (p: Vector3) => p.clone().sub(sim.position).applyQuaternion(inverse).divide(hull)
+      const local = (p: Vector3) =>
+        p.clone().sub(sim.position).applyQuaternion(inverse).divide(hull)
       for (let j = 1; j < sim.tether.length; j++) {
-        span.set(local(sim.tether[j - 1]), local(sim.tether[j])).closestPointToPoint(origin, true, closest)
+        span
+          .set(local(sim.tether[j - 1]), local(sim.tether[j]))
+          .closestPointToPoint(origin, true, closest)
         minGap = Math.min(minGap, closest.length())
       }
     }
@@ -213,8 +220,9 @@ describe('water and tether', () => {
     const sim = new Simulation()
     const input = [0.6, 1, -0.3, 1, 0.1, 0.9]
     advance(sim, 2, input)
-    const position = sim.position.clone(), orientation = sim.orientation.clone()
-    const cable = sim.tether.map(p => p.clone())
+    const position = sim.position.clone(),
+      orientation = sim.orientation.clone()
+    const cable = sim.tether.map((p) => p.clone())
     sim.depthHold = sim.stabilized = true
     advance(sim, 1)
     sim.reset()

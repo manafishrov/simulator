@@ -72,7 +72,14 @@ function animal() {
     colors.push(tint.r, tint.g, tint.b)
     uv.push(limb, weight)
   }
-  function oval([x, y, z]: Point, [rx, ry, rz]: Point, color: number, detail = 0, limb = 0, weight = 0) {
+  function oval(
+    [x, y, z]: Point,
+    [rx, ry, rz]: Point,
+    color: number,
+    detail = 0,
+    limb = 0,
+    weight = 0,
+  ) {
     const shape = new T.IcosahedronGeometry(1, detail)
     const a = shape.attributes.position
     for (let i = 0; i < a.count; i++) {
@@ -140,7 +147,16 @@ function crab() {
       const ankle: Point = [s * reach, 0.029, z * 2.4 - 0.031]
       segment([s * 0.058, 0.045, z], knee, 0.014, 0.009, 0xc65a29, limb, 0, 0.41)
       segment(knee, ankle, 0.011, 0.006, 0xe99554, limb, 0.41, 0.87)
-      segment(ankle, [s * (reach - 0.012), -0.005, z * 2.62 - 0.036], 0.007, 0.0005, 0x68271b, limb, 0.87, 1)
+      segment(
+        ankle,
+        [s * (reach - 0.012), -0.005, z * 2.62 - 0.036],
+        0.007,
+        0.0005,
+        0x68271b,
+        limb,
+        0.87,
+        1,
+      )
       oval([s * (0.082 + 0.01 * Math.sin(i)), 0.063, z], [0.013, 0.012, 0.014], 0xd77741)
     }
     segment([s * 0.039, 0.067, 0.054], [s * 0.049, 0.087, 0.077], 0.008, 0.005, 0xeab97b)
@@ -277,7 +293,9 @@ export function bottomPatch(cx: number, cz: number) {
   const random = randomSequence(Math.imul(cx, 73856093) ^ Math.imul(cz, 19349663) ^ 41853)
   const x0 = cx * cell,
     z0 = cz * cell
-  const near = rocks.filter((r) => Math.abs(r.x - x0 - 6) < r.rx + 7 && Math.abs(r.z - z0 - 6) < r.rz + 7)
+  const near = rocks.filter(
+    (r) => Math.abs(r.x - x0 - 6) < r.rx + 7 && Math.abs(r.z - z0 - 6) < r.rz + 7,
+  )
   const reef = ledges.some((s) => Math.hypot(s.x - x0 - 6, s.z - z0 - 6) < 16)
   const animals: { kind: BottomAnimal; matrix: T.Matrix4; color: T.Color }[] = []
   const pose = new T.Object3D(),
@@ -297,10 +315,12 @@ export function bottomPatch(cx: number, cz: number) {
         z = v + 2 * random() - 1,
         y = floorAt(x, z)
       const r = kind === 'crab' ? 0.34 : kind === 'star' ? 0.23 : 0.16
-      if (near.some((b) => ((x - b.x) / (b.rx + r)) ** 2 + ((z - b.z) / (b.rz + r)) ** 2 < 1)) continue
+      if (near.some((b) => ((x - b.x) / (b.rx + r)) ** 2 + ((z - b.z) / (b.rz + r)) ** 2 < 1))
+        continue
       if (
         animals.some(
-          (a) => pose.position.setFromMatrixPosition(a.matrix).distanceToSquared({ x, y, z }) < 0.24,
+          (a) =>
+            pose.position.setFromMatrixPosition(a.matrix).distanceToSquared({ x, y, z }) < 0.24,
         )
       )
         continue
@@ -328,17 +348,24 @@ export function bottomPatch(cx: number, cz: number) {
   }
   // A whale fall concentrates scavengers. Keep them in the same
   // instanced, animated batches as the animals on the surrounding sand.
-  const fall = wrecks.find(s=>s.id==='whale')!
-  if (Math.hypot(x0+6-fall.x,z0+6-fall.z)<16) for (let i=0;i<14;i++) {
-    const x=(i%2?1:-1)*(.52+.81*Math.abs(Math.sin(i*4.56))),z=i*.68-4.21
-    const u=fall.x+x*Math.cos(fall.yaw)+z*Math.sin(fall.yaw), v=fall.z-x*Math.sin(fall.yaw)+z*Math.cos(fall.yaw)
-    if(Math.floor(u/cell)!==cx||Math.floor(v/cell)!==cz)continue
-    pose.position.set(u,floorAt(u,v),v)
-    pose.rotation.set(0,fall.yaw+Math.atan2(-x,-z*.26),0)
-    pose.scale.setScalar(.67+.46*(1+Math.cos(i*3.7)))
-    pose.updateMatrix()
-    animals.push({kind:'crab',matrix:pose.matrix.clone(),color:new T.Color(i%3?0xffd6b5:0xe2a486)})
-  }
+  const fall = wrecks.find((s) => s.id === 'whale')!
+  if (Math.hypot(x0 + 6 - fall.x, z0 + 6 - fall.z) < 16)
+    for (let i = 0; i < 14; i++) {
+      const x = (i % 2 ? 1 : -1) * (0.52 + 0.81 * Math.abs(Math.sin(i * 4.56))),
+        z = i * 0.68 - 4.21
+      const u = fall.x + x * Math.cos(fall.yaw) + z * Math.sin(fall.yaw),
+        v = fall.z - x * Math.sin(fall.yaw) + z * Math.cos(fall.yaw)
+      if (Math.floor(u / cell) !== cx || Math.floor(v / cell) !== cz) continue
+      pose.position.set(u, floorAt(u, v), v)
+      pose.rotation.set(0, fall.yaw + Math.atan2(-x, -z * 0.26), 0)
+      pose.scale.setScalar(0.67 + 0.46 * (1 + Math.cos(i * 3.7)))
+      pose.updateMatrix()
+      animals.push({
+        kind: 'crab',
+        matrix: pose.matrix.clone(),
+        color: new T.Color(i % 3 ? 0xffd6b5 : 0xe2a486),
+      })
+    }
   return animals
 }
 
@@ -384,7 +411,10 @@ export function seabedLife(
           mesh.setMatrixAt(mesh.count, matrix)
           mesh.setColorAt(mesh.count++, color)
           shadows.setMatrixAt(shadows.count, matrix)
-          shadows.setColorAt(shadows.count++, footprint.setRGB(footprints[kind], Number(kind === 'crab'), 0))
+          shadows.setColorAt(
+            shadows.count++,
+            footprint.setRGB(footprints[kind], Number(kind === 'crab'), 0),
+          )
         }
       }
     for (const key of cells.keys()) if (!keep.has(key)) cells.delete(key)

@@ -48,9 +48,15 @@ function den(a: Animal) {
 // Individual points stay in world space while each flash dies away.
 function plankton(scene: T.Object3D) {
   const count = 480
-  const positions = new T.BufferAttribute(new Float32Array(count * 3), 3).setUsage(T.DynamicDrawUsage)
-  const birth = new T.BufferAttribute(new Float32Array(count).fill(-100), 1).setUsage(T.DynamicDrawUsage)
-  const shape = new T.BufferGeometry().setAttribute('position', positions).setAttribute('birth', birth)
+  const positions = new T.BufferAttribute(new Float32Array(count * 3), 3).setUsage(
+    T.DynamicDrawUsage,
+  )
+  const birth = new T.BufferAttribute(new Float32Array(count).fill(-100), 1).setUsage(
+    T.DynamicDrawUsage,
+  )
+  const shape = new T.BufferGeometry()
+    .setAttribute('position', positions)
+    .setAttribute('birth', birth)
   const clock = { value: 0 }
   const wake = new T.Points(
     shape,
@@ -102,7 +108,12 @@ function plankton(scene: T.Object3D) {
     const patch = 0.53 * Math.sin(0.042 * x - 0.081 * z) + 0.47 * Math.cos(0.084 * x + 0.046 * z)
     let power = 0
     for (const value of sim.thrusters) power += value * value
-    carry += dt * 300 * smoothstep(power, 0.018, 0.44) * smoothstep(-y, 3, 12) * smoothstep(patch, 0.21, 0.72)
+    carry +=
+      dt *
+      300 *
+      smoothstep(power, 0.018, 0.44) *
+      smoothstep(-y, 3, 12) *
+      smoothstep(patch, 0.21, 0.72)
     if (carry >= 1) {
       const wash = sim.velocity.dot(p.set(0, 0, -1).applyQuaternion(sim.orientation))
       while (carry >= 1) {
@@ -253,7 +264,8 @@ export function createEncounters(
       // unperturbed patrol. No teleport when the pilot turns or stops.
       const age = t - swimmer.since
       const range = p.distanceTo(eye)
-      if (age > (shark ? 32 : 24) || range > 17 || Math.abs(eye.y - a.y) > 8) swimmer.returning = true
+      if (age > (shark ? 32 : 24) || range > 17 || Math.abs(eye.y - a.y) > 8)
+        swimmer.returning = true
       if (swimmer.returning) {
         target.copy(mesh.position)
         if (target.distanceToSquared(p) < 0.09 || (range > 31 && !mesh.visible)) {

@@ -34,7 +34,10 @@ export function randomDrop(random = randomSequence(Math.floor(Math.random() * 2 
     if (
       rocks.some(
         (s) =>
-          s.y + s.ry > -6.6 && Math.abs(s.x - x) < s.rx + 2.5 && s.z > z - s.rz - 4 && s.z < z + s.rz + 2.5,
+          s.y + s.ry > -6.6 &&
+          Math.abs(s.x - x) < s.rx + 2.5 &&
+          s.z > z - s.rz - 4 &&
+          s.z < z + s.rz + 2.5,
       )
     )
       continue
@@ -74,7 +77,10 @@ function openColumn(x: number, z: number, contacts: WreckContacts) {
     bottom.set(u, -6.35, v)
     if (floorAt(u, v) > bottom.y || contacts.crosses(top, bottom)) return false
     for (const rock of nearbyRocks(bottom)) {
-      if (rock.y + rock.ry > bottom.y && ((u - rock.x) / rock.rx) ** 2 + ((v - rock.z) / rock.rz) ** 2 < 1)
+      if (
+        rock.y + rock.ry > bottom.y &&
+        ((u - rock.x) / rock.rx) ** 2 + ((v - rock.z) / rock.rz) ** 2 < 1
+      )
         return false
     }
   }
@@ -103,7 +109,10 @@ export function revisitDrop(
     // a point on its patrol without adding a fabricated sighting to the map.
     const route = animals.find((a) => a.id === id)
     if (!route) return
-    target = { x: route.x + route.rx * Math.sin(route.phase), z: route.z + route.rz * Math.cos(route.phase) }
+    target = {
+      x: route.x + route.rx * Math.sin(route.phase),
+      z: route.z + route.rz * Math.cos(route.phase),
+    }
   }
   // Start directly overhead when possible. For a shallow or obstructed
   // pin, try nearby water with the forward camera facing the site first.

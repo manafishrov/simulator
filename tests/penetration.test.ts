@@ -54,7 +54,8 @@ test('every deckhouse admits a level vehicle through its doorway and a side wind
 
 test('a 20 cm slot passes a level Manafish but stops it when rolled on its side', () => {
   const contacts = new WreckContacts()
-  for (const y of [-0.6, 0.6]) contacts.add(new BoxGeometry(2, 1, 0.1).translate(0, y, 0).toNonIndexed())
+  for (const y of [-0.6, 0.6])
+    contacts.add(new BoxGeometry(2, 1, 0.1).translate(0, y, 0).toNonIndexed())
   const r = new Vector3(0.19, 0.056, 0.185)
   for (const roll of [0, Math.PI / 2]) {
     const p = new Vector3(0, 0, 0.2),
@@ -123,7 +124,10 @@ test('under power the tender stays outside the wheelhouse and the line follows t
       ])
       if (i % 8 === 0 && sim.tether.length > 97) {
         for (let j = 1; j < sim.tether.length; j++) {
-          assert(!sim.wrecks.crosses(sim.tether[j - 1], sim.tether[j]), 'span ' + j + ' at ' + p.toArray())
+          assert(
+            !sim.wrecks.crosses(sim.tether[j - 1], sim.tether[j]),
+            'span ' + j + ' at ' + p.toArray(),
+          )
         }
       }
     }

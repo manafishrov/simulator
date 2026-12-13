@@ -19,10 +19,12 @@ export function tuningValues({
 }: Tuning) {
   if (!Number.isFinite(smoothingFactor) || smoothingFactor < 0 || smoothingFactor > 1)
     throw new RangeError('Invalid smoothing factor')
-  if (fluidType !== 'saltwater' && fluidType !== 'freshwater') throw new TypeError('Invalid fluid type')
+  if (fluidType !== 'saltwater' && fluidType !== 'freshwater')
+    throw new TypeError('Invalid fluid type')
   const result: number[] = []
   const push = (n: number, min = 0, max = 100) => {
-    if (!Number.isFinite(n) || n < min || n > max) throw new RangeError('Value outside the regulator range')
+    if (!Number.isFinite(n) || n < min || n > max)
+      throw new RangeError('Value outside the regulator range')
     result.push(n)
   }
   for (const axis of axes) {
@@ -61,7 +63,8 @@ export function tuningValues({
   function vector(row: number[], deadzone = false) {
     if (!Array.isArray(row) || row.length !== 8) throw new RangeError('Expected eight thrusters')
     for (const n of row) {
-      if (deadzone && n !== 0 && Math.abs(n) < 0.2) throw new RangeError('Value inside thruster deadzone')
+      if (deadzone && n !== 0 && Math.abs(n) < 0.2)
+        throw new RangeError('Value inside thruster deadzone')
       push(n, -1, 1)
     }
   }

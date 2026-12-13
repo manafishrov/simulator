@@ -5,8 +5,18 @@ import type { WaterUniforms } from './ocean'
 // four rippled oral arms. Each animal contracts at a different phase.
 export function addJellies(scene: T.Object3D, water: Pick<WaterUniforms, 'clock' | 'drift'>) {
   const bell = new T.BufferGeometry()
-  const positions: number[] = [], coords: number[] = [], faces: number[] = []
-  function vertex(x: number, y: number, z: number, u: number, v: number, stride: number, quad: boolean) {
+  const positions: number[] = [],
+    coords: number[] = [],
+    faces: number[] = []
+  function vertex(
+    x: number,
+    y: number,
+    z: number,
+    u: number,
+    v: number,
+    stride: number,
+    quad: boolean,
+  ) {
     const n = positions.length / 3
     positions.push(x, y, z)
     coords.push(u, v)
@@ -16,9 +26,9 @@ export function addJellies(scene: T.Object3D, water: Pick<WaterUniforms, 'clock'
   for (let i = 0; i <= 16; i++) {
     const t = i / 16
     for (let j = 0; j <= 64; j++) {
-      const a = j * turn / 64
-      const r = Math.sin(1.8 * t) * (1 - .03 * Math.cos(a * 8) * t ** 6)
-      const y = .54 * Math.cos(t * 1.8) + .041 * Math.sin(a * 16) * t ** 6
+      const a = (j * turn) / 64
+      const r = Math.sin(1.8 * t) * (1 - 0.03 * Math.cos(a * 8) * t ** 6)
+      const y = 0.54 * Math.cos(t * 1.8) + 0.041 * Math.sin(a * 16) * t ** 6
       vertex(r * Math.cos(a), y, r * Math.sin(a), a, t, 65, i * j > 0)
     }
   }
@@ -27,24 +37,34 @@ export function addJellies(scene: T.Object3D, water: Pick<WaterUniforms, 'clock'
       const t = i / 24
       for (let j = 0; j < 5; j++) {
         const u = j / 2 - 1
-        const a = arm * Math.PI / 2 + t * 2 + u * .52
-        const r = .24 + t * .12 + .085 * Math.sin(28 * t + 3 * u + arm)
-        vertex(r * Math.cos(a), .18 - t * (1.35 + arm * .12), r * Math.sin(a), u, -t - 1, 5, i * j > 0)
+        const a = (arm * Math.PI) / 2 + t * 2 + u * 0.52
+        const r = 0.24 + t * 0.12 + 0.085 * Math.sin(28 * t + 3 * u + arm)
+        vertex(
+          r * Math.cos(a),
+          0.18 - t * (1.35 + arm * 0.12),
+          r * Math.sin(a),
+          u,
+          -t - 1,
+          5,
+          i * j > 0,
+        )
       }
     }
   }
   // Fine marginal tentacles taper independently of the broader oral arms.
   // Each pair starts on the same scalloped edge as the bell.
-  for (let j=0;j<48;j++) {
-    const a=j*turn/48, dx=Math.cos(a), dz=Math.sin(a)
-    const reach=.18+.19*(.5+.5*Math.sin(j*18.3))
-    for (let i=0;i<=5;i++) {
-      const t=i/5
-      const r=Math.sin(1.8)*(1-.03*Math.cos(a*8))+.062*Math.sin(t*3.3)
-      const y=.54*Math.cos(1.8)+.041*Math.sin(a*16)-reach*t
-      for (const side of [-1,1]) {
-        const w=.008*side*(1-.73*t)+.041*t*Math.sin(5*t+j)
-        vertex(r*dx-w*dz,y,r*dz+w*dx,side,-3-t,2,i>0 && side===1)
+  for (let j = 0; j < 48; j++) {
+    const a = (j * turn) / 48,
+      dx = Math.cos(a),
+      dz = Math.sin(a)
+    const reach = 0.18 + 0.19 * (0.5 + 0.5 * Math.sin(j * 18.3))
+    for (let i = 0; i <= 5; i++) {
+      const t = i / 5
+      const r = Math.sin(1.8) * (1 - 0.03 * Math.cos(a * 8)) + 0.062 * Math.sin(t * 3.3)
+      const y = 0.54 * Math.cos(1.8) + 0.041 * Math.sin(a * 16) - reach * t
+      for (const side of [-1, 1]) {
+        const w = 0.008 * side * (1 - 0.73 * t) + 0.041 * t * Math.sin(5 * t + j)
+        vertex(r * dx - w * dz, y, r * dz + w * dx, side, -3 - t, 2, i > 0 && side === 1)
       }
     }
   }
@@ -53,7 +73,11 @@ export function addJellies(scene: T.Object3D, water: Pick<WaterUniforms, 'clock'
   bell.setIndex(faces)
   const material = new T.ShaderMaterial({
     uniforms: { clock: water.clock, drift: water.drift },
-    transparent: true, forceSinglePass: true, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending,
+    transparent: true,
+    forceSinglePass: true,
+    side: T.DoubleSide,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
     vertexShader: `
       uniform float clock;
       uniform vec3 drift;
@@ -107,12 +131,21 @@ export function addJellies(scene: T.Object3D, water: Pick<WaterUniforms, 'clock'
       }`,
   })
   const animals = [
-    [1.26, -5.45, -2.45, .17], [1.88, -5.12, -3.34, .114], [1.84, -5.91, -3.9, .13],
-    [-1.38, -4.93, -8.8, .18], [-1.25, -4.22, -9.5, .14], [-2.12, -5.02, -10, .102],
+    [1.26, -5.45, -2.45, 0.17],
+    [1.88, -5.12, -3.34, 0.114],
+    [1.84, -5.91, -3.9, 0.13],
+    [-1.38, -4.93, -8.8, 0.18],
+    [-1.25, -4.22, -9.5, 0.14],
+    [-2.12, -5.02, -10, 0.102],
   ]
   // A bloom collects in the still water in the last chamber.
   for (let i = 0; i < 44; i++) {
-    animals.push([104+4.6*Math.sin(i*5.41),-6.1-i%7, -9+5.4*Math.cos(i*3.72),.13+.035*(i%6)])
+    animals.push([
+      104 + 4.6 * Math.sin(i * 5.41),
+      -6.1 - (i % 7),
+      -9 + 5.4 * Math.cos(i * 3.72),
+      0.13 + 0.035 * (i % 6),
+    ])
   }
   // A single bounding volume spanning both blooms used to submit the
   // entire cave population from the kelp channel, twice for transparency.
@@ -146,7 +179,12 @@ export function addJellies(scene: T.Object3D, water: Pick<WaterUniforms, 'clock'
       Array.from({ length: 64 }, (_, i) => {
         const a = i * 2.39996 + index
         const r = Math.sqrt(i / 64)
-        return [7 * r * Math.cos(a), 2.85 * Math.sin(i * 1.331), 4 * r * Math.sin(a), 0.11 + 0.021 * (i % 7)]
+        return [
+          7 * r * Math.cos(a),
+          2.85 * Math.sin(i * 1.331),
+          4 * r * Math.sin(a),
+          0.11 + 0.021 * (i % 7),
+        ]
       }),
     )
     group.visible = false

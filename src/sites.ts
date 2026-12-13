@@ -25,7 +25,8 @@ export function locomotives() {
     const z = x * 0.39
     m.box(rust, x, 1, z, 2.1, 0.29, 6.2, true)
     m.rod(steel, [x, 1.93, z - 1.97], [x, 1.93, z + 2.74], 0.77, true)
-    for (let i = -2; i <= 3; i++) m.rod(rust, [x, 1.93, z + i * 0.85], [x, 1.93, z + i * 0.85 + 0.085], 0.81)
+    for (let i = -2; i <= 3; i++)
+      m.rod(rust, [x, 1.93, z + i * 0.85], [x, 1.93, z + i * 0.85 + 0.085], 0.81)
     m.rod(soot, [x, 1.93, z + 2.73], [x, 1.93, z + 2.83], 0.68)
     m.rod(brass, [x, 1.93, z + 2.83], [x, 1.93, z + 2.89], 0.21)
     m.part(
@@ -54,15 +55,27 @@ export function locomotives() {
       [x, 2.55, z - 0.36],
     )
     // Brass bell on a yoke and the projecting oil headlamp.
-    m.part(lathe([[.17,0],[.21,.03],[.139,.12],[.105,.28],[0,.31]]),brass,[x,2.84,z+.79])
-    for(const k of [-1,1])m.rod(steel,[x+.23*k,2.61,z+.79],[x+.23*k,3.19,z+.79],.031)
-    m.rod(steel,[x-.23,3.15,z+.79],[x+.23,3.15,z+.79],.035)
-    m.box(soot,x,2.84,z+2.75,.61,.61,.46,true)
-    m.rod(brass,[x,2.84,z+2.98],[x,2.84,z+3.06],.263)
-    m.rod(0xa6c2af,[x,2.84,z+3.06],[x,2.84,z+3.07],.216)
+    m.part(
+      lathe([
+        [0.17, 0],
+        [0.21, 0.03],
+        [0.139, 0.12],
+        [0.105, 0.28],
+        [0, 0.31],
+      ]),
+      brass,
+      [x, 2.84, z + 0.79],
+    )
+    for (const k of [-1, 1])
+      m.rod(steel, [x + 0.23 * k, 2.61, z + 0.79], [x + 0.23 * k, 3.19, z + 0.79], 0.031)
+    m.rod(steel, [x - 0.23, 3.15, z + 0.79], [x + 0.23, 3.15, z + 0.79], 0.035)
+    m.box(soot, x, 2.84, z + 2.75, 0.61, 0.61, 0.46, true)
+    m.rod(brass, [x, 2.84, z + 2.98], [x, 2.84, z + 3.06], 0.263)
+    m.rod(0xa6c2af, [x, 2.84, z + 3.06], [x, 2.84, z + 3.07], 0.216)
     m.box(steel, x, 1.89, z - 2.1, 2.2, 1.55, 1.68, true)
     for (const s of sides) {
-      for (const end of [-2.91, -1.36]) m.rod(rust, [x + s, 2.6, z + end], [x + s, 3.72, z + end], 0.066)
+      for (const end of [-2.91, -1.36])
+        m.rod(rust, [x + s, 2.6, z + end], [x + s, 3.72, z + end], 0.066)
       for (const [axle, r] of [
         [-1.4, 0.79],
         [0.39, 0.79],
@@ -83,7 +96,8 @@ export function locomotives() {
       m.rod(brass, [x + s * 1.18, 0.88, z - 1.4], [x + s * 1.18, 0.88, z + 0.39], 0.078)
       m.rod(steel, [x + s * 0.91, 1.24, z + 2.97], [x + s * 0.98, 0.43, z + 3.65], 0.08)
     }
-    for (let i = -5; i <= 5; i++) m.rod(rust, [x + i * 0.18, 1, z + 3], [x + i * 0.2, 0.44, z + 3.67], 0.041)
+    for (let i = -5; i <= 5; i++)
+      m.rod(rust, [x + i * 0.18, 1, z + 3], [x + i * 0.2, 0.44, z + 3.67], 0.041)
     if (x > 0) m.box(rust, x, 3.76, z - 2.1, 2.48, 0.12, 1.97, true)
   }
   m.box(steel, 0, 0.39, 0, 6, 0.2, 0.26, true)
@@ -117,7 +131,8 @@ export function reefBase() {
     m.rod(white, [0, 3, s * 5.4], [0, 3, s * 5.76], 0.89)
     m.rod(glass, [0, 3, s * 5.76], [0, 3, s * 5.83], 0.64)
   }
-  for (let i = 0; i < 10; i++) m.rod(steel, [-0.42, 1.1 + i * 0.36, 5.98], [0.42, 1.1 + i * 0.36, 5.98], 0.046)
+  for (let i = 0; i < 10; i++)
+    m.rod(steel, [-0.42, 1.1 + i * 0.36, 5.98], [0.42, 1.1 + i * 0.36, 5.98], 0.046)
   for (const s of sides) m.rod(white, [s * 0.42, 0.8, 5.98], [s * 0.42, 4.96, 5.98], 0.05)
   return m
 }
@@ -138,8 +153,15 @@ export function campanile() {
       y,
       z * Math.cos(a) - x * Math.sin(a),
     ]
-    const block = (color: number, x: number, y: number, z: number, w: number, h: number, d: number) =>
-      m.box(color, ...point(x, y, z), i % 2 ? d : w, h, i % 2 ? w : d)
+    const block = (
+      color: number,
+      x: number,
+      y: number,
+      z: number,
+      w: number,
+      h: number,
+      d: number,
+    ) => m.box(color, ...point(x, y, z), i % 2 ? d : w, h, i % 2 ? w : d)
     for (const h of [4.4, 8.8, 11.2]) block(soot, 0, h, 2.01, 0.19, 0.63, 0.04)
     // Faded ochre surrounds and hour divisions, with no working hands.
     block(0x8d7771, 0, 13, 2.015, 2.37, 2.37, 0.04)
@@ -167,7 +189,13 @@ export function campanile() {
       const x = -0.98 + (j + 0.5) * pitch,
         r = pitch * 0.5 - 0.068
       if (j) {
-        m.rod(rim, point(x - pitch * 0.5, 14.34, 1.78), point(x - pitch * 0.5, 16.25, 1.78), 0.086, true)
+        m.rod(
+          rim,
+          point(x - pitch * 0.5, 14.34, 1.78),
+          point(x - pitch * 0.5, 16.25, 1.78),
+          0.086,
+          true,
+        )
         block(stone, x - pitch * 0.5, 16.21, 1.78, 0.25, 0.17, 0.43)
       }
       for (let k = 0; k < 9; k++) {
@@ -356,7 +384,8 @@ export function gomphothere() {
       z = p.getZ(i)
     const orbit = Math.exp(-28 * ((Math.abs(x) - 0.84) ** 2 + (y - 0.06) ** 2 + (z - 0.5) ** 2))
     const nasal = Math.exp(-13 * (x * x + (z - 0.8) ** 2 + (y - 0.56) ** 2))
-    const r = 1 - 0.48 * orbit - 0.43 * nasal + 0.033 * Math.sin(11 * y + 7 * z) * Math.cos(14 * x - 6 * z)
+    const r =
+      1 - 0.48 * orbit - 0.43 * nasal + 0.033 * Math.sin(11 * y + 7 * z) * Math.cos(14 * x - 6 * z)
     p.setXYZ(i, x * r * (0.45 + 0.11 * y), y * r * 0.5, z * r * 0.52)
   }
   m.part(skull, bone, [0, 0.77, 0.54], true)
@@ -379,9 +408,17 @@ export function gomphothere() {
       const start = new T.Vector3(...tusk(a)),
         end = new T.Vector3(...tusk(b))
       const radius = (t: number) => 0.115 * (1 - t * t) + 0.006
-      const segment = new T.CylinderGeometry(radius(b), radius(a), start.distanceTo(end) + 0.004, 10)
+      const segment = new T.CylinderGeometry(
+        radius(b),
+        radius(a),
+        start.distanceTo(end) + 0.004,
+        10,
+      )
       segment.applyQuaternion(
-        new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), end.clone().sub(start).normalize()),
+        new T.Quaternion().setFromUnitVectors(
+          new T.Vector3(0, 1, 0),
+          end.clone().sub(start).normalize(),
+        ),
       )
       m.part(segment, bone, start.lerp(end, 0.5).toArray(), true)
       const stripe = (t: number): Point => {

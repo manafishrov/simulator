@@ -35,15 +35,22 @@ export function spruceGrove(site: Site) {
     const rings = [-0.098, 0.05, 0.54, 1].map((t) => {
       const [a, b, c] = trunk(t)
       const w = width * (1.11 - 0.92 * t)
-      return Array.from(
-        { length: 8 },
-        (_, j): Point => [a + w * Math.cos(0.7854 * j), b, c + w * Math.sin(0.7854 * j)],
-      )
+      return Array.from({ length: 8 }, (_, j): Point => [
+        a + w * Math.cos(0.7854 * j),
+        b,
+        c + w * Math.sin(0.7854 * j),
+      ])
     })
     m.skin(rings, (level, j) => (level === 3 ? bleached : j % 3 ? bark : 0x826046))
     for (let j = 0; j < 5; j++) {
       const a = j * 2.4 + lean
-      m.rod(bark, trunk(0.095), [x + 1.15 * Math.cos(a), y - 0.11, z + 1.15 * Math.sin(a)], 0.081, true)
+      m.rod(
+        bark,
+        trunk(0.095),
+        [x + 1.15 * Math.cos(a), y - 0.11, z + 1.15 * Math.sin(a)],
+        0.081,
+        true,
+      )
     }
     const n = Math.floor(h * 2.26)
     for (let j = 0; j < n; j++) {
@@ -66,7 +73,11 @@ export function spruceGrove(site: Site) {
         const reach = (0.16 + random() * 0.35) * length
         twig(
           [b, c, d],
-          [b + reach * Math.cos(a + side * 0.7), c - reach * 0.49, d + reach * Math.sin(a + side * 0.7)],
+          [
+            b + reach * Math.cos(a + side * 0.7),
+            c - reach * 0.49,
+            d + reach * Math.sin(a + side * 0.7),
+          ],
           0.023,
           k % 3 ? bark : moss,
         )
@@ -123,7 +134,8 @@ export function giantKelp(site: Site) {
       for (let j = 0; j <= 6; j++) {
         const f = j / 6
         const w =
-          0.003 + size * Math.pow(Math.sin(Math.PI * f), 0.64) * (0.093 + 0.025 * Math.cos(17 * f + phase))
+          0.003 +
+          size * Math.pow(Math.sin(Math.PI * f), 0.64) * (0.093 + 0.025 * Math.cos(17 * f + phase))
         const theta = a + f * 0.6
         const p = (side: number): Point => [
           u + size * f * Math.cos(theta) + side * w * Math.sin(theta),

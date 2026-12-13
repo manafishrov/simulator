@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, Vector3 } from 'three'
+import {
+  Group,
+  IcosahedronGeometry,
+  InstancedMesh,
+  Matrix4,
+  MeshBasicMaterial,
+  Vector3,
+} from 'three'
 import { reefGrowth } from '../src/reefLife.ts'
 import { bottomPatch, seabedLife } from '../src/seabedLife.ts'
 import { floorAt, ledges, rockRadius, rocks } from '../src/terrain.ts'
@@ -68,7 +75,8 @@ test('the coral garden grows on the eroded spurs and the other ledges carry turf
   const garden = ledges.find((s) => s.id === 'molasses')!
   for (const mesh of batches) {
     assert(mesh.count > 0)
-    for (const attr of Object.values(mesh.geometry.attributes)) assert(attr.array.every(Number.isFinite))
+    for (const attr of Object.values(mesh.geometry.attributes))
+      assert(attr.array.every(Number.isFinite))
     for (let i = 0; i < mesh.count; i++) {
       mesh.getMatrixAt(i, matrix)
       assert(matrix.elements.every(Number.isFinite))
@@ -77,7 +85,9 @@ test('the coral garden grows on the eroded spurs and the other ledges carry turf
         assert(
           garden.spurs.some(
             (r) =>
-              ((point.x - r.x) / r.rx) ** 2 + ((point.y - r.y) / r.ry) ** 2 + ((point.z - r.z) / r.rz) ** 2 <
+              ((point.x - r.x) / r.rx) ** 2 +
+                ((point.y - r.y) / r.ry) ** 2 +
+                ((point.z - r.z) / r.rz) ** 2 <
               1,
           ),
         )

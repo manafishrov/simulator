@@ -29,29 +29,47 @@ export class Yard {
       this.face(vertex(i), vertex(i + 1), vertex(i + 2), tint, solid)
     }
   }
-  box(tint: number, x: number, y: number, z: number, w: number, h: number, d: number, solid = false) {
+  box(
+    tint: number,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    solid = false,
+  ) {
     this.part(new T.BoxGeometry(w, h, d), tint, [x, y, z], solid)
   }
   rod(tint: number, a: Point, b: Point, r: number, solid = false) {
     const v = new T.Vector3(...b).sub(new T.Vector3(...a))
     const tube = new T.CylinderGeometry(r, r, v.length(), r > 0.12 ? 16 : 6)
-    tube.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), v.normalize()))
+    tube.applyQuaternion(
+      new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), v.normalize()),
+    )
     this.part(tube, tint, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], solid)
   }
   scale(x: number, y: number, z: number) {
-    for (const data of [this.vertices,this.solid]) for(let i=0;i<data.length;i+=3) {
-      data[i]*=x
-      data[i+1]*=y
-      data[i+2]*=z
-    }
+    for (const data of [this.vertices, this.solid])
+      for (let i = 0; i < data.length; i += 3) {
+        data[i] *= x
+        data[i + 1] *= y
+        data[i + 2] *= z
+      }
   }
   // Loft cross-sections perpendicular to the spine, including the end caps.
-  skin(sections: Point[][], color: (section: number, side: number) => number, omit?: (section: number, side:number) => boolean) {
+  skin(
+    sections: Point[][],
+    color: (section: number, side: number) => number,
+    omit?: (section: number, side: number) => boolean,
+  ) {
     for (const [i, s] of sections.entries()) {
       for (let j = 0; j < s.length; j++) {
         const k = (j + 1) % s.length
-        if (i && !omit?.(i,j)) this.panel(sections[i - 1][j], sections[i - 1][k], s[k], s[j], color(i, j))
-        if ((i === 0 || i === sections.length - 1) && j > 0 && k > 0) this.face(s[0], s[j], s[k], color(i, j))
+        if (i && !omit?.(i, j))
+          this.panel(sections[i - 1][j], sections[i - 1][k], s[k], s[j], color(i, j))
+        if ((i === 0 || i === sections.length - 1) && j > 0 && k > 0)
+          this.face(s[0], s[j], s[k], color(i, j))
       }
     }
   }
@@ -62,10 +80,15 @@ export class Yard {
     g.computeVertexNormals()
     return g
   }
-  finish(contacts: WreckContacts, site?: { x: number; y: number; z: number; yaw: number; list: number; grade?: number }) {
+  finish(
+    contacts: WreckContacts,
+    site?: { x: number; y: number; z: number; yaw: number; list: number; grade?: number },
+  ) {
     function place(g: T.BufferGeometry) {
       if (!site) return g
-      const rotation = new T.Quaternion().setFromEuler(new T.Euler(Math.atan(site.grade ?? 0), site.yaw, site.list, 'YXZ'))
+      const rotation = new T.Quaternion().setFromEuler(
+        new T.Euler(Math.atan(site.grade ?? 0), site.yaw, site.list, 'YXZ'),
+      )
       return g.applyQuaternion(rotation).translate(site.x, site.y, site.z)
     }
     const surface = new T.BufferGeometry()

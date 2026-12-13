@@ -33,7 +33,13 @@ function mooring(top: Point, bottom: Point) {
       m.rod(iron, [x + s * 0.31, y - 0.72, z], [x + s * 0.31, y - 1.91, z], 0.026)
       m.rod(rope, [x + s * 0.31, y - 0.72, z], [x, y, z], 0.022)
       m.rod(iron, [x, y - 2.16, z], [x + s * 0.31, y - 1.91, z], 0.022)
-      m.rod(i ? yellow : orange, [x + s * 0.14, y - 0.83, z], [x + s * 0.14, y - 1.81, z], 0.12, true)
+      m.rod(
+        i ? yellow : orange,
+        [x + s * 0.14, y - 0.83, z],
+        [x + s * 0.14, y - 1.81, z],
+        0.12,
+        true,
+      )
     }
     for (const d of [0.72, 1.91]) m.rod(iron, [x, y - d, z], [x, y - d - 0.057, z], 0.34)
   }
@@ -119,7 +125,9 @@ function drownedWood() {
       const axis = b.clone().sub(a)
       const r = radius * (1 - 0.18 * i)
       const shape = new T.CylinderGeometry(r, r + radius * 0.18, axis.length() + r * 0.46, 7)
-      shape.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), axis.normalize()))
+      shape.applyQuaternion(
+        new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), axis.normalize()),
+      )
       m.part(shape, i % 2 ? 0x694632 : 0x644632, a.clone().lerp(b, 0.5).toArray(), r > 0.047)
       if (forks && i > 1) {
         const angle = 2.4 * i + random() * 2
@@ -177,7 +185,10 @@ function organPipes() {
           const t = p.getY(i) + 0.5
           const fluting = 0.87 + 0.14 * Math.sin((i % 11) * 2.513 + 0.64 * t)
           const r =
-            width * fluting * (0.35 + 1.71 * (1 - t) ** 4 + 0.18 * Math.sin(t * 5)) * (gap ? 1 - t ** 5 : 1)
+            width *
+            fluting *
+            (0.35 + 1.71 * (1 - t) ** 4 + 0.18 * Math.sin(t * 5)) *
+            (gap ? 1 - t ** 5 : 1)
           p.setXYZ(i, p.getX(i) * r, side * (t * (length + 0.68) - 0.61), p.getZ(i) * r)
         }
         m.part(shape, tint, [u, side === 1 ? low : high, v], true)
@@ -230,22 +241,134 @@ export function createTrails(
     village(),
     wood,
     pipes,
-    debris([[-180,71],[-186,60],[-181,47]],false),
-    debris([[-174,78],[-159,75],[-142,79]],false),
-    debris([[-166,-12],[-157,-5],[-149,2]],false),
-    debris([[-86,-129],[-74,-121],[-66,-106]],true),
-    debris([[-97,-123],[-106,-110],[-102,-92]],true),
-    debris([[-91,135],[-74,125],[-64,124]],false),
-    debris([[-48,120],[-53,123],[-58,121]],false),
-    debris([[126,38],[132,47],[138,54]],true),
-    debris([[-15,-198],[-16,-201],[-18,-204]],false),
-    debris([[-9,-15],[-15,-19],[-20,-21]],false),
-    debris([[-94,-44],[-82,-41],[-70,-26]],false),
-    debris([[70,106],[59,115],[45,117]],true),
-    debris([[48,170],[44,178],[52,186]],false),
-    debris([[-224,-181],[-238,-190],[-268,-202]],false),
-    debris([[-199,46],[-213,51],[-226,59]],false),
-    debris([[163,69],[174,65],[184,64]],false),
+    debris(
+      [
+        [-180, 71],
+        [-186, 60],
+        [-181, 47],
+      ],
+      false,
+    ),
+    debris(
+      [
+        [-174, 78],
+        [-159, 75],
+        [-142, 79],
+      ],
+      false,
+    ),
+    debris(
+      [
+        [-166, -12],
+        [-157, -5],
+        [-149, 2],
+      ],
+      false,
+    ),
+    debris(
+      [
+        [-86, -129],
+        [-74, -121],
+        [-66, -106],
+      ],
+      true,
+    ),
+    debris(
+      [
+        [-97, -123],
+        [-106, -110],
+        [-102, -92],
+      ],
+      true,
+    ),
+    debris(
+      [
+        [-91, 135],
+        [-74, 125],
+        [-64, 124],
+      ],
+      false,
+    ),
+    debris(
+      [
+        [-48, 120],
+        [-53, 123],
+        [-58, 121],
+      ],
+      false,
+    ),
+    debris(
+      [
+        [126, 38],
+        [132, 47],
+        [138, 54],
+      ],
+      true,
+    ),
+    debris(
+      [
+        [-15, -198],
+        [-16, -201],
+        [-18, -204],
+      ],
+      false,
+    ),
+    debris(
+      [
+        [-9, -15],
+        [-15, -19],
+        [-20, -21],
+      ],
+      false,
+    ),
+    debris(
+      [
+        [-94, -44],
+        [-82, -41],
+        [-70, -26],
+      ],
+      false,
+    ),
+    debris(
+      [
+        [70, 106],
+        [59, 115],
+        [45, 117],
+      ],
+      true,
+    ),
+    debris(
+      [
+        [48, 170],
+        [44, 178],
+        [52, 186],
+      ],
+      false,
+    ),
+    debris(
+      [
+        [-224, -181],
+        [-238, -190],
+        [-268, -202],
+      ],
+      false,
+    ),
+    debris(
+      [
+        [-199, 46],
+        [-213, 51],
+        [-226, 59],
+      ],
+      false,
+    ),
+    debris(
+      [
+        [163, 69],
+        [174, 65],
+        [184, 64],
+      ],
+      false,
+    ),
   ].map((yard) => {
     const shape = yard.finish(contacts, yard === buoy ? { ...lab, y: 0 } : undefined)
     const mesh = new T.Mesh(shape, yard === pipes || yard === wood ? mineral : material)

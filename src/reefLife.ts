@@ -108,7 +108,9 @@ function mound() {
       y = p.getY(i),
       z = p.getZ(i)
     const r =
-      0.52 + 0.054 * Math.sin(8 * x + 3 * y) * Math.cos(7 * z - y * 3) + 0.023 * Math.sin(17 * x - 12 * z)
+      0.52 +
+      0.054 * Math.sin(8 * x + 3 * y) * Math.cos(7 * z - y * 3) +
+      0.023 * Math.sin(17 * x - 12 * z)
     p.setXYZ(i, x * r, y * r * 0.88, z * r)
     const shade = 0.61 + 0.47 * y
     colors.push(shade, shade, shade)
@@ -155,7 +157,12 @@ function geometry(vertices: number[], colors: number[], indices: number[]) {
   return g
 }
 
-export function reefGrowth(scene: T.Group, coral: T.Material, algae: T.Material, boulder: T.BufferGeometry) {
+export function reefGrowth(
+  scene: T.Group,
+  coral: T.Material,
+  algae: T.Material,
+  boulder: T.BufferGeometry,
+) {
   const stone = new T.Mesh(boulder, algae)
   const probe = new T.Raycaster()
   const random = randomSequence(37)
@@ -200,7 +207,11 @@ export function reefGrowth(scene: T.Group, coral: T.Material, algae: T.Material,
           continue
         const kind = id === 'molasses' && random() < 0.77 ? Math.floor(3 * random()) : 3
         normal
-          .set((sign * hit.face.normal.x) / rx, hit.face.normal.y / ry, (sign * hit.face.normal.z) / rz)
+          .set(
+            (sign * hit.face.normal.x) / rx,
+            hit.face.normal.y / ry,
+            (sign * hit.face.normal.z) / rz,
+          )
           .normalize()
         pose.position.set(u, h, v).addScaledVector(normal, kind === 3 ? -0.035 : -0.065)
         pose.quaternion.setFromUnitVectors(up, normal.lerp(up, kind === 1 ? 0.8 : 0.53).normalize())
@@ -219,7 +230,9 @@ export function reefGrowth(scene: T.Group, coral: T.Material, algae: T.Material,
       mesh.setMatrixAt(j, matrix)
       mesh.setColorAt(
         j,
-        tint.setHex(palette[Math.floor(random() * palette.length)]).multiplyScalar(0.68 + 0.55 * random()),
+        tint
+          .setHex(palette[Math.floor(random() * palette.length)])
+          .multiplyScalar(0.68 + 0.55 * random()),
       )
     })
     scene.add(mesh)

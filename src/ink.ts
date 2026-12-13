@@ -31,7 +31,11 @@ export function createInk(animals: Animal[], lamp: SpotLight, scenery: Mesh[]) {
 
   function inBeam({ mesh }: Animal) {
     if (!mesh.visible) return false
-    head.set(0.5, -0.1, 0).multiplyScalar(mesh.scale.x).applyQuaternion(mesh.quaternion).add(mesh.position)
+    head
+      .set(0.5, -0.1, 0)
+      .multiplyScalar(mesh.scale.x)
+      .applyQuaternion(mesh.quaternion)
+      .add(mesh.position)
     delta.subVectors(head, lamp.position)
     return (
       delta.lengthSq() < 36 &&

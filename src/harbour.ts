@@ -22,7 +22,8 @@ export function cabin(red: number) {
     floor = 1.55,
     eave = 4.3
   m.box(oak, 0, floor - 0.1, 0, 5.1, 0.2, 7.1, true)
-  for (let i = 0; i < 22; i++) m.box(i % 3 ? pine : 0x835c41, -2.39 + i * 0.227, floor, 0.0, 0.219, 0.024, 7)
+  for (let i = 0; i < 22; i++)
+    m.box(i % 3 ? pine : 0x835c41, -2.39 + i * 0.227, floor, 0.0, 0.219, 0.024, 7)
   function wall(side: number, front: boolean) {
     const span = front ? wide : long
     const at = (
@@ -116,7 +117,8 @@ export function cabin(red: number) {
   m.part(new T.TorusGeometry(0.1, 0.014, 4, 12), slate, [-1.1, 2.65, 1.31])
   m.box(pine, 1.54, 2.26, 1.36, 0.87, 0.09, 1.55, true)
   for (const s of sides) {
-    for (const t of sides) m.box(oak, 1.54 + s * 0.33, 1.89, 1.36 + t * 0.66, 0.076, 0.7, 0.076, true)
+    for (const t of sides)
+      m.box(oak, 1.54 + s * 0.33, 1.89, 1.36 + t * 0.66, 0.076, 0.7, 0.076, true)
     m.rod(cream, [1.49, 2.31, 1.36 + s * 0.43], [1.49, 2.43, 1.36 + s * 0.43], 0.054)
     m.rod(0x462c1d, [1.49, 2.43, 1.36 + s * 0.43], [1.49, 2.433, 1.36 + s * 0.43], 0.047)
   }
@@ -146,7 +148,8 @@ export function fishingBoat() {
       [w, 1.38, z],
       [w, rail(z), z],
     ]),
-    (_, j) => (j === 7 ? pine : j === 0 || j === 6 ? cream : j === 1 || j === 5 ? 0x256b7c : 0x933424),
+    (_, j) =>
+      j === 7 ? pine : j === 0 || j === 6 ? cream : j === 1 || j === 5 ? 0x256b7c : 0x933424,
   )
   for (const s of sides) {
     for (let i = 1; i < frames.length; i++) {
@@ -175,9 +178,25 @@ export function fishingBoat() {
         b = j / 12,
         c = (j + 1) / 12
       if (i === 0 || i === 12 || i === 6) m.rod(rope, thread(a, b), thread(a, c), 0.02)
-      else m.panel(thread(a, b), thread(a, c), thread(a + 0.006, c), thread(a + 0.006, b), 0x65724a, false)
+      else
+        m.panel(
+          thread(a, b),
+          thread(a, c),
+          thread(a + 0.006, c),
+          thread(a + 0.006, b),
+          0x65724a,
+          false,
+        )
       if (i === 12) m.rod(iron, thread(b, a), thread(c, a), 0.024)
-      else m.panel(thread(b, a), thread(c, a), thread(c, a + 0.003), thread(b, a + 0.003), 0x788163, false)
+      else
+        m.panel(
+          thread(b, a),
+          thread(c, a),
+          thread(c, a + 0.003),
+          thread(b, a + 0.003),
+          0x788163,
+          false,
+        )
       if (i === 0 && j % 2 === 0) m.part(new T.SphereGeometry(0.084, 8, 5), 0xe97028, thread(b, a))
     }
   return m
@@ -197,7 +216,14 @@ export function bridge() {
     ]) {
       const w = Math.hypot(b - a, h - y)
       const slope = Math.atan2(h - y, b - a) * side
-      const plank = (dy: number, z: number, height: number, depth: number, color: number, solid = false) => {
+      const plank = (
+        dy: number,
+        z: number,
+        height: number,
+        depth: number,
+        color: number,
+        solid = false,
+      ) => {
         const shape = new T.BoxGeometry(w, height, depth).rotateZ(slope)
         m.part(shape, color, [(side * (a + b)) / 2, (y + h) / 2 + dy, z], solid)
       }
@@ -287,13 +313,20 @@ export function hulk(seed: number, length: number, beam: number) {
           q = (s * (j + 1)) / 5
         m.rod(j > 2 ? pine : oak, frame(a, p), frame(a, q), 0.095, true)
         if (random() < 0.49) continue
-        m.panel(frame(a, p), frame(a, q), frame(b, q), frame(b, p), random() > 0.5 ? 0x774427 : 0x967055)
+        m.panel(
+          frame(a, p),
+          frame(a, q),
+          frame(b, q),
+          frame(b, p),
+          random() > 0.5 ? 0x774427 : 0x967055,
+        )
       }
       if (s === 1 && i % 5 === 1) m.rod(iron, frame(a, 0.86), frame(a, -0.86), 0.088, true)
     }
   }
   m.box(oak, 0, 0.53, 0, 0.43, 0.54, length, true)
-  for (const s of sides) m.rod(oak, [0, 0.38, s * length * 0.48], [0.06, 3.2, s * length * 0.51], 0.188, true)
+  for (const s of sides)
+    m.rod(oak, [0, 0.38, s * length * 0.48], [0.06, 3.2, s * length * 0.51], 0.188, true)
   for (let i = 0; i < 9; i++) m.box(iron, 0, 0.82, -4 + i * 0.97, 0.68, 0.072, 0.12)
   const x = beam * 0.16
   m.rod(rust, [-x, 1.14, 1], [x, 1.14, 1], 0.87, true)

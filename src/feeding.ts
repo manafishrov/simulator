@@ -30,7 +30,9 @@ export function createFeeding(
     fish.visible = false
     scene.add(fish)
     // Staggered followers on the same route keep the gap open.
-    const hunters = animals.filter((a) => a.id === id && a.x === x && a.z === z).map((a) => a.mesh.position)
+    const hunters = animals
+      .filter((a) => a.id === id && a.x === x && a.z === z)
+      .map((a) => a.mesh.position)
     return [{ fish, hunters, last: -Infinity }]
   })
   const pose = new T.Object3D()

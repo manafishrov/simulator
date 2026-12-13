@@ -85,7 +85,8 @@ export class Controller {
 
   configure(settings: Tuning) {
     const parameters = tuningValues(settings)
-    if (parameters.length !== this.pico.parameter_count()) throw Error('Controller settings layout mismatch')
+    if (parameters.length !== this.pico.parameter_count())
+      throw Error('Controller settings layout mismatch')
     new Float32Array(this.buffer, this.pico.parameters(), parameters.length).set(parameters)
     if (!this.pico.configure()) throw Error('Invalid controller settings')
 
@@ -98,8 +99,11 @@ export class Controller {
       for (let input = 0; input < 8; input++) {
         if ((axis === 1 && input === 4) || (axis === 4 && input === 1)) continue
         for (let pin = 0; pin < 8; pin++) {
-          this.response[axis * 8 + input] += factory.thrusterAllocation[pin][axis] *
-            spinDirections[pin] * settings.thrusterAllocation[identifiers[pin]][input] / 4
+          this.response[axis * 8 + input] +=
+            (factory.thrusterAllocation[pin][axis] *
+              spinDirections[pin] *
+              settings.thrusterAllocation[identifiers[pin]][input]) /
+            4
         }
       }
     }
@@ -147,7 +151,10 @@ export class Controller {
     if (this.ticks % 2 === 0) {
       // PicoControl._send_direction limits each channel at the Pi's
       // command rate. Invalid frames bypass the ramp and go neutral.
-      if (input.length > 8 || !input.every((value) => Number.isFinite(value) && Math.abs(value) <= 1)) {
+      if (
+        input.length > 8 ||
+        !input.every((value) => Number.isFinite(value) && Math.abs(value) <= 1)
+      ) {
         this.direction.fill(0)
       } else {
         for (let i = 0; i < 8; i++) {

@@ -16,7 +16,13 @@ export function createSurveys(
   const loader = new GLTFLoader(),
     textures = new T.TextureLoader()
   const jobs: { key: string; x: number; z: number; load: () => Promise<void> }[] = []
-  function schedule(key: string, x: number, z: number, mount: (mesh: T.Mesh) => void, color?: number) {
+  function schedule(
+    key: string,
+    x: number,
+    z: number,
+    mount: (mesh: T.Mesh) => void,
+    color?: number,
+  ) {
     jobs.push({
       key,
       x,
@@ -55,11 +61,9 @@ export function createSurveys(
       (mesh) => {
         const g = mesh.geometry
         if (key === 'amph') g.rotateZ(0.21).translate(1.25, 1.05, 3.36)
-        g.applyQuaternion(new T.Quaternion().setFromEuler(new T.Euler(0, s.yaw, s.list, 'YXZ'))).translate(
-          s.x,
-          s.y,
-          s.z,
-        )
+        g.applyQuaternion(
+          new T.Quaternion().setFromEuler(new T.Euler(0, s.yaw, s.list, 'YXZ')),
+        ).translate(s.x, s.y, s.z)
         g.computeBoundingBox()
         g.computeBoundingSphere()
         if (key === 'sund' || key === 'th') {
@@ -122,7 +126,8 @@ export function createSurveys(
   return (eye: T.Vector3) => {
     for (let i = jobs.length - 1; i >= 0; i--) {
       const job = jobs[i]
-      if ((eye.x - job.x) ** 2 + (eye.z - job.z) ** 2 > (job.key === 'bow' ? 110 : 56) ** 2) continue
+      if ((eye.x - job.x) ** 2 + (eye.z - job.z) ** 2 > (job.key === 'bow' ? 110 : 56) ** 2)
+        continue
       jobs.splice(i, 1)
       void job.load().catch((error) => console.warn('Survey unavailable', job.key, error))
     }

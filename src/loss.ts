@@ -116,7 +116,11 @@ export function createLossCamera() {
     const lag = MathUtils.clamp(-sim.velocity.y * 0.72, 0, 0.27) * progress
     camera.lookAt(point.copy(sim.position).addScaledVector(camera.up, lag))
     camera.aspect = aspect
-    camera.fov = MathUtils.clamp(2 * Math.atan((0.27 * scale) / available) * MathUtils.RAD2DEG, 45, 99)
+    camera.fov = MathUtils.clamp(
+      2 * Math.atan((0.27 * scale) / available) * MathUtils.RAD2DEG,
+      45,
+      99,
+    )
     camera.updateProjectionMatrix()
     return camera
   }

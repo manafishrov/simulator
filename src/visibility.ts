@@ -10,7 +10,8 @@ export function blocked(eye: Vector3, center: Vector3) {
     const { x, y, z } = p
     if (y < floorAt(x, z) || (y > heightAt(ceiling, x, z) && y < heightAt(crown, x, z))) return true
     for (const r of nearbyRocks(p)) {
-      if (((x - r.x) / r.rx) ** 2 + ((y - r.y) / r.ry) ** 2 + ((z - r.z) / r.rz) ** 2 < 1) return true
+      if (((x - r.x) / r.rx) ** 2 + ((y - r.y) / r.ry) ** 2 + ((z - r.z) / r.rz) ** 2 < 1)
+        return true
     }
   }
   return false
@@ -24,7 +25,8 @@ export function obscured(eye: Vector3, target: Vector3, scenery: Mesh[], subject
   return scenery.some(
     (model) =>
       model !== subject &&
-      (model.geometry.boundingBox ?? model.geometry.boundingSphere!).distanceToPoint(eye) < sight.far &&
+      (model.geometry.boundingBox ?? model.geometry.boundingSphere!).distanceToPoint(eye) <
+        sight.far &&
       sight.intersectObject(model, true).length,
   )
 }

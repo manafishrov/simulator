@@ -36,7 +36,8 @@ export class Fairlead {
     const covered = contacts.crosses(end, up)
     if (!covered && !this.threaded) {
       // Leave a little room for the line to turn up outside the lintel.
-      if (approach.distanceToSquared(end) > 0.09 || contacts.crosses(approach, end)) approach.copy(previous)
+      if (approach.distanceToSquared(end) > 0.09 || contacts.crosses(approach, end))
+        approach.copy(previous)
       nodes[0].copy(end)
       previous.copy(end)
       return

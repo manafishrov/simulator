@@ -34,10 +34,16 @@ export class WaterColumn {
       mud *
       (0.38 + 0.62 * (1 - smoothstep(clearance, 0.6, 8))) *
       (1 - smoothstep(depth, 14, 33))
-    const bloom = Math.max(plume(-203,-67,52,55,.28), plume(-149, 85, 111, 107, -0.38), 0.85 * plume(-94, 11, 66, 76, 0.18))
+    const bloom = Math.max(
+      plume(-203, -67, 52, 55, 0.28),
+      plume(-149, 85, 111, 107, -0.38),
+      0.85 * plume(-94, 11, 66, 76, 0.18),
+    )
     const green = bloom * (1 - smoothstep(depth, 6, 26)) * (1 - silt - atlantic)
     const mineral =
-      Math.max(plume(77,-248,65,78,-.18), plume(92, -108, 79, 88, 0.32)) * (1 - smoothstep(depth, 12, 42)) * (1 - silt - green - atlantic)
+      Math.max(plume(77, -248, 65, 78, -0.18), plume(92, -108, 79, 88, 0.32)) *
+      (1 - smoothstep(depth, 12, 42)) *
+      (1 - silt - green - atlantic)
 
     const mix = silt + green + mineral + atlantic
     this.tint.set(

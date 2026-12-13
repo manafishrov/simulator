@@ -61,7 +61,9 @@ test('power loss stops motors and retains the tether and contact solver without 
     assert(sim.thrusters.every((r) => Math.abs(r) < 1e-6))
     assert(sim.position.y < -6.25)
     assert(
-      sim.tether[0].distanceTo(connector.clone().applyQuaternion(sim.orientation).add(sim.position)) < 1e-6,
+      sim.tether[0].distanceTo(
+        connector.clone().applyQuaternion(sim.orientation).add(sim.position),
+      ) < 1e-6,
     )
     depths.push(-sim.position.y)
     sim.reset()

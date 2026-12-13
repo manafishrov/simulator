@@ -27,7 +27,8 @@ test('a standalone controller update validates both files before replacing the p
   assert.equal(result.status, 0, result.stderr)
   const pin = readFileSync(manifest, 'utf8')
   assert.deepEqual(JSON.parse(pin)['mcu-firmware'], {
-    revision: metadata.revision, files: { 'src/controller.wasm': sha256 },
+    revision: metadata.revision,
+    files: { 'src/controller.wasm': sha256 },
   })
   assert.equal(run().status, 0)
 

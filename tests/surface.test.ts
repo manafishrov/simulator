@@ -10,7 +10,8 @@ test('an ascent crosses the waves, bobs at the surface and can dive again', () =
     const sim = new Simulation()
     sim.stabilized = stabilized
     const eye = new Vector3()
-    let clear = 0, wet = 0
+    let clear = 0,
+      wet = 0
     for (let i = 0; i < 18 * 120; i++) {
       sim.step(1 / 120, [0, 0, -1])
       assert(sim.depth >= 0)

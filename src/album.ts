@@ -40,7 +40,11 @@ export function createAlbum(found: Set<Discovery>, canvas: HTMLCanvasElement, ch
     const old = previews.get(photo.id)
     if (old && old.rating >= photo.rating) return false
     if (old) URL.revokeObjectURL(old.url)
-    previews.set(photo.id, { rating: photo.rating, depth: photo.depth, url: URL.createObjectURL(photo.blob) })
+    previews.set(photo.id, {
+      rating: photo.rating,
+      depth: photo.depth,
+      url: URL.createObjectURL(photo.blob),
+    })
     return true
   }
   const failed = () => {

@@ -6,7 +6,14 @@ import { ceiling, crown, heightAt, rocks } from './terrain.ts'
 function cell(x: number, z: number) {
   return Math.floor(x) + 1024 * Math.floor(z)
 }
-function index<T>(grid: Map<number, T[]>, item: T, left: number, right: number, front: number, back: number) {
+function index<T>(
+  grid: Map<number, T[]>,
+  item: T,
+  left: number,
+  right: number,
+  front: number,
+  back: number,
+) {
   for (let x = Math.floor(left - 0.25); x <= right + 0.25; x++) {
     for (let z = Math.floor(front - 0.25); z <= back + 0.25; z++) {
       const key = cell(x, z)
