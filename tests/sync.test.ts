@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -49,4 +49,23 @@ test('a standalone controller update validates both files before replacing the p
   assert.deepEqual(readFileSync(installed), bytes)
   writeFileSync(installed, bytes.subarray(0, 100))
   assert.match(run().stderr, /controller.wasm differs from manafish.lock.json/)
+})
+
+test('a cockpit refresh gives Vite fresh file timestamps even with reproducible package dates', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'manafish-cockpit-'))
+  t.onTestFinished(() => rmSync(cwd, { recursive: true, force: true }))
+  const script = fileURLToPath(new URL('../scripts/sync.ts', import.meta.url))
+  cpSync('vendor', join(cwd, 'vendor'), { recursive: true })
+  const digest = createHash('sha256').update(readFileSync('vendor/cockpit.tgz')).digest('hex')
+  const manifest = {
+    app: { files: { 'vendor/cockpit.tgz': digest } },
+    firmware: { files: {} },
+    'mcu-firmware': { files: {} },
+  }
+  writeFileSync(join(cwd, 'manafish.lock.json'), JSON.stringify(manifest))
+  const start = Math.floor(Date.now() / 1000) * 1000
+  const result = spawnSync('bun', [script], { cwd, encoding: 'utf8' })
+  assert.equal(result.status, 0, result.stderr)
+  const shader = join(cwd, '.cockpit/features/rovModel/printShader.ts')
+  assert(statSync(shader).mtimeMs >= start)
 })

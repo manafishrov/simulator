@@ -1,8 +1,8 @@
 {
   "app": {
-    "revision": "08af0109cf04fdd2ac597d50de27bafbb1a7c606",
+    "revision": "7cf772f827e363afda370cddd1d2d7a0ec4de17e",
     "files": {
-      "vendor/cockpit.tgz": "a1a7d2c0c6123eea83f2f46ef01f2fc7d942afe9afc18e772ad5274c3446db69",
+      "vendor/cockpit.tgz": "ebc727c3b809a54866abcaff02056465c395a92fd555ad00f11fa488d451c32d",
       "vendor/en-gb.json": "2ab77bea0db1893ce31fbb62fa6003f76e59444c9b266a20673af1750594e137",
       "public/manafish.glb": "307911993da99e62f83ac8c7efdf113b8751b52861335a5d9d9e684ed3358103",
       "vendor/keyboard.json": "782af485e10e595c9f097535f94179c821567afeca8a3d21e80cf411120d60bd"

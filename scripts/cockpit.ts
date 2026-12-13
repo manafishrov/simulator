@@ -35,7 +35,9 @@ export function prepareCockpit() {
   if (existsSync(stamp) && readFileSync(stamp, 'utf8') === digest) return
   const output = mkdtempSync('.cockpit-')
   try {
-    execFileSync('tar', ['-xzf', file, '-C', output, '--strip-components=1'])
+    // Bun packs every revision with identical timestamps. Use extraction
+    // time so a running Vite server invalidates changed cockpit modules.
+    execFileSync('tar', ['-xzmf', file, '-C', output, '--strip-components=1'])
     // The app uses Paraglide messages. Keep its named function API and
     // placeholder names, with the simulator locale chosen before rendering.
     const lines = ["import { t } from '../src/i18n'"]
