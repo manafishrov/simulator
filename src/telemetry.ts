@@ -2,8 +2,9 @@ import type { Simulation } from './physics.ts'
 import type { Profile } from './profile.ts'
 import { surfaceAt } from './waves.ts'
 
-// Gameplay pack, in amp-hours. Meter calibration only affects the readout.
-const capacity = 3
+// Effective capacity for about an hour at stock cruise with lights (~7.7 A).
+// Voltage calibration only affects the readout.
+const capacity = 7.5
 const warnings = [30, 15, 5]
 
 export function atSurface({ position: { x, y, z }, worldTime }: Simulation) {

@@ -42,10 +42,11 @@ turquoise reef water blend into the open sea as you travel.
 In deep water, use the lights and watch the cable tension and depth reading.
 A depth target below the bottom cannot move the hull through the seabed.
 
-The simulated 3 Ah pack lasts about 23 minutes at continuous forward thrust
-with factory settings and the lights on. Ease off the thrusters or press
-**F** to switch off the lights and save power. Warnings appear at 30%, 15%
-and 5%. Leave time to get out of a cave and climb to the surface.
+The simulator is tuned for about an hour of driving with factory settings
+and the lights on. Sustained thrust on several axes drains the pack faster.
+Ease off the thrusters or press **F** to switch off the lights and save
+power. Warnings appear at 30%, 15% and 5%. Leave time to get out of a cave
+and climb to the surface.
 
 Surface anywhere, pause and choose **Swap battery** to keep exploring on
 the same dive. Within 30 cm of the waves, the crew will also replace an
