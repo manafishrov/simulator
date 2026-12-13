@@ -4,6 +4,25 @@ import { BoxGeometry, Mesh, MeshBasicMaterial, Scene, SpotLight, Vector3 } from 
 import { createInk } from '../src/ink.ts'
 import { createWildlife } from '../src/wildlife.ts'
 
+test('each squid limb has independent bend coordinates from its fixed base to its tip', () => {
+  const life = createWildlife(new Scene(), () => new MeshBasicMaterial())
+  const squid = life.animals.find((a) => a.id === 'squid')!
+  const { position, uv } = squid.mesh.geometry.attributes
+  assert.equal(uv.count, position.count)
+  const limbs = Array.from({ length: 10 }, () => new Set<number>())
+  for (let i = 0; i < uv.count; i++) {
+    const arm = uv.getX(i)
+    const reach = uv.getY(i)
+    if (arm === 0) assert.equal(reach, 0)
+    else limbs[arm - 1].add(reach)
+  }
+  for (const limb of limbs) {
+    assert.equal(Math.min(...limb), 0)
+    assert.equal(Math.max(...limb), 1)
+    assert(limb.has(0.5))
+  }
+})
+
 test('only sustained, unobstructed light at close range makes a squid jet backward and release ink', () => {
   const life = createWildlife(new Scene(), () => new MeshBasicMaterial())
   const squid = life.animals.find((a) => a.id === 'squid')!

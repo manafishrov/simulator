@@ -530,8 +530,16 @@ export function wetMaterial(
       ${
         kind === 'squid'
           ? `
-        float curl = smoothstep(.89,4.8,position.x);
-        transformed.yz += curl*vec2(.32*sin(2.*swimTime+position.x*2.+position.z),.48*cos(1.4*swimTime+position.x));
+        float arm = uv.x;
+        float reach = uv.y;
+        float tentacle = 1. - step(2.5, arm);
+        float flex = reach * smoothstep(0., .52, reach);
+        float wave = 2.65*swimTime - (4.1 + 3.8*tentacle)*reach + 1.87*arm;
+        float sweep = 1.63*swimTime - 3.7*reach + .76*arm;
+        float bend = .72*sin(wave) + .28*sin(sweep);
+        transformed.y += flex * (.34 + .41*tentacle) * bend;
+        transformed.z += flex * (.22 + .23*tentacle) * cos(sweep + .38*sin(wave));
+        transformed.x -= flex * reach * (.14 + .17*tentacle) * bend*bend;
         transformed.yz *= 1.+.074*sin(3.*swimTime+position.x)*smoothstep(.0,1.,-position.x);
       `
           : ''

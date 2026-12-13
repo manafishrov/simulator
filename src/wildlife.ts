@@ -289,6 +289,8 @@ function squid() {
       0.033,
       -0.09,
     )
+  const root = 0.83
+  const uv = Array.from({ length: (m.vertices.length / 3) * 2 }, () => 0)
   for (let i = 0; i < 10; i++) {
     const a = i * 0.628,
       length = i < 2 ? 4.46 : 1.6 + 0.52 * Math.sin(i * 4.5)
@@ -299,22 +301,31 @@ function squid() {
       const w = i < 2 ? 0.033 + 0.07 * Math.exp(-((t - 0.92) ** 2) * 340) : 0.096 * (1 - 0.95 * t)
       arm.push(
         Array.from({ length: 7 }, (_, k) => [
-          0.83 + length * t,
+          root + length * t,
           r * Math.sin(a) + w * Math.sin(a + k * 0.898) - t * t * 0.64,
           r * Math.cos(a) + w * Math.cos(a + k * 0.898) + 0.19 * t * Math.sin(7 * t + i),
         ]),
       )
     }
+    const start = m.vertices.length
     m.skin(arm, (_, k) => (k === 3 ? 0xffb188 : copper))
+    for (let v = start; v < m.vertices.length; v += 3)
+      uv.push(i + 1, (m.vertices[v] - root) / length)
     for (let j = i < 2 ? 20 : 3; j < 24; j++) {
       const r = i < 2 ? 0.026 : 0.025 * (1 - j / 28)
       for (const k of [3, 4]) {
         const [x, y, z] = arm[j][k]
+        const first = m.vertices.length
         m.part(new T.IcosahedronGeometry(r, 0), 0xf6d7af, [x, y, z])
+        for (let v = first; v < m.vertices.length; v += 3) uv.push(i + 1, j / 24)
       }
     }
   }
-  return m
+  return {
+    meshGeometry() {
+      return m.meshGeometry().setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    },
+  }
 }
 
 function fin(
