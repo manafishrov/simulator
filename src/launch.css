@@ -130,7 +130,27 @@
   padding: 0 9px;
   text-shadow: 0 1px 5px #000;
 }
-#launch #hint svg { width: 20px; height: 20px; color: #ffc16c; }
+#launch #hint span {
+  display: flex;
+  width: 34px;
+  padding: 3px;
+  background: #061925b8;
+  border: 1px solid #d9f2ff8c;
+  border-radius: 12px;
+}
+#launch #hint span::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  background: white;
+  border-radius: 50%;
+}
+#launch #hint[aria-checked=true] span {
+  justify-content: flex-end;
+  background: #ffc16c;
+  border-color: #ffc16c;
+}
+#launch #hint[aria-checked=true] span::before { background: #101e28; }
 #launch #hint:hover { color: #ffda9f; }
 #launch #clue {
   max-width: 30em;

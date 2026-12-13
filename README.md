@@ -83,10 +83,11 @@ survey. The log tracks reef visits and larger animals.
 **Dive log → Finds** lists only your discoveries,
 with links to the real places that inspired them.
 
-For a lead, pause and choose **Dive clue**. It gives a rough heading,
-distance, depth and something to look for. Pause again to refresh the
-directions. Once you log the find, the next clue points somewhere new.
-Hide the clue or start a new dive to clear it.
+Turn on **Dive hints** on the launch or pause screen for a live clue in
+the camera view. Turn until the arrow points up, then follow the approximate
+bearing, distance and depth. The clue tells you what to look for and updates
+as you move. Logging the find gives you a new lead. Hints stay on for new
+dives until you switch them off or reload the simulator.
 
 Open **Dive map** from the pause menu to see your track, heading and the
 seabed around your route. Drag to pan, zoom with the buttons or mouse wheel,

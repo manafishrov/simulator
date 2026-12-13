@@ -63,6 +63,10 @@ function layout() {
     <div class="cockpit-scene">
       <div class="camera-instruments instrument-material" data-camera-frame>
         <div class="overlay-grid" data-overlay-grid style="--overlay-columns:64;--overlay-rows:48"></div>
+        <aside id="pilot-clue" hidden aria-label="Dive hint">
+          <i aria-hidden="true"></i>
+          <div><strong></strong><p></p></div>
+        </aside>
       </div>
     </div>
     <div class="touch-controls">${cluster('move')}${cluster('turn')}</div>

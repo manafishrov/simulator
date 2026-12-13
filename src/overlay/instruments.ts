@@ -170,7 +170,7 @@ export function createInstruments(
   const grid = root.querySelector<HTMLElement>('.overlay-grid')!
   grid.innerHTML = widgets()
   const instances = createInstances(grid)
-  const controls = [...root.querySelectorAll<HTMLElement>('#toolbar .actions,.touch-cluster')]
+  const controls = [...root.querySelectorAll<HTMLElement>('#toolbar .actions,.touch-cluster,#pilot-clue')]
   const picker = root.querySelector<HTMLFieldSetElement>('#preset')!
   const toggle = root.querySelector<HTMLButtonElement>('#instruments')!
   function showInstruments(show: boolean) {

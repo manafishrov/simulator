@@ -74,6 +74,24 @@ test('a clue follows one find, updates the course and leaves the chart and log a
   assert.equal(clue.read(next).course, 'Log complete')
 })
 
+test('the pilot arrow turns with the ROV and clears directly above a find or when the log is complete', () => {
+  const found = new Set(targets.map(({ id }) => id))
+  found.delete('espelho')
+  const clue = createClue(found, [])
+  const approach = { x: -81, y: -6, z: -61 }
+  const ahead = clue.read(approach, 0)
+  const turned = clue.read(approach, 90)
+  assert.equal(ahead.turn, 0)
+  assert.equal(turned.turn, -90)
+  assert.equal(turned.course, ahead.course)
+  assert.equal(turned.text, ahead.text)
+  const above = clue.read({ ...approach, z: -76 }, 90)
+  assert.match(above.course, /Close by.*9 m deep/)
+  assert.equal(above.turn, undefined)
+  found.add('espelho')
+  assert.equal(clue.read(approach, 90).turn, undefined)
+})
+
 test('wildlife clues guide the pilot to the feeding grounds and face the incoming pass', () => {
   const life = createWildlife(new Scene(), () => new MeshBasicMaterial())
   const hunter = life.animals.find((a) => a.bait)!
@@ -84,7 +102,9 @@ test('wildlife clues guide the pilot to the feeding grounds and face the incomin
   const eye = bait.clone().add(new Vector3(0, 0, 22))
   life.update((Math.PI / 2 - hunter.phase) / hunter.speed, eye)
   assert.match(clue.read(eye).text, /silver fish/)
-  assert.match(clue.read(bait).course, /^Face /)
+  const incoming = clue.read(bait)
+  assert.match(incoming.course, /^Face /)
+  assert.equal(clue.read(bait, 45).turn, incoming.turn! - 45)
   assert(!found.has(hunter.id))
 })
 

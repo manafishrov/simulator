@@ -102,7 +102,7 @@ function closest(p: Location, found: Set<Discovery>, animals: Animal[]) {
 
 export function createClue(found: Set<Discovery>, animals: Animal[]) {
   let lead: Lead | undefined
-  function read(p: Location) {
+  function read(p: Location, heading = 0) {
     if (!lead || found.has(lead.id)) lead = closest(p, found, animals)
     if (!lead) return { course: 'Log complete', text: 'You’ve found every site and species.' }
     const { id, animal } = lead
@@ -132,7 +132,11 @@ export function createClue(found: Set<Discovery>, animals: Animal[]) {
         const { x, z, rx, rz } = animal
         const angle = Math.atan2((lead.x - x) / rx, (lead.z - z) / rz) - 0.55
         const incoming = bearing(p, { x: x + rx * Math.sin(angle), z: z + rz * Math.cos(angle) })
-        return { course: 'Face ' + compass(incoming.degrees) + ' · ' + Math.round(-lead.y) + ' m deep', text }
+        return {
+          course: 'Face ' + compass(incoming.degrees) + ' · ' + Math.round(-lead.y) + ' m deep',
+          turn: incoming.degrees - heading,
+          text,
+        }
       } else if (animal.bait) {
         text = 'Find the ball of silver fish. ' + text
       }
@@ -143,7 +147,11 @@ export function createClue(found: Set<Discovery>, animals: Animal[]) {
         ? 'Close by'
         : compass(degrees) + ' · ~' + (metres < 5 ? metres : Math.round(metres / 5) * 5) + ' m'
     const depth = Math.max(2, Math.round(-target.y))
-    return { course: direction + ' · ' + depth + ' m deep', text }
+    return {
+      course: direction + ' · ' + depth + ' m deep',
+      turn: metres < 2 ? undefined : degrees - heading,
+      text,
+    }
   }
   return {
     read,

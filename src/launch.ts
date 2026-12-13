@@ -143,10 +143,8 @@ export function createLaunch(
           <path d="M12 3v17m-7-7 7 7 7-7"/>
         </svg>
       </button>
-      <button id="hint" hidden aria-controls="clue" aria-expanded="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-          <circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5z"/>
-        </svg><span>Dive clue</span>
+      <button id="hint" role="switch" aria-checked="false" aria-controls="clue pilot-clue">
+        <span aria-hidden="true"></span>Dive hints
       </button>
       </div>
     </div>`
@@ -159,18 +157,41 @@ export function createLaunch(
   let lossDepth = 0
   const hint = title.querySelector<HTMLButtonElement>('#hint')!
   const panel = title.querySelector<HTMLElement>('#clue')!
-  function showClue(open: boolean) {
-    hint.setAttribute('aria-expanded', String(open))
-    hint.querySelector('span')!.textContent = open ? 'Hide clue' : 'Dive clue'
-    panel.hidden = !open
-    title.querySelector('h1')!.hidden = open
-    if (open) {
+  const pilotClue = hud.querySelector<HTMLElement>('#pilot-clue')!
+  const arrow = pilotClue.querySelector('i')!
+  const course = pilotClue.querySelector('strong')!
+  const description = pilotClue.querySelector('p')!
+  let hints = false
+  let nextHint = 0
+
+  function showClue() {
+    // The drop point isn't final until launch. Only preview an active dive.
+    const preview = hints && controls.paused && !lost
+    panel.hidden = !preview
+    title.querySelector('h1')!.hidden = preview
+    if (preview) {
       const { course, text } = clue.read(sim.position)
       panel.querySelector('strong')!.textContent = course
       panel.querySelector('p')!.textContent = text
-    } else clue.reset()
+    }
   }
-  hint.onclick = () => showClue(!!panel.hidden)
+  hint.onclick = () => {
+    hints = !hints
+    hint.setAttribute('aria-checked', String(hints))
+    if (!hints) clue.reset()
+    showClue()
+  }
+  function updateHint() {
+    if (!hints || sim.time < nextHint) return
+    nextHint = sim.time + 0.1
+    const reading = clue.read(sim.position, sim.heading)
+    if (course.textContent !== reading.course) course.textContent = reading.course
+    if (description.textContent !== reading.text) description.textContent = reading.text
+    arrow.hidden = reading.turn === undefined
+    if (reading.turn !== undefined) arrow.style.rotate = reading.turn + 'deg'
+    pilotClue.hidden = false
+  }
+
   const still = document.createElement('canvas')
   still.id = 'postcard'
   title.append(document.getElementById('extras')!)
@@ -211,9 +232,11 @@ export function createLaunch(
     deploy.firstChild!.textContent = paused ? 'New dive' : 'Launch ROV'
     report.hidden = !lost
     still.hidden = !paused
-    resume.hidden = hint.hidden = !canResume
+    resume.hidden = !canResume
     swap.hidden = !canResume || !atSurface(sim)
-    showClue(canResume && !panel.hidden)
+    pilotClue.hidden = true
+    nextHint = 0
+    showClue()
     spray(-1)
   }
   controls.onPause = (paused) => {
@@ -252,6 +275,7 @@ export function createLaunch(
       menu(false)
       origin = point ?? randomDrop()
     } else if (point) origin = point
+    clue.reset()
     overhead = !!point
     rolling = true
     title.classList.add('rolling')
@@ -400,6 +424,7 @@ export function createLaunch(
     rig,
     start,
     endDive,
+    updateHint,
     splashFrame: () => shotAt(impact + .44, () => innerWidth / innerHeight),
     update,
     cache,
@@ -411,6 +436,7 @@ export function createLaunch(
       delete still.dataset.ready
     },
     failed() {
+      hint.remove()
       document.getElementById('extras')!.remove()
       title.querySelector('#state')!.textContent = 'Could not load the model'
       deploy.textContent = 'Reload model'

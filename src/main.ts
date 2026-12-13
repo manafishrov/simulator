@@ -422,6 +422,7 @@ async function start() {
     music.update(hud.music, false, sim.position, sim.workPercent, false, Math.max(proximity, reserve))
     if (dirty || now - lastHud >= 1000 / 30) {
       hud.update()
+      launch.updateHint()
       lastHud = now
     }
     // Camera cadence is independent of controller, pressure and physics clocks.

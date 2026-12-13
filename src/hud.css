@@ -75,6 +75,52 @@
 .overlay-reading-action button { width: 100%; text-align: left; }
 
 /* Simulator-only controls are kept outside the app's camera grid. */
+#pilot-clue {
+  position: absolute;
+  top: var(--top);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(354px, 92%);
+  padding: 8px 12px;
+  border: 1px solid #c4e9ff36;
+  border-radius: 6px;
+  background: #051822db;
+  font-size: 13px;
+  line-height: 1.35;
+}
+#pilot-clue strong {
+  color: #ffca83;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#pilot-clue p { margin: 2px 0 0; text-wrap: pretty; }
+#pilot-clue i {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 1px solid #ffca8380;
+  border-radius: 50%;
+}
+#pilot-clue i::before {
+  content: '';
+  display: block;
+  height: 100%;
+  background: #ffca83;
+  clip-path: polygon(50% 12%, 80% 80%, 50% 65%, 20% 80%);
+}
+@media (max-width: 760px), (max-height: 520px) {
+  #pilot-clue { width: min(300px, 90%); font-size: 12px; gap: 8px; padding: 6px 9px; }
+}
+@media (max-width: 680px) and (pointer: fine) {
+  #pilot-clue { top: calc(var(--top) + var(--hit) + 6px); }
+}
+@media (orientation: portrait) {
+  #hud[data-touch] #pilot-clue { top: 6px; }
+}
+
 #toolbar, #hud dialog {
   position: absolute;
   border-radius: 6px;
