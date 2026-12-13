@@ -351,11 +351,14 @@ export function createHud(sim: Simulation, media: MediaControls, profile: Profil
     }
   }
 
-  function togglePause() {
+  function stopPilot() {
     input.clear()
     stopRepeats()
     editor.close()
     layouts.close()
+  }
+  function togglePause() {
+    stopPilot()
     paused = !paused
     hud.onPause(paused)
   }
@@ -611,6 +614,10 @@ export function createHud(sim: Simulation, media: MediaControls, profile: Profil
     music: true,
     onPause: (_paused: boolean) => {},
     togglePause,
+    disablePilot() {
+      root.setAttribute('data-menu', '')
+      stopPilot()
+    },
     telemetry,
     finishRecording() {
       if (media.recording()) media.toggleRecording()

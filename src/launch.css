@@ -171,13 +171,11 @@
   font-size: clamp(14px, 1.5vw, 20px);
   text-wrap: balance;
 }
-body:has(#launch.lost) #pilot-still {
-  display: block;
+#signal-fade {
   position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  z-index: 79;
-  filter: saturate(.45) brightness(.75);
+  z-index: 90;
+  background: #010508;
+  opacity: 0;
+  pointer-events: none;
 }

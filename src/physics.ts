@@ -301,9 +301,26 @@ export class Simulation {
   /** Integrate one 1/120 s tick. Positions and velocities are in SI units. */
   step(dt: number, axes: readonly number[]) {
     this.time += dt
-    const { position, orientation, velocity, relative, angularVelocity, rotation, force, moment } = this
-    this.inverse.copy(orientation).invert()
+    this.inverse.copy(this.orientation).invert()
     this.control(dt, axes)
+    this.integrate(dt, 0, 0)
+  }
+
+  // After signal loss only the water, tether and unpowered hull keep moving.
+  // Freeze the final controller reading and pilot time for the dive report.
+  drift(dt: number, flooded: boolean) {
+    this.epoch += dt
+    this.inverse.copy(this.orientation).invert()
+    const coast = Math.exp(-dt / 0.13)
+    this.thrust.multiplyScalar(coast)
+    this.torque.multiplyScalar(coast)
+    for (let i = 0; i < this.thrusters.length; i++) this.thrusters[i] *= coast
+    // Cinematic ballast and nose-down trim, independent of powered flight.
+    this.integrate(dt, flooded ? 6.8 : 1.15, flooded ? 1.8 : 0.44)
+  }
+
+  private integrate(dt: number, ballast: number, noseDown: number) {
+    const { position, orientation, velocity, relative, angularVelocity, rotation, force, moment } = this
     this.cable.step(dt, this.worldTime, this.currentSpeed, position, orientation, this.inverse, this.wrecks)
     flowAt(position.x, position.y, position.z, this.worldTime, this.currentSpeed, this.current)
     relative.subVectors(velocity, this.current).applyQuaternion(this.inverse)
@@ -315,7 +332,7 @@ export class Simulation {
     force.applyQuaternion(orientation)
     this.surfaceForces()
     force.add(this.cable.pull)
-    force.y += 0.1
+    force.y += 0.1 - ballast
     velocity.addScaledVector(force, dt / effectiveMass)
     position.addScaledVector(velocity, dt)
 
@@ -324,7 +341,7 @@ export class Simulation {
     relative.copy(this.cable.pull).applyQuaternion(this.inverse)
     moment.crossVectors(connector, relative).add(this.surfaceTorque).multiplyScalar(7)
     relative.copy(up).applyQuaternion(this.inverse)
-    moment.x += 1.7 * relative.z
+    moment.x += 1.7 * relative.z - noseDown * relative.y
     moment.z -= 1.7 * relative.x
     // Resist residual rotation as the motors reverse. Pair the low-speed
     // drag with enough thrust moment to preserve manual turn-in. Use the

@@ -34,7 +34,8 @@ starts with a fresh vehicle state, cable and launch point.
 
 Press **U** to level the ROV and **O** to hold depth. You can still drift
 sideways in the current. Shallow shelves drop into connected channels
-up to about 98 m deep.
+up to about 111 m deep in the northern trough. You can reach every discovery
+within the simulator’s 100 m housing limit.
 Silt settles in the shallows around the ruins. Climb a few metres to
 see farther. Green plankton-rich banks, blue Atlantic water and pale
 turquoise reef water blend into the open sea as you travel.
@@ -48,10 +49,20 @@ and 5%. Leave time to get out of a cave and climb to the surface.
 
 Surface anywhere, pause and choose **Swap battery** to keep exploring on
 the same dive. Within 30 cm of the waves, the crew will also replace an
-empty pack automatically. Lose power deeper down and the dive ends. Your
-recording saves, and you can still check the route and achievements before
-launching again. The pause screen shows remaining charge even if you change
-the voltage calibration of the pilot display.
+empty pack automatically. The pause screen shows remaining charge even
+if you change the voltage calibration of the pilot display.
+
+If the battery runs out underwater, the lights fade and the thrusters coast
+to a stop. The other way to lose the vehicle is to stay deeper than 100 m
+for four consecutive seconds. A warning appears at 97 m. Return to 100 m
+or shallower in time and the pressure warning clears. Otherwise the camera
+port cracks and water floods the housing. These limits and the sinking trim
+are simulator effects. They do not establish a depth rating for Manafish.
+
+When the signal fails, the recording saves and control ends. An exterior
+camera follows the tethered ROV as it sinks, then fades back to the launch
+screen. Review the dive report, map and log or choose **New dive** to start
+with a fresh pack at a random launch point.
 
 Follow the debris, shoals and mooring lines. Frame part of a wreck or structure
 within 9.5 m of the camera to log it. Wildlife passes return on a loop.

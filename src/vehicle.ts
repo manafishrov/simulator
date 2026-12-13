@@ -71,6 +71,8 @@ function underwater(material: THREE.MeshStandardMaterial, water: WaterUniforms, 
         diffuseColor.a += .54 * edge;
         outgoingLight += vec3(.2,.58,.63) * sky * edge;
       }
+      // Light returning from a disabled vehicle falls off at depth.
+      outgoingLight *= mix(vec3(1.),vec3(.16,.30,.40),smoothstep(8.,85.,-p.y));
       #include <opaque_fragment>
     `,
       )

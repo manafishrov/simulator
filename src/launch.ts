@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { LossCause } from './loss'
 import type { createClue } from './clues'
 import { randomDrop } from './drop.ts'
 import type { createHud } from './hud'
@@ -154,7 +155,8 @@ export function createLaunch(
   const resume = title.querySelector<HTMLButtonElement>('#resume')!
   const swap = title.querySelector<HTMLButtonElement>('#swap')!
   const report = title.querySelector<HTMLElement>('#report')!
-  let lost = false
+  let lost: LossCause | undefined
+  let lossDepth = 0
   const hint = title.querySelector<HTMLButtonElement>('#hint')!
   const panel = title.querySelector<HTMLElement>('#clue')!
   function showClue(open: boolean) {
@@ -202,14 +204,14 @@ export function createLaunch(
     title.classList.remove('rolling')
     const canResume = paused && !lost
     title.classList.toggle('paused', canResume)
-    title.classList.toggle('lost', lost)
-    title.querySelector('h1')!.textContent = lost ? 'Signal lost' : 'Manafish'
+    title.classList.toggle('lost', !!lost)
     title.querySelector('#state')!.textContent = lost
-      ? `Battery depleted at ${sim.depth.toFixed(1)} m`
+      ? `${lost === 'battery' ? 'Battery depleted' : 'Housing flooded'} at ${lossDepth.toFixed(1)} m`
       : paused ? `Dive paused · ${Math.ceil(controls.telemetry.charge)}% charge` : 'Open water'
     deploy.firstChild!.textContent = paused ? 'New dive' : 'Launch ROV'
     report.hidden = !lost
-    resume.hidden = still.hidden = hint.hidden = !canResume
+    still.hidden = !paused
+    resume.hidden = hint.hidden = !canResume
     swap.hidden = !canResume || !atSurface(sim)
     showClue(canResume && !panel.hidden)
     spray(-1)
@@ -227,11 +229,12 @@ export function createLaunch(
     replacePack()
     controls.togglePause()
   }
-  function endDive(distance: number, finds: number) {
-    lost = true
-    const seconds = String(Math.floor(sim.time % 60)).padStart(2, '0')
-    report.textContent = `${Math.floor(sim.time / 60)}:${seconds} underwater · ${Math.round(distance)} m travelled · ${finds} new ${finds === 1 ? 'find' : 'finds'}`
-    controls.finishRecording()
+  function endDive(cause: LossCause, depth: number, distance: number, finds: number) {
+    lost = cause
+    lossDepth = depth
+    const duration = Math.floor(sim.time + 1e-8)
+    const seconds = String(duration % 60).padStart(2, '0')
+    report.textContent = `${Math.floor(duration / 60)}:${seconds} underwater · ${Math.round(distance)} m travelled · ${finds} new ${finds === 1 ? 'find' : 'finds'}`
     controls.togglePause()
   }
   function done() {
@@ -243,7 +246,7 @@ export function createLaunch(
   function start() {
     if (deploy.disabled || rolling) return
     if (controls.paused) {
-      lost = false
+      lost = undefined
       controls.finishRecording()
       controls.togglePause()
       menu(false)

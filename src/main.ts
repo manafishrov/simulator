@@ -1,3 +1,5 @@
+import { createLossCamera, lossFrame, PressureLimit, type LossCause } from './loss'
+import { createLeak } from './leak'
 import { conditions, waveScale } from './waves'
 import { createSilt } from './silt'
 import { createSurveys } from './surveys'
@@ -53,6 +55,14 @@ function start() {
   const scene = new THREE.Scene()
   const sim = new Simulation()
   const view = createCamera()
+  const outside = createLossCamera()
+  const leak = createLeak(scene)
+  const fade = document.createElement('div')
+  fade.id = 'signal-fade'
+  document.body.append(fade)
+  let pressure = new PressureLimit()
+  let pressureNotice: HTMLElement | undefined
+  let loss: { cause: LossCause; depth: number; elapsed: number } | undefined
   const ocean = createOcean(scene, sim.position)
   const { render, prepare } = createLens(renderer, ocean.uniforms.swell.value)
   const jellies = addJellies(ocean.submerged, ocean.uniforms)
@@ -254,6 +264,7 @@ function start() {
     time: number,
     onboard: boolean,
     light = 1,
+    flood = 0,
   ) {
     const vehicle = launch.active ? launch.rig : sim
     tether(camera, vehicle)
@@ -262,7 +273,7 @@ function start() {
     lamp.position.set(0, 0, -0.18).applyQuaternion(vehicle.orientation).add(vehicle.position)
     lamp.target.position.set(0, -0.26, -1.18).applyQuaternion(vehicle.orientation).add(vehicle.position)
     ocean.update(time, camera, sim.currentSpeed)
-    const diveTime = launch.active ? launch.diveTime : sim.time
+    const diveTime = launch.active ? launch.diveTime : sim.time + (loss?.elapsed ?? 0)
     if (launch.active) {
       ink.reset()
       silt.reset()
@@ -278,14 +289,14 @@ function start() {
     feeding.update(diveTime, camera.position)
     for (const mesh of scenery)
       mesh.visible = (mesh.geometry.boundingBox ?? mesh.geometry.boundingSphere!).distanceToPoint(camera.position) < (mesh.parent === scene && camera.position.y > -2.6 ? 95 : 30)
-    if (onboard && !launch.active && (sim.time >= nextSurvey || media.photoPending)) {
+    if (onboard && !loss && !launch.active && (sim.time >= nextSurvey || media.photoPending)) {
       chart.sample(sim.position)
       observe(camera, wildlife.animals, scenery)
       nextSurvey = sim.time + 0.1
     }
     // The tracking camera follows the ROV through the surface after impact.
-    render(scene, camera, glass, time, onboard || (launch.active && glass.y < 0.14), hud.profile.camera)
-    if (!launch.active) detect(camera)
+    render(scene, camera, glass, time, onboard || (launch.active && glass.y < 0.14), hud.profile.camera, flood)
+    if (!launch.active && !loss) detect(camera)
   }
 
   // Take one clean pilot frame when pausing for the layout editor. A
@@ -300,7 +311,7 @@ function start() {
     media.pause(paused)
     if (paused) journal.save()
     still.width = 0
-    if (paused) {
+    if (paused && !loss) {
       render(scene, view.camera, view.glass, sim.worldTime, true, hud.profile.camera)
       still.width = 768
       still.height = 576
@@ -323,6 +334,53 @@ function start() {
     }
     resize()
   })
+  function loseSignal(cause: LossCause) {
+    loss = { cause, depth: -sim.position.y, elapsed: 0 }
+    hud.disablePilot()
+    hud.finishRecording()
+    journal.end()
+    document.getElementById('notices')!.replaceChildren()
+    music.failure(cause)
+  }
+
+  function ending(seconds: number) {
+    if (!loss) return
+    const flooded = loss.cause === 'pressure'
+    remainder += seconds
+    while (remainder >= tick) {
+      sim.drift(tick, flooded)
+      remainder -= tick
+      loss.elapsed += tick
+    }
+    const shot = lossFrame(loss.cause, loss.elapsed)
+    fade.style.opacity = String(shot.fade)
+    if (shot.done) {
+      leak(sim, 0)
+      launch.endDive(loss.cause, loss.depth, chart.distance, found.size - initialFinds)
+      loss = undefined
+      fade.style.opacity = '0'
+      fade.animate([{opacity: 1}, {opacity: 0}], { duration: 1050, easing: 'ease-out' })
+      return
+    }
+    if (flooded) leak(sim, loss.elapsed)
+    if (shot.onboard) {
+      const {cropFov, width} = hud.profile.camera
+      view.update(sim, fit(1), cropFov && width < 1440)
+      draw(view.camera, view.glass, sim.worldTime, true, shot.light, shot.flood)
+    } else {
+      if (canvas.classList.contains('pilot')) {
+        canvas.classList.remove('pilot')
+        outside.choose(sim)
+        fit(0)
+        resize()
+      }
+      const camera = outside.update(sim, fit(0), shot.pullback)
+      exterior?.launch(sim, seconds, false)
+      draw(camera, camera.position, sim.worldTime, false, shot.light)
+    }
+    music.update(hud.music, false, sim.position, 0, false, 0, shot.onboard ? 0 : shot.fade)
+  }
+
   function frame(now: number) {
     if (settings.open && exterior?.customize()) launch.invalidate()
     const seconds = Math.min(0.15, Math.max(0, now - last) / 1000)
@@ -333,6 +391,11 @@ function start() {
       return
     }
     if (document.hidden || (settings.open && exterior)) {
+      requestAnimationFrame(frame)
+      return
+    }
+    if (loss) {
+      ending(seconds)
       requestAnimationFrame(frame)
       return
     }
@@ -355,6 +418,8 @@ function start() {
       journal.begin()
       initialFinds = found.size
       powerNotice?.remove()
+      pressureNotice?.remove()
+      pressure = new PressureLimit()
       hud.telemetry.beginDive()
       hud.telemetry.update(sim, profile, hud.lights)
       remainder = 0
@@ -368,12 +433,16 @@ function start() {
       hud.telemetry.update(sim, profile, hud.lights)
       remainder -= tick
       const event = hud.telemetry.powerEvent(sim)
-      if (event === 'lost') {
-        powerNotice?.remove()
-        journal.end()
-        launch.endDive(chart.distance, found.size - initialFinds)
+      const depth = pressure.update(-sim.position.y, tick)
+      if (event === 'lost' || depth === 'breach') {
+        loseSignal(event === 'lost' ? 'battery' : 'pressure')
         requestAnimationFrame(frame)
         return
+      }
+      if (depth) {
+        pressureNotice?.remove()
+        if (depth === 'approach') pressureNotice = notify('Approaching the simulated 100 m housing limit.')
+        if (depth === 'ascend') pressureNotice = notify('Over 100 m · Ascend now to prevent flooding.')
       }
       if (event === 'recovered') replacePack()
       else if (event) {

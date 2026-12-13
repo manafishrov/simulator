@@ -320,6 +320,9 @@ export function createMusic() {
   const playback = {
     sound: true,
     whale: 0,
+    failure(cause: 'battery' | 'pressure') {
+      if (listening) hydrophone?.failure(cause === 'pressure')
+    },
     plunge() {
       if (playing) track?.plunge()
     },
@@ -341,11 +344,16 @@ export function createMusic() {
       effort: number,
       launch = false,
       proximity = 0,
+      fade = 0,
     ) {
       wanted = enabled && !paused
       submerged = !paused && !launch && position.y < -0.02
       sync()
       if (!ctx || !track) return
+      if (fade > 0) {
+        if (playing) track.master.gain.setTargetAtTime(.82*(1-fade),ctx.currentTime,.06)
+        if (listening) hydrophone?.gain.setTargetAtTime(.78*(1-fade),ctx.currentTime,.06)
+      }
       const soundDue = listening && ctx.currentTime - lastSound >= 0.085
       const mixDue = playing && ctx.currentTime - lastMix >= 0.25
       if (!soundDue && !mixDue) return

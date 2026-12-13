@@ -88,5 +88,21 @@ export function createHydrophone(ctx: AudioContext) {
       nextSnap = now + 0.14 + Math.random() ** 2 * 1.6
     }
   }
-  return { update, gain: bus.gain }
+  function failure(flooded: boolean) {
+    call(121, 70, 32, 1.4, 0.105, 0)
+    if (!flooded) return
+    call(920, 340, 105, .19, .09, .25)
+    const rush = ctx.createBufferSource()
+    rush.buffer = bed
+    const env = ctx.createGain()
+    const filter = ctx.createBiquadFilter()
+    const t = ctx.currentTime
+    env.gain.setValueAtTime(.42, t)
+    env.gain.exponentialRampToValueAtTime(.001,t+2.6)
+    filter.frequency.setValueAtTime(6100,t)
+    filter.frequency.exponentialRampToValueAtTime(240,t+.89)
+    rush.connect(filter).connect(env).connect(bus)
+    rush.start(t)
+  }
+  return { update, failure, gain: bus.gain }
 }
