@@ -4,8 +4,6 @@ import { Yard, type Point } from './yard.ts'
 
 const sides = [-1, 1]
 
-// Deep polygonal joints and tilted tops distinguish the cooled flow from
-// the rounded volcanic outcrops elsewhere on the shelf.
 export function basalt() {
   const m = new Yard(),
     random = randomSequence(7018)
@@ -36,7 +34,6 @@ export function basalt() {
         )
       }
   }
-  // A fan of fallen columns reaches the foot of the ravine.
   for (let i = 0; i < 28; i++) {
     const z = random() * 23 - 11
     const x = (i % 2 ? 1 : -1) * (2.3 + random() * 2.7) + 1.52 * Math.sin(z * 0.25)
@@ -56,8 +53,6 @@ export function basalt() {
 export function quarry() {
   const m = new Yard(),
     random = randomSequence(7019)
-  // Pale saw cuts form staggered benches. Breaks in the first two courses
-  // make a gently rising exit to the west for a pilot following the floor.
   for (const s of sides)
     for (const crossed of [false, true]) {
       for (let tier = 0; tier < 4; tier++) {
@@ -82,7 +77,6 @@ export function quarry() {
               crossed ? 2.56 : width,
               true,
             )
-            // Vertical channels left by splitting the stone.
             for (let d = a + 0.22; d < b - 0.08; d += 0.43) {
               const x = crossed ? d : across - s * 1.284,
                 z = crossed ? across - s * 1.284 : d
@@ -120,8 +114,6 @@ export function quarry() {
   return m
 }
 
-// The drum, flanged wheels and tipped cylinder make small inspection
-// targets that can be approached below the surrounding benches.
 export function winch() {
   const m = new Yard(),
     rust = 0x934521,
@@ -144,7 +136,6 @@ export function winch() {
   }
   m.rod(iron, [0.63, 1.41, 0.58], [1.54, 0.26, 2.2], 0.034)
   m.rod(iron, [1.54, 0.26, 2.2], [6.22, 0.25, 3.1], 0.034)
-  // Dive vest, cylinder, hose loop and a mismatched pair of fins.
   m.box(black, -0.41, 0.26, 1.63, 0.57, 0.27, 0.74, true)
   m.rod(0xffcc46, [-0.41, 0.45, 1.26], [-0.41, 0.45, 1.99], 0.119, true)
   for (const z of [1.42, 1.86]) m.rod(black, [-0.41, 0.45, z], [-0.41, 0.45, z + 0.05], 0.13)
@@ -170,9 +161,6 @@ export function winch() {
   return m
 }
 
-// A grounded berg with a tunnel melted through the keel. Sweep the walls
-// and roof together so both the visible folds and the contact shell share
-// each rib. The ceiling splits above the central chamber into a skylight.
 export function iceCavern() {
   const m = new Yard(),
     random = randomSequence(752)
@@ -223,7 +211,6 @@ export function iceCavern() {
         m.panel(a[j], a[j + 1], b[j + 1], b[j], j === 7 || j === 8 ? clean : j < 5 ? blue : ice)
       }
     }
-    // Separate wall and roof fans keep the concave portal open.
     for (const ring of [sections[0], sections.at(-1)!]) {
       for (let j = 0; j < 7; j++) {
         const k = ring.length - 1 - j

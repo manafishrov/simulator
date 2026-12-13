@@ -5,15 +5,11 @@ export type Sight = { id: Discovery; distance: number; offset: number }
 type Photograph = { id: Discovery; rating: number; depth: number; blob: Blob }
 type Preview = { rating: number; depth: number; url: string }
 
-// A close, centred view from a slow-moving platform usually shows more
-// detail than the first frame at the edge of the detection range.
 export function composition({ distance, offset }: Sight, speed: number) {
   const range = Math.max(0, 1 - Math.abs(distance - 3) / 7)
   return 0.5 * Math.max(0, 1 - offset) + 0.3 * range + 0.2 * Math.max(0, 1 - speed)
 }
 
-// Reject an unlit frame in favour of the same subject in a later lamp pass.
-// A sparse sample is enough to estimate contrast without processing the feed.
 export function exposure(rgba: Uint8ClampedArray) {
   let low = 255,
     high = 0
@@ -25,8 +21,6 @@ export function exposure(rgba: Uint8ClampedArray) {
   return Math.min(1, (high - low) / 75)
 }
 
-// Keep one thumbnail per find. Blob encoding and storage run asynchronously.
-// Scores and depth live with the pictures, separate from app settings.
 export function createAlbum(found: Set<Discovery>, canvas: HTMLCanvasElement, changed: () => void) {
   const previews = new Map<Discovery, Preview>()
   const last = new Map<Discovery, number>()

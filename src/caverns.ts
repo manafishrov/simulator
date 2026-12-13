@@ -3,8 +3,6 @@ import { ceiling, floorAt, heightAt, randomSequence } from './terrain.ts'
 import type { WreckContacts } from './contacts.ts'
 import { Yard, type Point } from './yard.ts'
 
-// Flowstone buttresses frame the drop into the western sink. Each rib
-// flares at both ends and twists around a narrower waist.
 function buttresses() {
   const m = new Yard()
   const rng = randomSequence(1353)
@@ -45,8 +43,6 @@ function buttresses() {
   return m
 }
 
-// Selenite grows in groups of inclined, flat-sided twins. Keep a clear
-// lane above the crossing blades so either entrance works with the tether.
 function gypsum() {
   const m = new Yard()
   const rng = randomSequence(193)
@@ -138,8 +134,6 @@ function gypsum() {
   return m
 }
 
-// A convex wall seals the back of the painted gallery. UVs follow the
-// folds in the stone, so the pigment stays on the actual contact surface.
 function gallery(contacts: WreckContacts) {
   const wall = new T.PlaneGeometry(18, 16, 64, 48)
   const p = wall.attributes.position
@@ -180,8 +174,6 @@ export function caveStructures(
   return meshes
 }
 
-// Original charcoal contours and blown ochre stencils. Only pigment is
-// baked here. The water shader supplies limestone, lamp relief and haze.
 export function pigment() {
   const canvas = document.createElement('canvas')
   canvas.width = 2048

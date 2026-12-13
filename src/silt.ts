@@ -2,8 +2,6 @@ import { MathUtils, Vector3, Vector4 } from 'three'
 import type { Simulation } from './physics.ts'
 import { floorAt } from './terrain.ts'
 
-// A short thruster burst lifts a cloud from the nearest deck or seabed.
-// The current carries it independently once the ROV has moved on.
 export function createSilt() {
   const cloud = new Vector4(0, 0, 0, 0)
   const origin = new Vector3(),
@@ -17,7 +15,6 @@ export function createSilt() {
     const { position: p, time, thrusters } = sim
     const dt = MathUtils.clamp(time - last, 0, 0.25)
     last = time
-    // Factory full surge commands about 30% duty on four motors.
     let rpm = 0
     for (const value of thrusters) rpm = Math.max(rpm, Math.abs(value))
     if (cloud.w > 0) {

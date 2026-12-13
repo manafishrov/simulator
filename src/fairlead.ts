@@ -1,9 +1,6 @@
 import { Vector3 } from 'three'
 import type { WreckContacts } from './contacts.ts'
 
-// The free span moves with the water. Under a solid overhead, pay line
-// through the last clear approach instead of dragging that span through
-// the roof. Bends are ordered from the opening towards the vehicle.
 export class Fairlead {
   readonly end = new Vector3()
   private readonly previous = new Vector3()
@@ -35,7 +32,6 @@ export class Fairlead {
     up.set(end.x, 0.5, end.z)
     const covered = contacts.crosses(end, up)
     if (!covered && !this.threaded) {
-      // Leave a little room for the line to turn up outside the lintel.
       if (approach.distanceToSquared(end) > 0.09 || contacts.crosses(approach, end))
         approach.copy(previous)
       nodes[0].copy(end)
@@ -49,8 +45,6 @@ export class Fairlead {
       bends.push(nodes[0])
       changed = true
     }
-    // A new chord through the next window may look clear even though
-    // sweeping the old line onto it would cut through a mullion.
     if (bends.length > 1 && this.lastCheck.distanceToSquared(end) > 0.0025) {
       this.lastCheck.copy(end)
       while (bends.length > 1 && this.canStraighten(bends[bends.length - 2], this.next, contacts)) {
@@ -63,8 +57,6 @@ export class Fairlead {
       changed = true
     }
 
-    // A different window may give a clear vertical view but leave the
-    // line through two frames. Release only when it can lift clear.
     if (!covered && bends.length === 1 && this.canLift(contacts)) {
       bends.pop()
       changed = true
@@ -93,8 +85,6 @@ export class Fairlead {
   private canStraighten(fixed: Vector3, bend: Vector3, contacts: WreckContacts) {
     const { end, check } = this
     if (contacts.crosses(fixed, end)) return false
-    // Sweep the shorter leg, starting at the bend. Five centimetres is
-    // less than the thickness of the narrowest window post.
     const short = end.distanceToSquared(bend) < fixed.distanceToSquared(bend) ? end : fixed
     const far = short === end ? fixed : end
     const steps = Math.ceil(short.distanceTo(bend) / 0.05)

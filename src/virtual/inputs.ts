@@ -13,8 +13,6 @@ import { recordingStore } from '@/stores/recording'
 
 type Shortcuts = Record<'pause' | 'help' | 'music' | 'light', () => void>
 
-// Start and dispose the app's real keyboard tracker, 60 Hz vector sender and
-// toggle loop together. Menus, launch, signal loss and hidden tabs own no input.
 export function pilotInputs(root: HTMLElement, touchAxes: TouchAxes, shortcuts: Shortcuts) {
   let release: (() => void) | undefined
   let vector: readonly number[] = []
@@ -103,8 +101,6 @@ export function pilotInputs(root: HTMLElement, touchAxes: TouchAxes, shortcuts: 
   }
   const observer = new MutationObserver(sync)
   observer.observe(root, { attributes: true, attributeFilter: ['data-menu'] })
-  // Observe the app's trigger buttons, including popovers rendered into
-  // portals. The depth editor owns its own suppression and gamepad controls.
   observer.observe(toolbar, { subtree: true, attributes: true, attributeFilter: ['aria-expanded'] })
   document.addEventListener('visibilitychange', sync)
   window.addEventListener('resize', neutral)

@@ -49,8 +49,6 @@ export function createSetup(
   let active: Tab = 'General'
   let dispose: (() => void) | undefined
 
-  // Shared vehicle forms debounce writes. Submit the last edit when switching
-  // pages or returning to the dive before their autosave timer can fire.
   let edited: HTMLFormElement | undefined
   function noteEdit(event: Event) {
     if (
@@ -60,7 +58,6 @@ export function createSetup(
       edited = event.target.closest('form') ?? undefined
     }
   }
-  // Selects and sliders can update the form without a native change event.
   for (const event of ['input', 'change', 'pointerdown', 'keydown'])
     panel.addEventListener(event, noteEdit)
   function stop() {

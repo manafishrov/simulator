@@ -2,8 +2,6 @@ import * as T from 'three'
 import { randomSequence } from './terrain.ts'
 import type { createWildlife } from './wildlife.ts'
 
-// A hunter crosses the shoal along X. The two halves of the shoal peel
-// away to either side in a wave that travels down the school.
 export function createFeeding(
   scene: T.Object3D,
   animals: ReturnType<typeof createWildlife>['animals'],
@@ -29,7 +27,6 @@ export function createFeeding(
     fish.instanceMatrix.setUsage(T.DynamicDrawUsage)
     fish.visible = false
     scene.add(fish)
-    // Staggered followers on the same route keep the gap open.
     const hunters = animals
       .filter((a) => a.id === id && a.x === x && a.z === z)
       .map((a) => a.mesh.position)
@@ -67,7 +64,6 @@ export function createFeeding(
           f.rise * 1.08 + 0.19 * Math.sin(2 * angle + t * 0.45),
           r * cos * (0.83 - 0.44 * split) + f.side * split * 1.53,
         )
-        // The pilot can drive through the ball and open a second gap.
         offset.subVectors(pose.position, camera)
         const gap = offset.length()
         if (gap < 2) {
@@ -76,7 +72,6 @@ export function createFeeding(
             (1 - T.MathUtils.smoothstep(gap, 0, 2)) / Math.max(0.001, gap),
           )
         }
-        // Face the actual escape path, including the return to the school.
         velocity.set(cos, 0, -sin)
         if (dt > 0 && dt < 0.3) {
           offset.fromArray(fish.instanceMatrix.array, i * 16 + 12)

@@ -98,10 +98,8 @@ test('the camera logs each wreck only once when close and pointing at its surfac
   const observe = createLog(models, (name, count) => assert.equal(names.push(name), count))
   for (const [i, site] of wrecks.entries()) {
     const target = new Vector3(site.x, site.y, site.z)
-    // Approach the submerged masonry beneath the clock faces.
     const axis = site.id === 'curon' ? new Vector3(0, 0, 1) : new Vector3(0, 1, 0)
     if (site.id === 'curon') target.y += 6
-    // Measure from the deck for the large wrecks, well above their keels.
     if (site.id === 'blucher') target.y += 18.6
     if (site.id === 'titanic') target.y += 14
     if (site.id === 'oriskany') target.y += 25.6
@@ -170,7 +168,6 @@ test('a descent onto each wreck stops at the same surface seen by the camera', (
   }
 })
 
-// Steer through the inner forks and both outer loops with the stock controller and full tether.
 for (const [name, fork] of Object.entries({
   north: [
     [55, -10, -23],
@@ -380,8 +377,6 @@ test('the open-water sites are spread out independently of the launch', () => {
   for (const a of offshore)
     for (const b of offshore) {
       if (a === b || a.length < b.length) continue
-      // For long ships use the actual deck perimeter rather than the
-      // circumcircle, which would reserve 280 m even across the beam.
       for (const side of [-1, 1])
         for (let z = -b.length / 2; z <= b.length / 2; z += 0.5) {
           const x = (side * b.beam) / 2
@@ -611,7 +606,6 @@ test('all ten cave discoveries can be logged in one dive from the western mouth 
       [5, -6, -5],
       [20, -7, -5],
       [37, -10, -5],
-      // North loop through the crystal chamber.
       [36, -11, -11],
       [31, -12, -21],
       [31, -16, -29],
@@ -620,7 +614,6 @@ test('all ten cave discoveries can be logged in one dive from the western mouth 
       [55, -10, -23],
       [39, -9, -5],
       [37, -10, -5],
-      // South loop past the painted wall and the dugout.
       [37, -11, 4],
       [33, -11, 14],
       [32, -12, 21],
@@ -631,7 +624,6 @@ test('all ten cave discoveries can be logged in one dive from the western mouth 
       [84, -10, 15],
       [87, -11, 16],
       [89, -10, 15],
-      // Cross the eastern chambers and descend through the cloud.
       [104, -10, -9],
       [103, -10, -15],
       [100, -11, -21],
@@ -647,7 +639,6 @@ test('all ten cave discoveries can be logged in one dive from the western mouth 
       [76, -35, -5],
       [66, -35, -5],
       [57, -36, -4],
-      // Return through the lower breach and ascend the western shaft.
       [57, -43, -4],
       [57, -36, -4],
       [48, -35, -5],

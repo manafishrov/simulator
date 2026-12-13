@@ -4,9 +4,6 @@ import { floorAt, wrecks } from './terrain.ts'
 import type { WreckContacts } from './contacts.ts'
 import { wetMaterial, type WaterUniforms } from './ocean.ts'
 
-// The survey hulls provide immediate collision and low-detail rendering.
-// Replace just the photographed section when both the mesh and its original
-// texture arrive. A failed transfer leaves the pilot with the coarse hull.
 export function createSurveys(
   scene: T.Group,
   models: T.Mesh[],
@@ -75,8 +72,6 @@ export function createSurveys(
     )
   }
 
-  // Drape the irregular rock apron on the local bathymetry. Its exposed
-  // ledges are solid, just like the adjacent ship plates.
   const x = 140,
     z = 61
   schedule('rock', x, z, (mesh) => {

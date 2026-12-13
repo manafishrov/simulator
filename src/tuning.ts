@@ -1,5 +1,4 @@
 import factory from './factory.json' with { type: 'json' }
-// Same fields, units and defaults as the ROV configuration sent to Pico.
 export const axes = ['pitch', 'roll', 'yaw', 'depth'] as const
 export type Tuning = Omit<typeof factory, 'nullspaceVectors'> & { nullspaceVectors: number[][] }
 

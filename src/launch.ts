@@ -15,8 +15,6 @@ const impact = 1.16
 const finish = impact + 5.8
 const smooth = T.MathUtils.smoothstep
 
-// The first spray follows ballistic arcs. The second cloud is air entrained
-// by the falling frame, slowing in water and rising back into the swell.
 function splash(scene: T.Scene, swell: T.Texture) {
   const random = randomSequence(270)
   const count = 2100
@@ -149,8 +147,6 @@ export function createLaunch(
 
   let origin = randomDrop()
   let overhead = false
-  // The launch rig can be redrawn after a model edit without touching a
-  // paused vehicle, controller or cable.
   const rig = {
     position: new T.Vector3(),
     orientation: new T.Quaternion(),
@@ -214,8 +210,6 @@ export function createLaunch(
   }
   prepare()
 
-  // Save one fully rendered opening frame while its WebGL buffer is live.
-  // The pause menu can then cover the pilot feed without moving the ROV.
   function cache(canvas: HTMLCanvasElement) {
     if (menu.rolling() || still.dataset.ready) return
     still.width = canvas.width
@@ -285,11 +279,7 @@ export function createLaunch(
     }
     spray(age, height, x, z)
 
-    // Pass to starboard of the tether, look down into the housing, then
-    // travel along its centreline for the last few centimetres.
     const angle = 0.7 + 0.09 * sway + 2.14 * turn
-    // A portrait screen normally moves the tracking camera farther out.
-    // Bring it in before the vehicle passes through a narrow roof opening.
     const framing = Math.max(1, 0.71 / aspect)
     const scale = overhead ? T.MathUtils.lerp(framing, 1, smooth(age, 0.1, 0.95)) : framing
     const radius = (0.76 + 0.62 * pan - 0.69 * turn) * scale
@@ -302,7 +292,6 @@ export function createLaunch(
     camera.lookAt(x, rig.position.y + delay * 0.54, z)
     camera.translateX(-(1 - pan) * radius * aspect * 0.142 * (1 - portrait))
     camera.translateY(-(1 - pan) * radius * portrait * 0.16)
-    // Sweep the section plane forward through the top rail as we enter.
     camera.near = 0.015 + 0.023 * smooth(age, 4.25, 4.58) * (1 - smooth(age, 4.58, 4.9))
     pilotPose(rig, 0.015, eye, port)
     const enter = smooth(age, 3.1, 4.96)

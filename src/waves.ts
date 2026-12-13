@@ -1,5 +1,3 @@
-// Amplitude (m), horizontal wave vector (rad/m), phase. Deep-water
-// dispersion gives short waves a different speed from the long swell.
 const waves = [
   [0.064, 0.83, 0.69, 0],
   [0.032, -1.62, 1.21, 1.3],
@@ -14,7 +12,6 @@ const waves = [
   omega: Math.sqrt(9.81 * Math.hypot(x, z)),
 }))
 
-// All render passes and the pressure model read the same sea state.
 export const waveScale = { value: 1 }
 export const conditions = {
   daylight: [1, 1, 0],
@@ -31,9 +28,7 @@ export function surfaceAt(x: number, z: number, time: number) {
   return height * waveScale.value
 }
 
-// The displaced mesh, its normals and the waterline at the lens all
-// use the same wave phases as the buoyancy and pressure calculations.
-export const waveShader = /* glsl */ `
+export const waveShader = `
   uniform float waveScale;
   vec3 waves(vec2 p, float t) {
     vec3 field = vec3(0.);

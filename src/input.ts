@@ -58,7 +58,6 @@ export function padValue(bind: GamepadInput | null, pad?: Gamepad) {
   return readGamepadInput(bind, pad ?? null)
 }
 
-// Explicit samples also allow deterministic input replay without browser devices.
 export function directionVector(
   keys: Set<string>,
   touch: readonly number[],

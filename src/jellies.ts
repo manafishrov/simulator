@@ -1,8 +1,6 @@
 import * as T from 'three'
 import type { WaterUniforms } from './ocean'
 
-// A small drift of moon jellies. One mesh contains the scalloped bell and
-// four rippled oral arms. Each animal contracts at a different phase.
 export function addJellies(scene: T.Object3D, water: Pick<WaterUniforms, 'clock' | 'drift'>) {
   const bell = new T.BufferGeometry()
   const positions: number[] = [],
@@ -51,8 +49,6 @@ export function addJellies(scene: T.Object3D, water: Pick<WaterUniforms, 'clock'
       }
     }
   }
-  // Fine marginal tentacles taper independently of the broader oral arms.
-  // Each pair starts on the same scalloped edge as the bell.
   for (let j = 0; j < 48; j++) {
     const a = (j * turn) / 48,
       dx = Math.cos(a),
@@ -138,7 +134,6 @@ export function addJellies(scene: T.Object3D, water: Pick<WaterUniforms, 'clock'
     [-1.25, -4.22, -9.5, 0.14],
     [-2.12, -5.02, -10, 0.102],
   ]
-  // A bloom collects in the still water in the last chamber.
   for (let i = 0; i < 44; i++) {
     animals.push([
       104 + 4.6 * Math.sin(i * 5.41),
@@ -147,8 +142,6 @@ export function addJellies(scene: T.Object3D, water: Pick<WaterUniforms, 'clock'
       0.13 + 0.035 * (i % 6),
     ])
   }
-  // A single bounding volume spanning both blooms used to submit the
-  // entire cave population from the kelp channel, twice for transparency.
   function school(batch: number[][]) {
     const group = new T.InstancedMesh(bell, material, batch.length)
     const matrix = new T.Matrix4(),
@@ -168,8 +161,6 @@ export function addJellies(scene: T.Object3D, water: Pick<WaterUniforms, 'clock'
   school(animals.slice(0, 6))
   school(animals.slice(6))
 
-  // Moon jellies collect at fronts and travel together with the tide.
-  // Cull each bloom as one unit and let the shader handle individual drift.
   const blooms = [
     [-35, -8, -126],
     [-125, -9, 30],

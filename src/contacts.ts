@@ -1,8 +1,6 @@
 import { Quaternion, Ray, Box3, Triangle, Vector3, type BufferGeometry } from 'three'
 import { ceiling, crown, heightAt, rocks } from './terrain.ts'
 
-// The same metre grid serves sparse wreck triangles and the much larger
-// outcrops. A cable node only needs the obstacles in its own cell.
 function cell(x: number, z: number) {
   return Math.floor(x) + 1024 * Math.floor(z)
 }
@@ -48,8 +46,6 @@ export class WreckContacts {
       )
     }
   }
-  // The shell is only 11 cm tall. Transform nearby plate triangles into
-  // unit-sphere space so a banked vehicle has the right window clearance.
   collideHull(p: Vector3, attitude: Quaternion, radii: Vector3, velocity: Vector3) {
     const faces = this.grid.get(cell(p.x, p.z))
     if (!faces) return
@@ -69,8 +65,6 @@ export class WreckContacts {
     }
   }
 
-  // Walk the expanded buckets along the span. Both sides of a plate
-  // obstruct a line, even when neither endpoint touches the plate.
   crosses(a: Vector3, b: Vector3) {
     const dx = b.x - a.x,
       dz = b.z - a.z

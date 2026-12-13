@@ -1,8 +1,6 @@
 import * as T from 'three'
 import { floorAt, ledges, randomSequence } from './terrain.ts'
 
-// Rounded branches divide into thinner, lighter growing tips. Rings are
-// perpendicular to each branch so the silhouettes hold up from below.
 function staghorn() {
   const random = randomSequence(184)
   const vertices: number[] = [],
@@ -62,7 +60,6 @@ function staghorn() {
   return geometry(vertices, colors, indices)
 }
 
-// Thin overlapping shelves with scalloped, cream-coloured margins.
 function plates() {
   const vertices: number[] = [],
     colors: number[] = [],
@@ -187,8 +184,6 @@ export function reefGrowth(
         const x = d * Math.sin(a),
           z = d * Math.cos(a),
           sign = flipped ? -1 : 1
-        // Use the triangulated surface. A few centimetres of error on
-        // a tall eroded ridge would leave thin branches floating.
         probe.ray.origin.set(sign * x, y, sign * z).multiplyScalar(1.5)
         probe.ray.direction.set(-sign * x, -y, -sign * z)
         const hit = probe.intersectObject(stone, false)[0]

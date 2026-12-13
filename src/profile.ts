@@ -202,8 +202,6 @@ const schema = z.object({
     .refine((o) => o.layouts.some((l) => l.id === o.activeLayoutId)),
 })
 
-// Preserve partial edits to settings groups. Bindings, matrices and layouts are
-// atomic. Zod strips unrelated device, directory and network fields on import.
 export function parseProfile(raw: unknown, base: Profile, skipped?: string[]): Profile {
   const incoming = z.record(z.string(), z.unknown()).parse(raw)
   if (!Object.keys(base).some((k) => Object.hasOwn(incoming, k)))
@@ -219,7 +217,6 @@ export function parseProfile(raw: unknown, base: Profile, skipped?: string[]): P
     if (Object.hasOwn(incoming, name))
       incoming[name] = { ...base[name], ...z.record(z.string(), z.unknown()).parse(incoming[name]) }
   }
-  // The app exports null when the ROV uses its factory layouts or print colours.
   if (incoming.overlay === null) incoming.overlay = defaultOverlay()
   if (incoming.modelAppearance === null) incoming.modelAppearance = createDefaultModelAppearance()
   const next = schema.parse({ ...base, ...incoming })

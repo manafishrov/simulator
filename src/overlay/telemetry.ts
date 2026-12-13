@@ -12,8 +12,6 @@ import type { Telemetry } from '../telemetry'
 import type { Simulation } from '../physics'
 import { readings, virtualReadings } from './readings'
 
-// Send the same catalogue and samples as the Pi. The app projects these into
-// its status and telemetry stores for the controls, preview and instruments.
 export function connectInstruments(sim: Simulation, telemetry: Telemetry) {
   let sequence = 0
   let confirmAt = 0
@@ -43,7 +41,6 @@ export function connectInstruments(sim: Simulation, telemetry: Telemetry) {
     const time = performance.now()
     const timestamp = Date.now()
     const sample = readings(sim, telemetry)
-    // Match the Pi's change-only stream between full freshness confirmations.
     const confirm = time >= confirmAt
     if (confirm) confirmAt = time + BUILTIN_SNAPSHOT_PERIOD_MS
     sequence++

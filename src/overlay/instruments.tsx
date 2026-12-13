@@ -22,7 +22,6 @@ export function createInstruments(root: HTMLElement, sim: Simulation, telemetry:
   const options = root.querySelector<HTMLDialogElement>('#options')!
   const publish = connectInstruments(sim, telemetry)
   function update() {
-    // Calibration drives the RPM store while the settings panel is open.
     if (!options.open) publish()
   }
 
@@ -41,8 +40,6 @@ export function createInstruments(root: HTMLElement, sim: Simulation, telemetry:
     })
     menu.observe(root, { attributes: true, attributeFilter: ['data-menu'] })
 
-    // The app measures .camera-feedback as a layout obstacle. Dive hints
-    // can appear or change line count without resizing the camera.
     const resize = new ResizeObserver(refresh)
     for (const element of root.querySelectorAll('#pilot-clue,.cockpit-toolbar,.touch-cluster')) {
       resize.observe(element)

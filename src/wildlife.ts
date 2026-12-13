@@ -22,8 +22,6 @@ function eyes(m: Yard, x: number, y: number, z: number, r: number) {
   }
 }
 
-// Subdivide between profile sections with bounded cubic tangents. Clamping
-// keeps narrow fin tips and the tail stock from turning inside out.
 function curved(rows: number[][], steps = 3) {
   const result = [rows[0]]
   for (let i = 1; i < rows.length; i++) {
@@ -51,8 +49,6 @@ function curved(rows: number[][], steps = 3) {
   return result
 }
 
-// Continuous colour and normals around the girth avoid a hard seam between
-// the dark back and pale belly. Paint the vertices before welding the mesh.
 function body(m: Yard, sections: number[][], back: number, belly: number) {
   const spine = sections.length > 32 ? sections : curved(sections)
   const start = m.vertices.length
@@ -310,7 +306,6 @@ function squid() {
       )
     }
     m.skin(arm, (_, k) => (k === 3 ? 0xffb188 : copper))
-    // Paired cups on the inner face of the arms and on the two clubs.
     for (let j = i < 2 ? 20 : 3; j < 24; j++) {
       const r = i < 2 ? 0.026 : 0.025 * (1 - j / 28)
       for (const k of [3, 4]) {
@@ -322,8 +317,6 @@ function squid() {
   return m
 }
 
-// Tapered fins with a curved leading edge. Stations are distance from
-// the spine, chord centre and half-chord, in metres.
 function fin(
   m: Yard,
   stations: number[][],
@@ -685,7 +678,6 @@ function oarfish() {
   return m
 }
 
-// A heavy, blunt head and a single low dorsal fin set far back on the tail.
 function sixgill() {
   const m = new Yard(),
     hide = 0x524c48,
@@ -839,7 +831,6 @@ function seadevil() {
     )
   eyes(m, 0.054, 0.03, 0.032, 0.0065)
 
-  // Leave the tilted jaw open, with a recessed throat behind the teeth.
   const lip = (a: number): Point => [
     0.089 - 0.014 * Math.cos(a) - 0.012 * Math.sin(a) ** 2,
     0.001 + 0.047 * Math.cos(a),
@@ -882,8 +873,6 @@ function seadevil() {
   return m
 }
 
-// A depth-tested halo remains visible when the ROV lamp is off. Size the
-// core to survive downsampling in the distance without lighting the water.
 function lureGlow() {
   const size = 64,
     pixels = new Uint8Array(size * size * 4)
@@ -972,7 +961,6 @@ function humpback() {
       new T.Vector3(5.36, -0.081, s * 0.102),
     ])
     m.part(new T.TubeGeometry(lip, 24, 0.028, 6), ink, [0, 0, 0])
-    // Raised tubercles along the jaw and scalloped pectoral leading edge.
     for (const [x, y, h, w] of spine.slice(-18, -3)) {
       m.part(new T.SphereGeometry(0.057 - 0.008 * (x - 3), 8, 5), 0x465257, [
         x,
@@ -1130,8 +1118,6 @@ const species = {
 export const speciesIds = Object.keys(species) as Species[]
 export type Species = keyof typeof species
 
-// An encounter can recur along several routes, but only the first sighting
-// of the species goes in the log.
 type Route = [
   id: Species,
   x: number,
@@ -1190,7 +1176,6 @@ const routes: Route[] = [
   ['tuna', -160, -5, 119, 12, 9, 0.22, 0.1, 0.97],
   ['tuna', -120, -5, 23, 14, 8, 0.2, -0.6, 1.08],
   ['tuna', -119, -6, 22, 14, 8, 0.2, -0.24, 1],
-  // Slow passes through the light above the whale fall and along the deep channels.
   ['sixgill', -17, -92, -208, 8, 5, 0.103, -0.42, 1],
   ['sixgill', -315, -34, -204, 9, 9, 0.12, -1.56, 1.11],
   ['sixgill', -303, -54, 93, 13, 9, 0.088, 0.79, 1.02],
@@ -1209,7 +1194,6 @@ const routes: Route[] = [
   ['squid', -309, -34, -150, 10, 8, 0.075, 0.33, 1.12],
   ['squid', 71, -58, 244, 11, 10, 0.064, -0.85, 1.08],
 
-  // Pelagic routes cross the open stretches between the shelf and the channels.
   ['tuna', -216, -5.1, -91, 12, 14, 0.21, -1.3, 1.06, 1],
   ['tuna', -216, -5.6, -91, 13, 14, 0.21, -1.67, 0.92],
   ['manta', -70, -4.8, -212, 19, 13, 0.082, 1.7, 1.12],
@@ -1268,8 +1252,6 @@ export function createWildlife(
     let template = shapes.get(id)
     if (!template) {
       const surface = species[id]().meshGeometry()
-      // Centre the subject used for photographs and line-of-sight checks
-      // on the mantle rather than the floor beneath its arms.
       if (id === 'octopus') surface.translate(0, -0.21, 0)
       surface.deleteAttribute('normal')
       const geometry = mergeVertices(surface)
@@ -1327,10 +1309,7 @@ export function createWildlife(
       jetAt,
       jets,
     } of animals) {
-      // Each jet adds one arc to the accumulated offset, eased in from zero.
       const arc = jets ? (6 / Math.max(rx, rz)) * (jets - Math.exp(-1.2 * (t - jetAt))) : 0
-      // Humpbacks alternate slow cruising with surface rest. Integrating
-      // a periodic speed profile keeps the body continuous through a pause.
       const rest = id === 'humpback' && sim ? (t + phase * 64 + 220) % 220 : 0
       const slow = rest > 0 ? T.MathUtils.smootherstep(rest, 35, 90) : 0
       const elapsed =
@@ -1359,8 +1338,6 @@ export function createWildlife(
       if (id === 'squid' || (!sim && id === 'sixgill')) {
         proximity = Math.max(proximity, 1 - T.MathUtils.smoothstep(Math.sqrt(distance2), 3, 14))
       }
-      // Pitch along the vertical velocity and bank into the tighter
-      // part of the turn. The body follows the path even at low speed.
       const forward = Math.hypot(rx * cos, rz * sin) * speed
       const turn = (rx * rz * speed ** 3) / (forward * forward)
       mesh.rotation.set(

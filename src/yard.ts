@@ -2,9 +2,6 @@ import * as T from 'three'
 import type { WreckContacts } from './contacts.ts'
 
 export type Point = [number, number, number]
-// Build the plates, spars and fittings in the vessel's local coordinates.
-// Only the large structural parts need contact triangles. Batch all detail
-// into the same draw as the hull, including the painted and corroded areas.
 export class Yard {
   vertices: number[] = []
   colors: number[] = []
@@ -57,7 +54,6 @@ export class Yard {
         data[i + 2] *= z
       }
   }
-  // Loft cross-sections perpendicular to the spine, including the end caps.
   skin(
     sections: Point[][],
     color: (section: number, side: number) => number,

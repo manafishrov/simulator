@@ -1,8 +1,6 @@
 import * as THREE from 'three'
 import type { Simulation } from './physics'
 
-// The line can cross the lens when the ROV turns back toward the surface
-// anchor. Keep it independent of the optional exterior model.
 export function createTether(scene: THREE.Scene, sim: Simulation) {
   const path = new THREE.CatmullRomCurve3()
   const sides = 8
@@ -41,7 +39,6 @@ export function createTether(scene: THREE.Scene, sim: Simulation) {
   const lead = new THREE.Vector3()
   const angles = Array.from({ length: sides }, (_, i) => (i * Math.PI * 2) / sides)
 
-  // The solver mutates these nodes in place, including on reset.
   let nodes = sim.tether
   path.points = [nodes[0], lead, ...nodes.slice(1)]
   const freeNodes = nodes.length
@@ -58,16 +55,12 @@ export function createTether(scene: THREE.Scene, sim: Simulation) {
     if (!cable.visible) return
     lead.set(0, 0.03, 0).applyQuaternion(vehicle.orientation).add(nodes[0])
     up.set(0, 0, 1).applyQuaternion(vehicle.orientation)
-    // Interpolate only the free span. A spline through a door frame can
-    // overshoot the contact by metres when the next bend is far away.
     const guided = Math.max(0, nodes.length - freeNodes)
     const count = Math.min(rings, 144 + guided)
     tube.setDrawRange(0, count * sides * 6)
     point.copy(nodes[0])
-    // Transport each cross-section along the curve, reusing the buffers every frame.
     for (let i = 0; i <= count; i++) {
       if (i < count) {
-        // Concentrate samples where the cable bends around the connector.
         if (i < guided) ahead.copy(nodes[i + 1])
         else {
           const t = (i + 1 - guided) / (count - guided)

@@ -11,8 +11,6 @@ const rope = 0xb0a67c,
   yellow = 0xffcb45,
   timber = 0x846047
 
-// Subsurface floats support instruments on a taut line over the drop-off.
-// A slight bow in the line takes it past the shoals in the water column.
 function mooring(top: Point, bottom: Point) {
   const m = new Yard()
   const line = (t: number): Point => [
@@ -47,7 +45,6 @@ function mooring(top: Point, bottom: Point) {
   return m
 }
 
-// Broken masonry and drowned conifers follow the former village street.
 function village() {
   const m = new Yard(),
     rng = randomSequence(421)
@@ -107,8 +104,6 @@ function village() {
   return m
 }
 
-// Broken trees gathered on the collapse cone. Taper both the leaning
-// trunks and the forks, with only the heavier limbs resisting the tether.
 function drownedWood() {
   const m = new Yard(),
     random = randomSequence(142)
@@ -153,8 +148,6 @@ function drownedWood() {
   return m
 }
 
-// Flowstone curtains grow along fractures. Each rib flares into the
-// adjacent ones at the roof and on the floor, leaving gaps at eye level.
 function organPipes() {
   const m = new Yard(),
     random = randomSequence(600)

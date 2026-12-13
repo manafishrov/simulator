@@ -5,8 +5,6 @@ const key = 'manafish.diveLog.v1'
 type Store = Pick<Storage, 'getItem' | 'setItem'>
 type DiveSample = Pick<Simulation, 'position' | 'time' | 'depth'>
 
-// Keep the counters from older dive logs. A route and its launch point
-// only exist during the current dive.
 export function createStats(storage?: Store) {
   const totals = { dives: 0, metres: 0, deepest: 0, longest: 0 }
   const dive = { metres: 0, deepest: 0, seconds: 0 }

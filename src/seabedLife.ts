@@ -2,8 +2,6 @@ import * as T from 'three'
 import { floorAt, ledges, randomSequence, rocks, wrecks } from './terrain.ts'
 
 export function seaStar() {
-  // Rounded, tapering arms with a raised central ridge. The last couple
-  // of rings curve down to meet the rock rather than ending in flat spikes.
   const vertices: number[] = [],
     shades: number[] = [],
     indices: number[] = []
@@ -28,7 +26,6 @@ export function seaStar() {
       }
     }
   }
-  // A rounded disc covers the five arm roots.
   const disc = new T.IcosahedronGeometry(1, 2)
   const p = disc.attributes.position
   for (let i = 0; i < p.count; i++) {
@@ -45,8 +42,6 @@ export function seaStar() {
   return shape
 }
 
-// Build a single coloured mesh per species. The first UV channel labels
-// moving limbs, the second controls how far a joint can move.
 type Point = [number, number, number]
 function animal() {
   const positions: number[] = [],
@@ -239,8 +234,6 @@ export const crabStep = `
   float sideways = .105*(2.*smoothstep(-.48,.48,run)-1.);
 `
 
-// The soft contact footprint follows the slope and the crab's gait.
-// The shadow fades into the water before the animal leaves the batch.
 function contactShadows(clock: T.IUniform<number>) {
   const floor = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2)
   const material = new T.ShaderMaterial({
@@ -287,8 +280,6 @@ const palettes = {
 }
 export type BottomAnimal = keyof typeof palettes
 
-// A stable patch per cell. Sample the actual floor triangles beneath the
-// animal's footprint and reject sharp folds, cliffs and buried positions.
 export function bottomPatch(cx: number, cz: number) {
   const random = randomSequence(Math.imul(cx, 73856093) ^ Math.imul(cz, 19349663) ^ 41853)
   const x0 = cx * cell,
@@ -346,8 +337,6 @@ export function bottomPatch(cx: number, cz: number) {
       })
     }
   }
-  // A whale fall concentrates scavengers. Keep them in the same
-  // instanced, animated batches as the animals on the surrounding sand.
   const fall = wrecks.find((s) => s.id === 'whale')!
   if (Math.hypot(x0 + 6 - fall.x, z0 + 6 - fall.z) < 16)
     for (let i = 0; i < 14; i++) {
@@ -369,8 +358,6 @@ export function bottomPatch(cx: number, cz: number) {
   return animals
 }
 
-// Stream nine cells into four animal batches and a shared shadow pass. None of the
-// animals need individual scene nodes or per-frame CPU animation.
 export function seabedLife(
   scene: T.Group,
   material: (kind: BottomAnimal) => T.Material,

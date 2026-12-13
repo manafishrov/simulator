@@ -8,7 +8,6 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import type { WaterUniforms } from './ocean'
 import { connector, type Simulation } from './physics'
 
-// The yellow jacket exits vertically through a gland on the centre rail.
 function addFitting(model: THREE.Group) {
   const relief = new THREE.Mesh(
     new THREE.CylinderGeometry(0.0048, 0.007, 0.027, 12),
@@ -26,8 +25,6 @@ function addFitting(model: THREE.Group) {
   model.add(relief)
 }
 
-// Project the same wave pattern as the reef onto the unmodified app model.
-// Use the water column as a broad reflection in metal and acrylic parts.
 function underwater(
   material: THREE.MeshStandardMaterial,
   water: WaterUniforms,
@@ -48,8 +45,6 @@ function underwater(
         '#include <opaque_fragment>',
         `
       vec3 p = cameraPosition - (vViewPosition * mat3(viewMatrix));
-      // Animated cutaway through the electronics and glass, centred on
-      // the camera axis. Leave the cap and outer shell around the opening.
       if (port.w > 0.) {
         vec3 q = p - hull;
         if (length(q - dot(q, port.xyz) * port.xyz) < port.w) discard;
@@ -65,7 +60,6 @@ function underwater(
         diffuseColor.a += .54 * edge;
         outgoingLight += vec3(.2,.58,.63) * sky * edge;
       }
-      // Light returning from a disabled vehicle falls off at depth.
       outgoingLight *= mix(vec3(1.),vec3(.16,.30,.40),smoothstep(8.,85.,-p.y));
       #include <opaque_fragment>
     `,
@@ -73,8 +67,6 @@ function underwater(
   }
 }
 
-// Repeated fittings in the CAD export share geometry and material. Batch
-// them in model space while preserving the eight independently moving hubs.
 function batchFittings(model: THREE.Group, rotors: THREE.Object3D[]) {
   const groups = new Map<string, THREE.Mesh[]>()
   model.updateMatrixWorld()
@@ -99,8 +91,6 @@ function batchFittings(model: THREE.Group, rotors: THREE.Object3D[]) {
   }
 }
 
-// A separate, lazy preview keeps model rotations out of a recording. Share
-// geometry with the dive, but give the print preview dry, studio-lit surfaces.
 function modelPreview(model: THREE.Group, profile: Profile) {
   const studio = new THREE.Scene()
   const sample = model.clone()
@@ -186,7 +176,6 @@ function modelPreview(model: THREE.Group, profile: Profile) {
 export async function loadVehicle(scene: THREE.Scene, water: WaterUniforms, profile: Profile) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const { scene: model } = await loader.loadAsync(MODEL_URL)
-  // The app's GLB already uses metres, +Y up and -Z forward.
   applyPrintMaterials(model)
   const port = new THREE.Vector4(0, 0, 1, 0)
   const axis = new THREE.Vector3()
@@ -246,7 +235,6 @@ export async function loadVehicle(scene: THREE.Scene, water: WaterUniforms, prof
     model.position.copy(sim.position)
     model.quaternion.copy(sim.orientation)
     for (let i = 0; i < rotors.length; i++) {
-      // Limit inter-frame rotation so the blades do not appear to reverse at low FPS.
       const radians = sim.thrusters[i] * (6000 / 60) * Math.PI * 2 * dt
       rotors[i].rotateY(THREE.MathUtils.clamp(radians, -0.92, 0.92))
     }

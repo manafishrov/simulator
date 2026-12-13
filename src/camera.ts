@@ -11,8 +11,6 @@ export function pilotPose(
   position.set(0, 0, near).applyQuaternion(sim.orientation).add(glass)
 }
 
-// The app moves the image above the touch controls on portrait screens.
-// Use its actual layout rectangle, including safe areas, for the WebGL feed.
 export function cameraFrame(canvas: HTMLCanvasElement, image: HTMLElement) {
   let rect = image.getBoundingClientRect()
   let previous = -1
@@ -37,7 +35,6 @@ export function cameraFrame(canvas: HTMLCanvasElement, image: HTMLElement) {
     if (amount >= 0) fit(amount)
   }
   new ResizeObserver(measure).observe(image)
-  // Touch controls can shift the frame vertically without resizing it.
   new MutationObserver(measure).observe(document.getElementById('hud')!, {
     attributes: true,
     attributeFilter: ['data-touch'],

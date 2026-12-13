@@ -5,7 +5,6 @@ import type { createWildlife } from './wildlife.ts'
 
 type Animal = ReturnType<typeof createWildlife>['animals'][number]
 
-// The patrols are far enough apart that only one animal can be in the beam.
 export function createInk(animals: Animal[], lamp: SpotLight, scenery: Mesh[]) {
   const squids = animals.filter((a) => a.id === 'squid')
   const cloud = new Vector4(0, 0, 0, -1)
@@ -52,8 +51,6 @@ export function createInk(animals: Animal[], lamp: SpotLight, scenery: Mesh[]) {
         lit = target
         since = time
       } else if (lit && time - since >= 1.2) {
-        // Escape mantle first along the same surveyed route. The ink carries
-        // its initial momentum for a second, then drifts with the local flow.
         released = lit.jetAt = time
         lit.jets++
         lit = undefined
@@ -74,8 +71,6 @@ export function createInk(animals: Animal[], lamp: SpotLight, scenery: Mesh[]) {
     cloud.set(head.x, head.y + 0.035 * age, head.z, age)
   }
 
-  // Only the dense core masks sightings. Keep nearby objects visible in
-  // front of the ink and let the pilot see through its dispersing edges.
   function masks(eye: Vector3, target: Vector3) {
     if (cloud.w < 0 || cloud.w > 8) return false
     const radius = 1.55 * (1 - Math.exp(-1.6 * cloud.w))

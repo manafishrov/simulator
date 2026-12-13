@@ -16,8 +16,6 @@ import { setControlsTab } from '@/features/settings/input/controlsTab'
 import * as m from '@/paraglide/messages'
 import { t } from './i18n'
 
-// Keep the app's ordering, names, icons and search index, exposing only the
-// settings with a provider on the simulated ROV.
 const pages = {
   '/settings': ['General', () => t('Adjust rendering, water current and simulator shortcuts.')],
   '/settings/appearance': ['Appearance', m.appearance_page_description],

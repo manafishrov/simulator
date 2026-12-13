@@ -13,8 +13,6 @@ const iron = 0x4e3d32,
   rubber = 0x192421
 const sides = [-1, 1]
 
-// Wall panels stop at the jambs. Decorative battens use the same cutouts
-// so there is no hidden glass or collision plane across an opening.
 export function cabin(red: number) {
   const m = new Yard()
   const wide = 2.5,
@@ -93,11 +91,9 @@ export function cabin(red: number) {
     m.part(new T.BoxGeometry(3.41, 0.16, 7.45).rotateZ(-s * 0.58), slate, [s * 1.39, 5.07, 0], true)
     for (let i = 0; i < 12; i++)
       m.rod(0x47504b, [0, 6.06, -3.61 + i * 0.65], [s * 2.8, 4.23, -3.61 + i * 0.65], 0.034)
-    // Mooring piles and a landing outside each door.
     for (const z of [-3.12, 0.1, 3.12, 5])
       m.rod(oak, [s * 2.11, -0.38, z], [s * 2.11, z > 4 ? 2.12 : floor, z], 0.136, true)
     m.rod(pine, [s * 2.11, 0.1, -3.1], [s * 2.11, floor, 3.13], 0.091, true)
-    // A pair of bunks, low enough to leave a clear window above.
     m.box(oak, s * 1.94, 1.76, -1.86, 0.93, 0.4, 2.13, true)
     m.box(0xaaac88, s * 1.94, 2.01, -1.86, 0.88, 0.16, 2.04, true)
     m.box(cream, s * 1.94, 2.14, -2.57, 0.72, 0.13, 0.37)
@@ -108,7 +104,6 @@ export function cabin(red: number) {
   m.box(iron, -1.1, 5.28, -1.55, 0.52, 2.08, 0.6, true)
   m.box(slate, -1.1, 6.33, -1.55, 0.67, 0.12, 0.78)
   m.box(rubber, -1.1, 6.41, -1.55, 0.38, 0.05, 0.43)
-  // Iron stove, flue, a kettle and a folding table with two enamel cups.
   m.box(slate, -1.11, 1.99, 1.45, 0.61, 0.85, 0.58, true)
   m.rod(iron, [-1.11, 2.4, 1.55], [-1.11, 4.35, 1.55], 0.088, true)
   m.rod(iron, [-1.11, 4.35, 1.55], [-1.11, 4.35, -1.55], 0.088, true)
@@ -166,7 +161,6 @@ export function fishingBoat() {
   m.rod(iron, [0, 3.89, 1.6], [0.18, 5.33, 1.54], 0.046)
   m.rod(iron, [-1.02, 4.65, -3.63], [1.02, 4.65, -3.63], 0.075, true)
   m.rod(rust, [-0.85, 2.35, -2], [0.85, 2.35, -2], 0.44, true)
-  // A scrap of net gathered on the gantry fans out to a weighted footrope.
   const thread = (u: number, v: number): Point => [
     -0.92 + u * 1.7 + v * (2.92 + u * 1.7) + 0.21 * Math.sin(6 * v + 2 * u),
     4.65 * (1 - v) + 0.22 * Math.sin(v * 6) * Math.sin(u * 3.14) + 0.12 * v,
@@ -204,7 +198,6 @@ export function fishingBoat() {
 
 export function bridge() {
   const m = new Yard()
-  // The two failed road sections slope toward the centre from their piers.
   for (const side of sides) {
     for (const x of [8, 16]) {
       m.box(grey, side * x, 3, 0, 1.19, 6.53, 5.44, true)

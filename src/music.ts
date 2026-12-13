@@ -5,11 +5,7 @@ import { cover, floorAt, heightAt, wreckBed, wrecks } from './terrain.ts'
 type Position = { x: number; y: number; z: number }
 const { smoothstep } = MathUtils
 
-// Continuous weights let the shelf fall away under the ROV before the
-// bass takes over at depth. A wreck far below the camera stays silent.
 export function scoreMix({ x, y, z }: Position) {
-  // A shaft of daylight is still part of the chamber. Keep the score
-  // continuous while piloting under a skylight or surfacing through it.
   const cave = Math.max(0, heightAt(cover, x, z)) * smoothstep(-y, 1, 5)
   let site = 0
   for (const s of wrecks) {
@@ -31,8 +27,6 @@ export function scoreMix({ x, y, z }: Position) {
   return { cave, wreck, deep: deep * water, shelf: shelf * water, open: (1 - deep - shelf) * water }
 }
 
-// "Sounding" — 32 bars in D minor. Each chord is bass followed by the four
-// inner voices. Keep the upper extensions ringing across changes of bass.
 const beat = 60 / 74
 const chords = {
   Dm9: [38, 53, 57, 60, 64],
@@ -81,8 +75,6 @@ const progression = [
   Dm9,
 ]
 
-// [offset in beats, MIDI note, sustain in beats]. The answer to the falling
-// opening phrase arrives an octave lower in the bridge.
 type Note = [number, number, number]
 const phrases: Note[][] = [
   [
@@ -199,8 +191,6 @@ function score(ctx: AudioContext) {
   rhythm.gain.value = 0.45
   rhythm.connect(tone)
 
-  // Shared stereo tail, generated once. The two channels use different
-  // reflections, so even a single unaccompanied key has a sense of space.
   const room = ctx.createConvolver()
   const impulse = ctx.createBuffer(2, Math.floor(ctx.sampleRate * 2.8), ctx.sampleRate)
   for (let ch = 0; ch < 2; ch++) {
@@ -216,8 +206,6 @@ function score(ctx: AudioContext) {
   const keys = ctx.createGain()
   keys.connect(tone)
   keys.connect(room)
-  // All five parts share the same bar clock and reverb. Changing the
-  // mix never cuts off an echo or restarts the phrase.
   function layer(level = 0) {
     const bus = ctx.createGain()
     bus.gain.value = level
@@ -296,15 +284,12 @@ function score(ctx: AudioContext) {
       }
     }
     if (index > 1 && !bridge && index < 31) {
-      // Syncopated glass counterline. Leave the downbeat open for the bass.
       const pattern = index % 2 ? [2, 1, 3, 2] : [0, 2, 1, 3]
       const offsets = index % 2 ? [0.75, 1.52, 2.25, 3.5] : [0.5, 1.25, 2.52, 3]
       offsets.forEach((offset, i) => {
         voice(at(offset), harmony[pattern[i]], bell, 0.035, 0.019, 1.13, 0.36, parts.open)
       })
     }
-    // Sunlit shelves get a plucked, rising answer. In the caves a high
-    // droplet rings across the stereo field, leaving space between calls.
     const run = index % 2 ? [3, 2, 0, 1, 2] : [0, 1, 3, 2, 3]
     for (const [i, offset] of [0, 0.5, 1.5, 2.25, 3].entries())
       voice(
@@ -329,19 +314,13 @@ function score(ctx: AudioContext) {
       parts.cave,
       -6,
     )
-    // A rising string chord blooms as the passage opens out over the
-    // drop. Its upper notes linger while the bass falls away below it.
     voice(start, harmony[0], strings, 0.15, 1.48, 5.6, -0.52, hall, -5)
     voice(at(0.5), harmony[2], strings, 0.12, 1.36, 5, 0.46, hall, 5)
     voice(at(1.25), harmony[3] + 12, strings, 0.052, 1.15, 4.4, 0.18, hall)
     voice(at(2.5), harmony[1] + 12, bell, 0.043, 0.06, 3.7, -0.38, hall)
-    // A slow, bowed duet over the wrecks and a pair of muffled pulses
-    // under a rising low fifth in the trenches.
     voice(start, harmony[3] - 12, strings, 0.15, 0.63, 4, -0.35, parts.wreck, -4)
     voice(at(1.5), harmony[1], strings, 0.11, 0.54, 3.8, 0.33, parts.wreck, 5)
     voice(at(3), harmony[0], piano, 0.08, 0.025, 2.6, 0, parts.wreck)
-    // Two bowed notes a semitone apart swell under the current chord
-    // as a large animal passes, without restarting the score.
     voice(start, root + 12, strings, 0.105, 0.84, 4.8, -0.4, approach, -8)
     voice(at(0.25), root + 13, strings, 0.069, 1.22, 4.6, 0.4, approach, 6)
     voice(start, root + 7, bass, 0.105, 1.5, 4, 0.12, parts.deep)
@@ -415,8 +394,6 @@ function score(ctx: AudioContext) {
 }
 
 export function createMusic() {
-  // Build the reverb and instrument graph during loading. Starting them
-  // in the first pointer handler would block the opening camera move.
   let ctx: AudioContext | undefined
   let track: ReturnType<typeof score> | undefined
   let hydrophone: ReturnType<typeof createHydrophone> | undefined
@@ -425,9 +402,7 @@ export function createMusic() {
     if (ctx.state === 'running') void ctx.suspend().catch(() => {})
     track = score(ctx)
     hydrophone = createHydrophone(ctx)
-  } catch {
-    // WebGL can still run on devices without an available audio output.
-  }
+  } catch {}
   let unlocked = false
   let playing: boolean | undefined
   let wanted = true

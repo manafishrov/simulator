@@ -56,7 +56,6 @@ test('the depth regulator adds its own limited correction to manual movement', (
   sim.desiredDepth = 6.1
   sim.depthHold = true
   sim.step(1 / 120, [1])
-  // 2 * 0.1 m = 0.2. The 30% manual power setting only scales surge.
   assert.deepEqual([...sim.motors], [1300, 1300, 1199, 1199, 1199, 1199, 700, 700])
 })
 
@@ -85,8 +84,6 @@ test('a pending depth survives manual flight and clears when hold is released', 
 })
 
 test('combined stabilized movement matches the native Pico trace', () => {
-  // Native fb8fe7e with cc11455 defaults, 500 level accelerometer samples
-  // and a constant NED gyro of [0.15, -0.1, 0.2] rad/s, both holds enabled.
   const controller = new Controller()
   controller.reset(6)
   const inverse = new Quaternion()

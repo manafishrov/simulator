@@ -2,8 +2,6 @@ import { Matrix4, Vector3, type InstancedMesh, type PerspectiveCamera } from 'th
 import { blocked } from './visibility'
 import type { Profile } from './profile'
 
-// The simulator knows where each shoal is. Bound the visible fish in the
-// camera feed, without exposing any objects in the surrounding survey.
 export function createDetector(
   schools: InstancedMesh[],
   profile: Profile,

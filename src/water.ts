@@ -3,17 +3,12 @@ import { floorAt } from './terrain.ts'
 
 const { smoothstep } = MathUtils
 
-// Water masses span tens of metres. Sample once at the port for the whole
-// feed, with distance-dependent transmission applied to individual surfaces.
 export class WaterColumn {
-  // Linear scattered light, with the proportion replacing the open sea in w.
   readonly tint = new Vector4(0, 0, 0, 0)
-  // RGB attenuation per metre, including absorption and scattering.
   readonly extinction = new Vector3()
   turbidity = 0
 
   sample(x: number, y: number, z: number) {
-    // Long interleaving fronts rather than boundaries around individual finds.
     const u = x + 8 * Math.sin(z * 0.063 + x * 0.017) + 2.4 * Math.cos(z * 0.16)
     const v = z + 6 * Math.sin(x * 0.073 - z * 0.02) + 2 * Math.sin(x * 0.19)
     const plume = (a: number, b: number, width: number, length: number, shear: number) =>
@@ -26,8 +21,6 @@ export class WaterColumn {
       plume(-17, 164, 61, 55, 0.53),
       0.76 * plume(-163, -33, 56, 59, 0.48),
     )
-    // Silt hangs over the bed. A weak surface plume extends past the lip of
-    // a bank, but the entire trench below it shouldn't turn brown.
     const clearance = mud > 0 ? y - floorAt(x, z) : 0
     const silt =
       (1 - atlantic) *

@@ -1,7 +1,6 @@
 import type { Config } from '@/stores/configTypes'
 import { invoke as bench } from '../settings/thrusterTest'
 
-// Only the local configuration and simulated bench implement desktop commands.
 let persist: (payload: Config) => void
 export function bindConfigWriter(write: typeof persist) {
   persist = write

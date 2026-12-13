@@ -1,7 +1,5 @@
 type Point = { x: number; z: number }
 
-// Store a horizontal track only in memory. Thin old samples on unusually
-// long dives so the chart stays cheap to redraw even after hours at sea.
 export class DiveTrack {
   points: Point[] = []
   distance = 0

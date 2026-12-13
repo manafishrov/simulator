@@ -6,7 +6,6 @@ import {
   RESOLUTION_OPTIONS,
 } from '@/features/settings/forms/camera/constants'
 
-// IMX477 sensor modes and level-4 encoder budget used by the app.
 export const profiles = { baseline: '42E0', main: '4D40', high: '6400' }
 export const levels = { '4': '28', '4.1': '29', '4.2': '2A' }
 export function recordingFormat(camera: ReturnType<typeof cameraDefaults>) {

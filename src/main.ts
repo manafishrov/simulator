@@ -113,8 +113,6 @@ async function start() {
     wetMaterial(ocean.uniforms, 'kelp'),
   )
   const scenery = [...models, ...trails, ...destinations]
-  // The tower and life support buoy are visible from the launch camera
-  // even while the rest of the seabed is culled above the waves.
   for (const mesh of scenery) {
     mesh.geometry.computeBoundingBox()
     if (mesh.geometry.boundingBox!.max.y > 0) scene.add(mesh)
@@ -199,7 +197,6 @@ async function start() {
   let exterior: Awaited<ReturnType<typeof import('./vehicle').loadVehicle>>
   let dirty = true
 
-  // Only scale the 3D image. Keep the instrument text at native resolution.
   let quality = 1
   const weather = document.querySelector<HTMLSelectElement>('#weather')!
   weather.onchange = () => {
@@ -229,8 +226,6 @@ async function start() {
     dirty = true
   }
   resize()
-  // During the short dolly, reframe the existing buffer each frame.
-  // Allocate the final native buffer once the camera has settled.
   new ResizeObserver(() => {
     if (!launch.active) resize()
   }).observe(canvas)
@@ -247,7 +242,6 @@ async function start() {
       quality = Math.max(0.5, quality * Math.max(0.68, Math.sqrt(fps / 54)))
       resize()
     } else if (fps > 57 && quality < 1 && frameTime < 5) {
-      // Require a longer stable run before increasing GPU work again.
       return
     } else if (fps > 57 && quality < 1) {
       quality = Math.min(1, quality + 0.08)
@@ -264,7 +258,6 @@ async function start() {
   document.addEventListener('visibilitychange', () => {
     last = performance.now()
   })
-  // Refresh instruments promptly after user input.
   const invalidate = (event: Event) => {
     if (!(event instanceof KeyboardEvent && event.repeat)) dirty = true
   }
@@ -315,7 +308,6 @@ async function start() {
       observe(camera, wildlife.animals, scenery)
       nextSurvey = sim.time + 0.1
     }
-    // The tracking camera follows the ROV through the surface after impact.
     render(
       scene,
       camera,
@@ -328,8 +320,6 @@ async function start() {
     if (!launch.active && !loss) detect(camera)
   }
 
-  // Take one clean pilot frame when pausing for the layout editor. A
-  // WebGL back buffer is discarded after presentation, so redraw it once.
   const still = document.createElement('canvas')
   still.id = 'pilot-still'
   still.width = 0
@@ -505,7 +495,6 @@ async function start() {
       launch.updateHint()
       lastHud = now
     }
-    // Camera cadence is independent of controller, pressure and physics clocks.
     if (!dirty && now < nextImage - 0.5) {
       requestAnimationFrame(frame)
       return
@@ -521,14 +510,11 @@ async function start() {
     requestAnimationFrame(frame)
   }
 
-  // Start the animation clock only once the complete opening frame is on the canvas.
   try {
     const { loadVehicle } = await import('./vehicle')
     exterior = await loadVehicle(scene, ocean.uniforms, hud.profile)
     status.textContent = t('Preparing the dive…')
     await prepare(scene, view.camera)
-    // The first draw also uploads the local terrain and texture buffers.
-    // Exercise the splash and wet port before starting the launch clock.
     const shot = launch.splashFrame()
     exterior.launch(launch.rig, 0, false)
     renderer.setScissor(0, 0, 1, 1)
@@ -539,7 +525,6 @@ async function start() {
     } finally {
       renderer.setScissorTest(false)
     }
-    // Replace the scissored warm-up in the same browser frame.
     const title = launch.update(0, fit)!
     exterior.launch(launch.rig, 0, false)
     draw(title.camera, title.eye, title.time, false, 0)

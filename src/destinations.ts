@@ -6,8 +6,6 @@ import { basalt, iceCavern, quarry, winch } from './destinationGeology.ts'
 import { bridge, cabin, estateCar, fishingBoat, hulk } from './harbour.ts'
 import type { Yard } from './yard.ts'
 
-// Use the same world-space geometry, proximity culling and contact grid as
-// the original wrecks. Nothing here needs a per-frame scene traversal.
 export function createDestinations(
   scene: T.Object3D,
   contacts: WreckContacts,

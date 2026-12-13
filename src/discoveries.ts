@@ -28,23 +28,18 @@ export function caveProgress(found: Set<Discovery>) {
 export const targets = [...wrecks, ...landmarks, ...speciesIds.map((id) => ({ id }))]
 export const total = targets.length
 
-// A disabled or full storage area still allows discoveries during this session.
 export function loadFinds(storage?: Pick<Storage, 'getItem'>) {
   const found = new Set<Discovery>()
   try {
     const saved = JSON.parse((storage ?? localStorage).getItem(key) ?? '[]')
     if (Array.isArray(saved)) for (const { id } of targets) if (saved.includes(id)) found.add(id)
-  } catch {
-    /* Unavailable or malformed local data. */
-  }
+  } catch {}
   return found
 }
 
 export type Location = { x: number; y: number; z: number }
 const sightingKey = 'manafish.sightings.v1'
 
-// A wildlife pin is a snapshot of a real encounter, never a route centre.
-// Older logs only have IDs. Fill in missing coordinates on the next sighting.
 export function loadSightings(found: Set<Discovery>, storage?: Pick<Storage, 'getItem'>) {
   const sightings = new Map<Species, Location>()
   try {
@@ -62,9 +57,7 @@ export function loadSightings(found: Set<Discovery>, storage?: Pick<Storage, 'ge
       )
         sightings.set(id, { x: p.x, y: p.y, z: p.z })
     }
-  } catch {
-    /* The log can still be used without map data. */
-  }
+  } catch {}
   return sightings
 }
 
@@ -87,8 +80,6 @@ export function createLog(
 ) {
   const ray = new T.Raycaster()
   const point = new T.Vector3()
-  // Sample the middle of the actual camera crop. The side rays catch hulls
-  // and decks that are framed well but do not cover the exact centre pixel.
   const samples = [
     [0, 0],
     [0, -0.44],
@@ -104,9 +95,7 @@ export function createLog(
     found.add(id)
     try {
       ;(storage ?? localStorage).setItem(key, JSON.stringify([...found]))
-    } catch {
-      /* Session only. */
-    }
+    } catch {}
     discover(id, found.size)
   }
   return (camera: T.Camera, animals: { id: Species; mesh: T.Mesh }[] = [], scenery = models) => {
@@ -162,9 +151,7 @@ export function createLog(
             sightingKey,
             JSON.stringify(Object.fromEntries(sightings)),
           )
-        } catch {
-          /* Session only. */
-        }
+        } catch {}
       }
       if (!found.has(id)) unlock(id)
     }

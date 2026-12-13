@@ -1,5 +1,3 @@
-// Local geometry is in metres, with the snout on +X. Flex the soft tissue
-// behind the spine and preserve a rigid head for close inspection.
 export function animalMotion(kind: string) {
   switch (kind) {
     case 'humpback':
@@ -38,7 +36,6 @@ export function animalSkin(kind: string) {
   switch (kind) {
     case 'humpback':
       return `
-      // Pale ventral grooves converge behind the long pectoral fins.
       float pleats = smoothstep(-.85,.13,hide.x)*smoothstep(.0,.36,-hide.y);
       float ridge = sin(42.*hide.z/(1.48-.145*hide.x)+.3*flecks);
       diffuseColor.rgb *= 1.-.36*pleats*smoothstep(.46,.97,ridge);
@@ -66,7 +63,6 @@ export function animalSkin(kind: string) {
     case 'sprat':
       return `
       #if NUM_SPOT_LIGHTS > 0
-        // Tiny retroreflective eyes appear only as the beam sweeps a shoal.
         vec3 eyeRay = spotLights[0].position + vViewPosition;
         float beamEye = smoothstep(spotLights[0].coneCos,spotLights[0].penumbraCos,
           dot(normalize(eyeRay),spotLights[0].direction));

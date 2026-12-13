@@ -72,7 +72,6 @@ const sites: Lead[] = [
   })),
 ]
 
-// Pick a place to wait on the actual patrol, not the empty centre of an orbit.
 function intercept(p: Location, a: Animal): Lead {
   if (a.bait) return { id: a.id, animal: a, x: a.bait.x, y: a.y, z: a.bait.z }
   const angle = Math.atan2((p.x - a.x) / a.rx, (p.z - a.z) / a.rz)
@@ -99,8 +98,6 @@ function closest(p: Location, found: Set<Discovery>, animals: Animal[]) {
     if (found.has(site.id)) continue
     if (exploring && !caveIds.has(site.id)) continue
     if (!progress && caveIds.has(site.id) && site.id !== 'cathedral') continue
-    // At roughly a metre per second, a nearby wreck can be quicker to
-    // reach than waiting half an orbit for a slow swimmer to return.
     const a = site.animal
     const wait =
       a && Math.max(a.rx, a.rz) > 4 && a.mesh.position.distanceToSquared(p) > 12 ** 2
@@ -123,8 +120,6 @@ export function createClue(found: Set<Discovery>, animals: Animal[]) {
     const { id, animal } = lead
     let target: Location = lead
     let text = locale() === 'nb' ? hintsNb[id] : hints[id]
-    // The fossil pit is sealed above. Descend through the neighbouring
-    // skylight before turning under the sill to reach the lower gallery.
     if (
       (id === 'fossil' && (p.y > -32 || Math.hypot(p.x - 66, p.z + 5) > 16)) ||
       id === 'angelita'
@@ -150,7 +145,6 @@ export function createClue(found: Set<Discovery>, animals: Animal[]) {
       if (animal.mesh.position.distanceToSquared(p) < 12 ** 2) {
         target = animal.mesh.position
       } else if (nearby) {
-        // Aim into the oncoming pass even if the swimmer is still out of sight.
         const { x, z, rx, rz } = animal
         const angle = Math.atan2((lead.x - x) / rx, (lead.z - z) / rz) - 0.55
         const incoming = bearing(p, { x: x + rx * Math.sin(angle), z: z + rz * Math.cos(angle) })

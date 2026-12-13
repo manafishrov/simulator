@@ -12,7 +12,6 @@ import {
   skylights,
 } from './terrain.ts'
 
-// Split the headland into tiles so only nearby rock faces reach the GPU.
 function cliffs(scene: T.Object3D, material: T.Material) {
   const tiles: T.Mesh[] = []
   const stride = 32
@@ -64,8 +63,6 @@ function cliffs(scene: T.Object3D, material: T.Material) {
   }
 }
 
-// Fluted calcite fringes on the larger ridges of the collision surface.
-// The ribs follow the taper of the underlying rock and stop above its tip.
 export function flowstone(scene: T.Object3D, material: T.Material) {
   const shape = new T.LatheGeometry(
     [
@@ -106,8 +103,6 @@ export function flowstone(scene: T.Object3D, material: T.Material) {
   return fringe
 }
 
-// Cold-water sponge beds in the sheltered reaches. Each colony has its own
-// palette and size distribution, from low rust-coloured cups to tall ivory tubes.
 function sponges(scene: T.Object3D, material: T.Material) {
   const rng = randomSequence(482)
   const profile = [
@@ -188,8 +183,6 @@ function sponges(scene: T.Object3D, material: T.Material) {
   }
 }
 
-// Narrow shafts of daylight follow the actual holes in the roof. Suspended
-// sediment drifts down through them. Gas rises from fissures in the north trench.
 function plumes(scene: T.Object3D) {
   const rng = randomSequence(917)
   const positions: number[] = [],

@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { expect, test, vi } from 'vitest'
 import { unwrap } from 'solid-js/store'
 import { configStore, setConfigStore } from '@/stores/config'

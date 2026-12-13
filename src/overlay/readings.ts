@@ -3,8 +3,6 @@ import { t } from '../i18n'
 import type { Simulation } from '../physics'
 import type { Telemetry } from '../telemetry'
 
-// Names, ids and units match the Pi's built-in reading catalogue. Only advertise
-// sensors represented by the simulation so the real editor offers usable widgets.
 const instruments = {
   pitch: ['Pitch', 'number', '°'],
   roll: ['Roll', 'number', '°'],
@@ -44,8 +42,6 @@ export const virtualReadings: ReadingDescriptor[] = Object.entries(definitions).
   }),
 )
 
-// The health objects are for the app's status store. Its widget palette can
-// only render scalar and numeric array readings.
 export function isVirtualReading(id: unknown) {
   return virtualReadings.some((reading) => reading.id === id && reading.valueType !== 'json')
 }

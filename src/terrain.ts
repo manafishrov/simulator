@@ -1,16 +1,11 @@
 import { destinationBed, nearDestination } from './destinationSites.ts'
 import { bathymetry, references } from './atlas.ts'
 
-// Metres in the local dive site. The glacial shelf falls away north of the
-// kelp channel, with a deeper trough under the eastern headland.
 function smooth(t: number) {
   t = Math.max(0, Math.min(1, t))
   return t * t * (3 - 2 * t)
 }
 
-// Sections along each channel give position, half-width and depth in metres.
-// The western arm joins the main valley below the aircraft shelf. Smaller
-// gullies extend out of the limestone and down the flanks of the shelf.
 const valleys = [
   [
     [-417, 138, 77, 93],
@@ -24,8 +19,6 @@ const valleys = [
     [-289, -69, 82, 66],
     [-266, 33, 65, 93],
   ],
-  // The northern trough continues past the simulated housing limit,
-  // beyond the whale fall and the last inspection site.
   [
     [-86, -350, 94, 82],
     [-61, -282, 85, 111],
@@ -116,8 +109,6 @@ const reaches = valleys.flatMap((path) =>
 )
 
 function valleyFloor(x: number, z: number, shelf: number) {
-  // Warp the banks at several scales so adjacent channels share the same
-  // bedding and smaller cuts break up the edges of the long slopes.
   const u =
     x +
     6 * Math.sin(0.061 * z + 0.026 * x) +
@@ -141,8 +132,6 @@ function valleyFloor(x: number, z: number, shelf: number) {
   return bottom
 }
 
-// Interpolate seeded heights at different scales. This keeps small ripples
-// from repeating in straight bands across the gently sloping shelf.
 function grain(i: number, j: number) {
   let n = Math.imul(i, 374761393) + Math.imul(j, 668265263)
   n = Math.imul(n ^ (n >>> 13), 1274126177)
@@ -182,12 +171,9 @@ function bed(x: number, z: number) {
     bathymetry(x, z) +
     bankRelief
   const cut = valleyFloor(x, z, shelfFloor)
-  // A shallow spit separates the kelp channel from the aircraft shelf.
   const spit =
     smooth((z + 41) / 24) * smooth((x + 30) / 23) * smooth((37 - x) / 18) * smooth((32 - z) / 25)
   let bottom = cut + spit * (shelfFloor - cut)
-  // Long shoals run past the grounded wrecks. Leave the adjacent deep
-  // channels intact, including the steep bank east of the village.
   const bankAt = (a: number, b: number, w: number, d: number, y: number) => {
     const weight = smooth(1.36 - ((x - a) / w) ** 2 - ((z - b) / d) ** 2)
     bottom += weight * (y - bottom)
@@ -200,8 +186,6 @@ function bed(x: number, z: number) {
     bankAt(-174, -31, 24, 43, -6.2)
     bankAt(-91, -126, 27, 34, -7.8)
   }
-  // The entrance shelf ends abruptly at a submerged collapse shaft. A
-  // low breach in its east wall joins the bottom of the fossil chamber.
   if (x > 16 && x < 58 && z > -47 && z < 36) {
     const hollow = (a: number, b: number, w: number, d: number, depth: number) => {
       const rim = 1.27 - ((x - a) / w) ** 2 - ((z - b) / d) ** 2 + 0.11 * relief(x * 0.22, z * 0.18)
@@ -210,16 +194,12 @@ function bed(x: number, z: number) {
     hollow(37, -5, 15, 14, 43)
     hollow(46, -5, 10, 5, 40)
     hollow(31, -29, 12, 12, 29)
-    // A bank of fallen limestone separates the crystal bed from the
-    // much deeper open channel on the far side of the north wall.
     const bank = smooth(2.1 - ((x - 31) / 10) ** 2 - ((z + 30) / 9) ** 2)
     bottom += Math.max(0, -29 + 6 * smooth((-z - 29) / 8) - bottom) * bank
     hollow(32, -18, 6, 14, 22)
     hollow(32, 19, 11, 12, 18)
     hollow(35, 9, 6, 11, 16)
   }
-  // The two sinkholes share a drowned lower gallery. A pile of roof
-  // collapse rises from the floor of the larger shaft.
   if (x > 27 && x < 107 && z > -32 && z < 22) {
     const rift = (a: number, b: number, w: number, d: number) =>
       smooth(1.34 - ((x - a) / w) ** 2 - ((z - b) / d) ** 2 + 0.09 * relief(x * 0.24, z * 0.21))
@@ -311,14 +291,10 @@ export const wrecks = sites.map((s) => ({
   name: references[s.id][0],
 }))
 
-// The upturned cruiser follows the western slope. Stop extending the
-// gradient at either end of the hull as the bed rejoins the channel.
 export function wreckBed(s: (typeof wrecks)[number], along: number) {
   return s.y - s.grade * Math.max(-s.length / 2, Math.min(s.length / 2, along))
 }
 
-// Silt banks up to the buried keel. Blend out to the measured bed along
-// the perimeter so a long wreck cannot hang in space over a canyon.
 function sediment(x: number, z: number) {
   const y = bed(x, z)
   for (const s of wrecks) {
@@ -336,8 +312,6 @@ function sediment(x: number, z: number) {
   return y
 }
 
-// Memoize the rendered metre grid in the survey area. The hull, tether
-// and scenery sample the same pair of triangles as each seabed cell.
 const heights = new Float32Array(720 * 720)
 function vertex(x: number, z: number) {
   if (x < -400 || x >= 320 || z < -360 || z >= 360) return sediment(x, z)
@@ -358,8 +332,6 @@ export function floorAt(x: number, z: number) {
     : vertex(i + 1, j + 1) * (a + b - 1) + back * (1 - a) + right * (1 - b)
 }
 
-// Research floats are visible from shallow water above the deeper sites.
-// Keep their locations independent of where a dive begins.
 export const surveyLines = [
   { top: [177, -4, 53], base: [180, 58] },
   { top: [-13, -3.3, -189], base: [-14, -199] },
@@ -374,7 +346,6 @@ export const surveyLines = [
   { top: [-265, -3.8, -202], base: [-268, -201] },
 ] as const
 
-// A long vessel should leave open water along both sides.
 export function inFootprint(s: (typeof wrecks)[number], x: number, z: number, padding = 0) {
   const dx = x - s.x,
     dz = z - s.z
@@ -397,15 +368,11 @@ export function randomSequence(seed: number) {
   }
 }
 
-// Radial weathering of the unit sphere before scaling to the rock ellipsoid.
 export function rockRadius(x: number, y: number, z: number) {
   const relief =
     0.069 * Math.sin(x * 7 + y * 2) * Math.sin(z * 8 - y * 4) +
     0.041 * Math.cos(y * 17 + x * 5 + z * 3) +
     0.028 * Math.sin(z * 19 + x * 14)
-  // Erode into the contact surface. Even the highest ridges must stay
-  // inside it so the lens can approach the reef without looking through it.
-  // Broken bedding planes truncate the tops and sides at different angles.
   const face = Math.max(
     y + 0.19 * x - 0.11 * z,
     0.83 * x + 0.49 * z - 0.12 * y,
@@ -430,8 +397,6 @@ function outcrop(x: number, z: number, rx: number, ry: number, rz: number) {
   }
 }
 
-// The roof is a pair of triangulated height fields. Positive distances are
-// inside a passage. A widening passage lifts the ceiling away from the bed.
 const passages = [
   [12, -5, 38, -5, 4.4],
   [36, -5, 39, -5, 15],
@@ -511,22 +476,16 @@ for (let j = 0; j < rows; j++) {
       -2.35 + 0.87 * relief(0.082 * x, 0.11 * z) + 0.53 * relief(0.23 * x, 0.21 * z) + 0.18 * rough
     const flare = 1 - smooth(edge / 11)
     const wall = smooth((span + 1.6 + rough + 3.8 * flare) / (4.3 + 1.8 * flare))
-    // A hanging stone sill conceals the fossil chamber until the pilot
-    // descends through the mist and looks back under the limestone.
     const sill = smooth((x - 58) / 6) * smooth((73 - x) / 6) * smooth((8 - Math.abs(z + 5)) / 3)
     const partition =
       smooth((x - 43) / 4) * smooth((54 - x) / 4) * smooth((7 - Math.abs(z + 5)) / 3)
     const arch = -4.35 + rough * 0.82 + flare * 1.4 - 28 * sill - 24 * partition
     const roof = floor - 2 + wall * (arch - floor + 2)
-    // Taper the solid limestone into scalloped spurs around the passages.
-    // The four mouths run out into open gullies through this same field.
     const rim = smooth((edge - 2.9 + 1.15 * bedding) / 6) * smooth((span + 11 + 2.4 * bedding) / 9)
     const k = j * columns + i
     ceiling[k] = roof
     crown[k] = roof + rim * Math.max(0.4, top - roof)
     cover[k] = rim
-    // A shaft has no solid rock through its centre. Both skins meet at
-    // its weathered lip and the renderer leaves the open cells out.
     for (const [cx, cz, r] of skylights) {
       const aperture = Math.hypot(x - cx, z - cz) - r + 0.34 * rough
       if (aperture > 1.2) continue
@@ -536,8 +495,6 @@ for (let j = 0; j < rows; j++) {
   }
 }
 
-// Flowstone grows down from the roof along seams. Cut these folds directly
-// into the collision field so the tether and the light see the same shape.
 export const folds: number[][] = []
 const calcite = randomSequence(1597)
 for (const [x, z, spread, length] of [
@@ -569,7 +526,6 @@ for (const [x, z, spread, length] of [
   }
 }
 
-// Interpolate on the same diagonal as the indexed triangles in the renderer.
 export function heightAt(values: Float32Array, x: number, z: number) {
   const u = (x - west) / step,
     v = (z - north) / step
@@ -606,8 +562,6 @@ function makeReef() {
     outcrop(14, -11, 3.8, 5.8, 3.6),
     outcrop(15, 1, 4.3, 5.4, 3.4),
   ]
-  // Eroded buttresses continue both sides of each ravine out onto the
-  // shelf. Keep the middle clear all the way to the first branching point.
   for (const [x, z, dx, dz] of [
     [69, -50, -0.45, -0.89],
     [47, 40, -0.61, 0.79],
@@ -626,7 +580,6 @@ function makeReef() {
     }
   }
   const scree = randomSequence(4607)
-  // Columns, scree, and broken spurs divide the galleries.
   for (const [x, z, h, r] of [
     [34, 1, 12, 2.4],
     [44, -12, 13, 1.9],
@@ -649,8 +602,6 @@ function makeReef() {
     const r = 0.45 + scree() * 1.8
     reef.push(outcrop(x, z, r, r * (0.5 + scree()), r * 1.3))
   }
-  // Broken calcite lies along both edges of the low crossing. It catches
-  // the vehicle lights before the far side of the arch comes into view.
   const talus = randomSequence(435)
   for (let i = 0; i < 74; i++) {
     const x = 51 + talus() * 23,
@@ -659,7 +610,6 @@ function makeReef() {
     const height = size * (0.4 + talus())
     if (!nearWreck(x, z)) reef.push(outcrop(x, z, size, height, size * 0.8))
   }
-  // Reef walls at the canyon edge frame a clear approach to the rail wreck.
   for (const [x, z, r, h] of [
     [-181.9, 84, 2.55, 5.3],
     [-174, 84.4, 2.22, 2.61],
@@ -675,10 +625,7 @@ function makeReef() {
   ]) {
     reef.push(outcrop(x, z, r, h, 1.13 * r))
   }
-  // Keep the open-water rock fields independent of the cave layout.
   const random = randomSequence(2927183775)
-  // Fractured strata run along the contours. Nest a few broad overlapping
-  // slabs into the slope and let broken pieces collect on the downhill side.
   for (let i = 0; i < 276; i++) {
     const x = random() * 506 - 314,
       z = random() * 556 - 278
@@ -718,8 +665,6 @@ function makeReef() {
       )
     }
   }
-  // Erosion leaves broken ledges around the roof openings. Embed each
-  // slab in the lip and keep the middle of every shaft navigable.
   for (const [cx, cz, r] of skylights) {
     const n = Math.ceil((6.28 * r) / 0.66)
     for (let i = 0; i < n; i++) {
@@ -742,8 +687,6 @@ function makeReef() {
   }
   return reef
 }
-// A volcanic ledge and two coral spurs divided by a sandy swim-through.
-// The smaller outcrops are feeding grounds along the shelf, not discoveries.
 export const reefSites = [
   { id: 'espelho', x: -81, y: -9, z: -76, radius: 6 },
   { id: 'molasses', x: 98, y: -12, z: -76, radius: 6 },

@@ -387,7 +387,6 @@ export function createHud(sim: Simulation, media: MediaControls, profile: Profil
         ((Math.atan2(sim.current.x, -sim.current.z) * 180) / Math.PI - sim.heading) +
         'deg)'
       arrow.style.visibility = sim.current.lengthSq() > 0 ? '' : 'hidden'
-      // Shared Ark menus render into body portals. A native modal would make them inert.
       get('launch').inert = true
       options.show()
       options.querySelector('h1')!.focus({ preventScroll: true })

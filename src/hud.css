@@ -76,7 +76,7 @@ body:has(#options[open]) :is(#launch, #postcard) {
     flex-direction: row-reverse;
   }
 }
-/* Simulator-only controls are kept outside the app's camera grid. */
+
 #pilot-clue {
   position: absolute;
   top: var(--top);

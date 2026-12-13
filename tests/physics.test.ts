@@ -100,7 +100,6 @@ describe('vehicle dynamics', () => {
       advance(sim, 0.5, input)
       const target = [sim.desiredPitch, sim.desiredHeading, sim.desiredRoll][axis - 3]
       near(target, 60)
-      // Measure the hull carrying the camera independently of the IMU display.
       const attitude = new Euler(0, 0, 0, 'YXZ')
       let peak = 0
       for (let tick = 0; tick < 240; tick++) {

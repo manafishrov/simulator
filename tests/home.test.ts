@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { Vector3 } from 'three'
 import { afterEach, expect, test, vi } from 'vitest'
 import { createLaunchMenu } from '../src/home/LaunchMenu'

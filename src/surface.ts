@@ -2,14 +2,13 @@ import * as T from 'three'
 import type { WaterUniforms } from './ocean'
 import { waveShader } from './waves'
 
-export const daylight = /* glsl */ `
+export const daylight = `
   uniform sampler2D sky;
   uniform float warmth;
   vec3 atmosphere(vec3 dir) {
     float azimuth = atan(dir.x, -dir.z) * .15915494;
     float h = max(.0, dir.y);
     vec2 coord = vec2(.699 + azimuth, asin(min(1., h)) * .63661977);
-    // Wrap the gradients as well as the texture at the panorama seam.
     vec2 dx = dFdx(coord), dy = dFdy(coord);
     dx.x -= floor(dx.x + .5);
     dy.x -= floor(dy.x + .5);
@@ -25,8 +24,6 @@ export const daylight = /* glsl */ `
   }
 `
 
-// Radial grid with centimetre-scale detail near the lens. Vertex displacement
-// gives real crest silhouettes and occlusion from either side of the interface.
 function oceanGrid() {
   const spokes = 128,
     rings = 88
@@ -119,7 +116,6 @@ export function createSurface(scene: T.Scene, water: WaterUniforms) {
           color = mix(color, vec3(.63,.82,.81), froth*.54);
           alpha = mix(.48, 1., max(smoothstep(.0, .69, 1. - facing),smoothstep(.32,.78,cameraPosition.y)));
         } else {
-          // Total internal reflection outside the escape cone.
           vec3 transmitted = refract(ray, -n, 1.333);
           float window = smoothstep(.65,.704,facing);
           vec3 reflection = mix(vec3(.002,.033,.066),vec3(.006,.202,.236),pow(1.-facing,2.));

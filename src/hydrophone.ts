@@ -1,6 +1,3 @@
-// A short looping noise bed represents water and propeller wash. The
-// thruster fundamental follows actual motor demand, so backing off lets
-// the pilot listen for animals, reef crackle and hull noises.
 export function createHydrophone(ctx: AudioContext) {
   const bus = ctx.createGain()
   bus.gain.value = 0
@@ -27,8 +24,6 @@ export function createHydrophone(ctx: AudioContext) {
   shaft.connect(motor).connect(bus)
   shaft.start()
 
-  // Slightly detuned partials on the same envelope give a distant call
-  // or the resonance of a steel plate without loading audio samples.
   function call(
     hz: number,
     peak: number,
@@ -75,8 +70,6 @@ export function createHydrophone(ctx: AudioContext) {
       call(63, 79, 57, 2.8, 0.028 * wreck, -0.34)
       nextGroan = now + 19 + 24 * Math.random()
     }
-    // Two nearly equal fundamentals beat at blade-passage frequency as
-    // a distant vessel passes through open water above the ROV.
     if (depth < 25 && wreck < 0.2 && now >= nextShip) {
       call(53, 54.7, 51, 14, 0.012, -0.48)
       call(55.6, 57.3, 53.6, 14, 0.012, 0.36)

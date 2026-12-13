@@ -18,8 +18,6 @@ import {
   wrecks,
 } from './terrain.ts'
 
-// Draw uniformly by area across the shelf and basins. Reject solid ground
-// anywhere along the plunge, the camera orbit or the first few metres ahead.
 export function randomDrop(random = randomSequence(Math.floor(Math.random() * 2 ** 32))) {
   for (;;) {
     const a = random() * Math.PI * 2
@@ -45,8 +43,6 @@ export function randomDrop(random = randomSequence(Math.floor(Math.random() * 2 
   }
 }
 
-// Use the shaft that actually connects to the gallery. The closest hole
-// in plan view can be on the far side of a submerged wall.
 const approaches: Partial<Record<Discovery, [number, number]>> = {
   cathedral: [36, -8],
   sparks: [36, -8],
@@ -56,7 +52,6 @@ const approaches: Partial<Record<Discovery, [number, number]>> = {
   ochre: [56, 17],
   cenote: [56, 17],
   bloom: [104, -10],
-  // Keep the surface camera clear of the clock tower and support buoy.
   curon: [-6, 172],
   aquarius: [81, -87],
 }
@@ -66,7 +61,6 @@ function openColumn(x: number, z: number, contacts: WreckContacts) {
   const top = new Vector3(),
     bottom = new Vector3(),
     probe = new Vector3()
-  // Include clearance for the frame, the cable bow and the camera swing.
   for (let i = 0; i <= 8; i++) {
     const angle = (i * Math.PI) / 4
     const u = x + (i ? Math.cos(angle) * 0.84 : 0),
@@ -84,7 +78,6 @@ function openColumn(x: number, z: number, contacts: WreckContacts) {
         return false
     }
   }
-  // A thin post can fall between two rays.
   for (let i = 0; i <= 38; i++) {
     bottom.set(x, 1.4 - 0.2 * i, z)
     contacts.collide(probe.copy(bottom), 0.3)
@@ -105,8 +98,6 @@ export function revisitDrop(
   const approach = approaches[id]
   let target = approach ? { x: approach[0], z: approach[1] } : pin
   if (!target) {
-    // Logs from before wildlife pins still have the species ID. Return to
-    // a point on its patrol without adding a fabricated sighting to the map.
     const route = animals.find((a) => a.id === id)
     if (!route) return
     target = {
@@ -114,8 +105,6 @@ export function revisitDrop(
       z: route.z + route.rz * Math.cos(route.phase),
     }
   }
-  // Start directly overhead when possible. For a shallow or obstructed
-  // pin, try nearby water with the forward camera facing the site first.
   for (let radius = 0; radius <= 32; radius++) {
     const count = Math.max(1, Math.ceil(radius * 2 * Math.PI))
     for (let i = 0; i < count; i++) {

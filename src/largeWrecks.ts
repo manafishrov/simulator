@@ -12,8 +12,6 @@ const steel = 0x657470,
   paint = 0xb8b9a1
 const sides = [-1, 1]
 
-// The surviving bow section. The forecastle rises above the well deck,
-// with the fallen mast reaching back towards the torn promenade.
 export function titanic() {
   const m = new Yard(),
     random = randomSequence(1912)
@@ -44,8 +42,6 @@ export function titanic() {
     (_, j) => (j === 7 ? deck : j === 1 || j === 5 ? 0x493c33 : rust),
     (i, j) => j === 7 && (i === 4 || i === 6),
   )
-  // Cut right through the deck between stations. Side plating and hatch
-  // coamings stop at the aperture, leaving two ways into the same hold.
   for (const i of [4, 6]) {
     const [a, b, c] = frames[i - 1],
       [z, w, h] = frames[i]
@@ -84,7 +80,6 @@ export function titanic() {
         }
         const [x, y, u] = at(t, -0.73)
         if (i < 8) m.rod(dark, [x - s * 0.16, y, u], [x + s * 0.02, y, u], 0.108)
-        // Iron oxide hangs in uneven fringes below deck seams.
         for (let k = 0; k < 3; k++) {
           const [px, py, pz] = at(t + random() / n, -0.13)
           const length = 0.12 + random() ** 3 * 1.6
@@ -133,8 +128,6 @@ export function titanic() {
   return m
 }
 
-// An interpretation of the retired carrier, with an angled deck,
-// open galleries, an offset island and the remains of its deck markings.
 export function oriskany() {
   const m = new Yard()
   const frames = [
@@ -195,7 +188,6 @@ export function oriskany() {
       z,
     ])
   }
-  // Worn deck numerals at the bow, cut from the same painted steel.
   for (const z of [27.2, 28.5, 29.8]) m.box(paint, -0.87, 5.774, z, 1.23, 0.025, 0.26)
   m.box(paint, -0.38, 5.772, 28.5, 0.25, 0.024, 2.6)
   m.box(paint, 0.91, 5.774, 28.5, 1.44, 0.025, 0.26)
@@ -227,8 +219,6 @@ export function oriskany() {
   return m
 }
 
-// Blücher lies keel up. Each station gives distance along the wreck,
-// half beam, deck edge and keel. The foredeck disappears into the silt.
 export function blucher() {
   const m = new Yard(),
     random = randomSequence(1940)
@@ -274,8 +264,6 @@ export function blucher() {
     ]
   }
   const stations = frames.map(section)
-  // A transverse fracture interrupts the plates amidships. Turn the
-  // torn rims inward to a dark recess, keeping the collision skin closed.
   const split = frames.findIndex(([z]) => z === -2)
   const seam = stations[split]
   const tear = seam.map(([, y]) => ({
@@ -317,7 +305,6 @@ export function blucher() {
     }
     for (const side of sides) {
       m.rod(iron, at(0, side, 0), at(1, side, 0), 0.055)
-      // Narrow bilge fins and intermittent raised seams across the plates.
       const j = side === 1 ? 3 : 10
       if (i >= 6 && i <= 15 && i !== split && i !== split + 1) {
         const p = stations[i - 1][j],
@@ -348,8 +335,6 @@ export function blucher() {
     }
   }
 
-  // The screws are gone. Leave the three projecting shafts, collars,
-  // angled bearing supports and the rudder silhouetted above the stern.
   for (const side of [-1, 0, 1]) {
     const x = side * 1.76,
       z = side ? -26 : -28.7,
@@ -376,8 +361,6 @@ export function blucher() {
     () => iron,
   )
 
-  // Collapsed deckhouses support the hull clear of the bed amidships.
-  // The last stretch under the stern is open to the ROV.
   for (const [z, w, h] of [
     [-13, 1.92, 2.25],
     [-6, 2.36, 2.1],

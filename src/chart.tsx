@@ -19,8 +19,6 @@ const aqua = '#76f3dc',
   blue = '#98c8ff'
 type Point = Pick<Location, 'x' | 'z'>
 
-// Render relief only inside the strip surveyed on this dive. The mask is
-// drawn at chart resolution and no bathymetry is sampled outside it.
 function soundings(
   ctx: CanvasRenderingContext2D,
   path: Path2D,
@@ -157,8 +155,6 @@ export function createChart(
       if (p === selected()) dot(x, y, 12, '#ffffff65')
       dot(x, y, 6, color)
     }
-    // A plan view of the led-in line helps a pilot retrace a turn
-    // without revealing any structure beyond the surveyed track.
     if (survey().line >= 0.1) {
       const line = sim.tether
       ctx.strokeStyle = '#ffde47'

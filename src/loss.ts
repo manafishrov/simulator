@@ -7,8 +7,6 @@ import { surfaceAt } from './waves.ts'
 export type LossCause = 'battery' | 'pressure'
 const smooth = MathUtils.smoothstep
 
-// A simulator exercise, independent of the pilot's density calibration.
-// All discovery sites sit above this depth. A brief overshoot is recoverable.
 export class PressureLimit {
   private warned = false
   private exposure = 0
@@ -32,8 +30,6 @@ export class PressureLimit {
   }
 }
 
-// Cut on the blackout between the last camera frame and the outside shot.
-// Fade all the way to black again before revealing the launch menu.
 export function lossFrame(cause: LossCause, elapsed: number) {
   const flood = cause === 'pressure'
   const cut = flood ? 1.25 : 0.6
@@ -48,8 +44,6 @@ export function lossFrame(cause: LossCause, elapsed: number) {
   }
 }
 
-// Limit the dolly to the free space around the vehicle, including when
-// the last frame is taken between decks or under a cave ceiling.
 export function createLossCamera() {
   const camera = new PerspectiveCamera(45, 1, 0.012, 95)
   const point = new Vector3(),
@@ -112,7 +106,6 @@ export function createLossCamera() {
     }
     offset.copy(direction).multiplyScalar(Math.min(distance, available))
     camera.position.addVectors(sim.position, offset)
-    // Let the vehicle drop through the frame as it sinks away from us.
     const lag = MathUtils.clamp(-sim.velocity.y * 0.72, 0, 0.27) * progress
     camera.lookAt(point.copy(sim.position).addScaledVector(camera.up, lag))
     camera.aspect = aspect

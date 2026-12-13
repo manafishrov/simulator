@@ -54,7 +54,6 @@ export function locomotives() {
       brass,
       [x, 2.55, z - 0.36],
     )
-    // Brass bell on a yoke and the projecting oil headlamp.
     m.part(
       lathe([
         [0.17, 0],
@@ -137,8 +136,6 @@ export function reefBase() {
   return m
 }
 
-// Old Curon has painted dials and empty arched openings. The bells were
-// taken out before the valley was flooded.
 export function campanile() {
   const m = new Yard(),
     stone = 0xb4997c,
@@ -163,7 +160,6 @@ export function campanile() {
       d: number,
     ) => m.box(color, ...point(x, y, z), i % 2 ? d : w, h, i % 2 ? w : d)
     for (const h of [4.4, 8.8, 11.2]) block(soot, 0, h, 2.01, 0.19, 0.63, 0.04)
-    // Faded ochre surrounds and hour divisions, with no working hands.
     block(0x8d7771, 0, 13, 2.015, 2.37, 2.37, 0.04)
     const dial = (r: number, angle: number, d: number) =>
       point(r * Math.sin(angle), 13 + r * Math.cos(angle), d)
@@ -212,7 +208,6 @@ export function campanile() {
   m.rod(steel, [0, 23.5, 0], [0, 25.34, 0], 0.044, true)
   m.part(new T.SphereGeometry(0.128), brass, [0, 24.35, 0])
   m.rod(steel, [-0.32, 25, 0], [0.32, 25, 0], 0.038)
-  // Remains of the nave and a flight of steps leading up from the silt.
   for (const s of sides)
     for (let i = 0; i < 6; i++) {
       const h = 1.4 + 0.83 * Math.sin(i * 2 + s) + 0.68 * (i % 3)
@@ -301,8 +296,6 @@ export function temple() {
   return m
 }
 
-// FIU's ten-metre discus supports a deck 1.5 m above the waterline.
-// The umbilical runs down to the service manifold on the lab roof.
 export function lifeSupport(depth: number) {
   const m = new Yard()
   m.part(
@@ -367,8 +360,6 @@ export function lifeSupport(depth: number) {
   return m
 }
 
-// Partly buried Cuvieronius remains on the talus. The long tusks curve
-// up from the paired sockets, with dark helical bands of worn enamel.
 export function gomphothere() {
   const m = new Yard(),
     bone = 0xe5cea2,

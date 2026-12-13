@@ -8,8 +8,6 @@ import { ThemeRuntime } from '@/features/theme/ThemeRuntime'
 import type { Profile } from '../profile'
 import '../../.cockpit/features/theme/themeEditor.css'
 
-// Settings mount only while the dialog is open. Attach that Solid root to the
-// persistent provider so its colour scheme and editor also affect the cockpit.
 export let themeOwner: Owner | null = null
 let applyImport: ((appearance: Profile['appearance']) => void) | undefined
 export function importThemeSelection(appearance: Profile['appearance']) {
@@ -36,17 +34,13 @@ export function mountTheme(profile: Profile, save: () => void) {
       setTheme(mode(value.mode))
       selectTheme(themeId(value.theme))
     }
-    // Migrate single-palette profiles once. From then on the app stores a
-    // palette for each mode and owns custom theme files independently.
     try {
       if (
         !localStorage.getItem('manafish:theme-selection:v1') &&
         profile.appearance.theme !== 'Manafish'
       )
         selectTheme(themeId(profile.appearance.theme))
-    } catch {
-      // An unavailable browser store still permits the standard theme.
-    }
+    } catch {}
     createEffect(() => {
       const resolved = resolvedTheme()
       const chosen = activeTheme(resolved)

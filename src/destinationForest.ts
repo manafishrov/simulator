@@ -4,8 +4,6 @@ import { Yard, type Point } from './yard.ts'
 
 type Site = { x: number; z: number; bed: number }
 
-// Branches are drawn in the same batch as their trunk. Tiny twigs yield
-// to the ROV but the large, low whorls and exposed roots catch the tether.
 export function spruceGrove(site: Site) {
   const m = new Yard(),
     random = randomSequence(584)
@@ -87,8 +85,6 @@ export function spruceGrove(site: Site) {
   return m
 }
 
-// Giant kelp has one long flexible stipe carrying many short, folded blades.
-// Store blade width and height in UV for the existing moving kelp shader.
 export function giantKelp(site: Site) {
   const random = randomSequence(173),
     colors: number[] = [],

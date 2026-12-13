@@ -27,8 +27,6 @@ import {
   wrecks,
 } from './terrain'
 
-// One tile supplies smooth swell, fine sediment and the focusing pattern of
-// sunlight. Splat a regular grid of light rays displaced by a sum of waves.
 function waterTexture() {
   const size = 256
   const random = randomSequence(205)
@@ -40,8 +38,6 @@ function waterTexture() {
     y: Math.round((i + 2) * Math.sin(i * 2.4)),
     phase: Math.floor(random() * size * 2),
   }))
-  // All frequencies are integral. A single period replaces millions of
-  // trigonometric evaluations when the dive starts.
   const period = Float32Array.from({ length: size * 2 }, (_, i) => Math.sin((i * Math.PI) / size))
   for (let row = 0; row < size * 2; row++) {
     for (let col = 0; col < size * 2; col++) {
@@ -69,7 +65,6 @@ function waterTexture() {
         const k = index(x, y) * 4
         data[k] = T.MathUtils.clamp(127 + 26 * height, 0, 255)
         data[k + 1] = random() * 255
-        // Smooth one-dimensional wave interference for the light shafts.
         data[k + 3] = T.MathUtils.clamp(
           103 +
             57 * period[(col * 9 + row) & 511] +
@@ -91,9 +86,7 @@ function waterTexture() {
   return tex
 }
 
-// Project sunbeams to an angular coordinate around the refracted sun. Both
-// the seafloor and the water dome see the same shafts, with no ray-march.
-const water = /* glsl */ `
+const water = `
   uniform sampler2D swell, overhang;
   uniform float clock;
   uniform vec3 hull;
@@ -103,8 +96,6 @@ const water = /* glsl */ `
   uniform float whaleShade, sunlight;
   uniform vec4 silt;
   uniform vec4 ink;
-  // Clip the cloud to the visible part of the ray. Sample rolling folds
-  // inside the chord, so the ink has depth even when the port is inside it.
   vec3 inkCloud(vec3 color, vec3 ray, float distanceToSurface) {
     float age = ink.w;
     if (age < 0.) return color;
@@ -155,8 +146,6 @@ const water = /* glsl */ `
     vec2 uv = (q-vec2(${headland.x}.,${headland.z}.)) / vec2(${headland.width}.,${headland.depth}.);
     return texture2D(overhang,uv).g;
   }
-  // Integrate the visible chord through a shaft of sunlit water. The
-  // opaque fragment caps the chord, so no light leaks through a pillar.
   float shaft(vec3 ray, float distance, vec2 hole, float radius) {
     vec2 u = ray.xz + ray.y*vec2(.24,.16);
     vec2 q = cameraPosition.xz + cameraPosition.y*vec2(.24,.16) - hole;
@@ -171,14 +160,10 @@ const water = /* glsl */ `
     float hi = min(distance,t+halfChord);
     if (hi <= lo) return 0.;
     float mid = (hi+lo)*.5;
-    // Broaden the penumbra down the water column. Two displaced samples
-    // keep particles of light moving without making solid vertical bars.
     vec2 stria = .075*(q + u*mid)+clock*.005;
     float s = texture2D(swell,stria,2.).r + texture2D(swell,stria.yx*1.7-clock*.009,2.).r;
     float y = cameraPosition.y + mid*ray.y;
     float caustic = texture2D(swell,stria*1.71+clock*.007,1.).b;
-    // Only the upper water column carries distinct rays. Looking back
-    // up from below still sees the illuminated portion of the shaft.
     float direct = smoothstep(-34.,-17.,y);
     return direct*(hi-lo)*exp(.073*y-.069*mid-2.84*edge)*(.25+.27*s*s+.43*caustic);
   }
@@ -188,8 +173,6 @@ const water = /* glsl */ `
     ${skylights.map(([x, z, r]) => `glow += shaft(ray,d,vec2(${x}.,${z}.),${r});`).join('\n')}
     return (glow/(1.+.095*glow))*vec3(.046,.179,.193)*cave;
   }
-  // Integrate the portion of a sightline inside the sulphide layer.
-  // Stop at the first opaque surface, including branches piercing the mist.
   vec3 river(vec3 color, vec3 ray, float d) {
     if (cave < .01 || abs(cameraPosition.x-80.) > 42. || abs(cameraPosition.z+5.) > 42.) return color;
     float dy = abs(ray.y) < .0001 ? .0001 : ray.y;
@@ -216,7 +199,6 @@ const water = /* glsl */ `
     float incidence = clamp(dot(ray, skylight), 0., 1.);
     vec3 deep = mix(vec3(.001, .006, .023), vec3(.002, .092, .183), up);
     vec3 haze = deep + vec3(.005, .29, .27) * pow(up, 4.);
-    // The bright zone at the surface opens out into the cooler water below.
     vec2 shaft = ray.xz - ray.y * skylight.xz / skylight.y;
     float bearing = shaft.x * inversesqrt(dot(shaft, shaft) + .002);
     vec2 uv = vec2(bearing * .30 + dot(projectSun(cameraPosition), vec2(.018, .008)), clock * .019);
@@ -226,19 +208,14 @@ const water = /* glsl */ `
     haze += vec3(.11, .45, .38) * bloom;
     haze += vec3(.057,.176,.151) * rays * rays * transmission;
     if (waterTint.a > .0) {
-      // Retain the angular pattern of the sun, but diffuse it in turbid water.
       float light = .15 + dot(haze,vec3(.55,6.,2.1));
       if (turbidity > .0) {
-        // Streaks of suspended material move with the same current as nearby
-        // particles. Sample approximately one attenuation length out.
         vec3 p = cameraPosition + ray/extinction.g - displacement;
         float wisp = texture2D(swell,(p.xz + p.y*vec2(.74,1.63))*.036,1.).r;
         light = mix(light,.24+.68*light,turbidity) * (1.+.28*turbidity*(wisp-.5));
       }
       haze = mix(haze,waterTint.rgb*light,waterTint.a);
     }
-    // Warm suspended matter near the surface gives way to blue-green
-    // absorption. The deeper cuts in the chart have little direct sunlight.
     haze *= mix(vec3(.18,.35,.53),vec3(1.),smoothstep(-33.,-4.,cameraPosition.y));
     haze *= mix(vec3(.018,.051,.106),vec3(1.),smoothstep(-93.,-26.,cameraPosition.y));
     haze*=sunlight;
@@ -252,8 +229,6 @@ const water = /* glsl */ `
 function waterSurface(scene: T.Scene, uniforms: WaterUniforms) {
   const surface = createSurface(scene, uniforms)
   const portDepth = { value: 0 }
-  // A camera-centred dome lets the ripples meet the distant haze without a
-  // hard horizon, even on an ascent just below the air/water interface.
   const dome = new T.Mesh(
     new T.SphereGeometry(1, 24, 16),
     new T.ShaderMaterial({
@@ -270,8 +245,6 @@ function waterSurface(scene: T.Scene, uniforms: WaterUniforms) {
       void main() {
         direction = position;
         vec3 wave = waves(cameraPosition.xz, clock);
-        // Perspective-correct signed distance at the glass, before any
-        // ray hits the displaced grid. No sky bleed through a rising wave.
         float forward = -(mat3(viewMatrix) * position).z;
         portHeight = forward * (cameraPosition.y - wave.x)
                    + portDepth * (position.y - dot(position.xz, wave.yz));
@@ -286,8 +259,6 @@ function waterSurface(scene: T.Scene, uniforms: WaterUniforms) {
       void main() {
         vec3 ray = normalize(direction);
         vec3 color = scatter(ray);
-        // Downward rays see the water column through the transparent
-        // wave grid. Sampling the sky here stretches its horizon into bands.
         if (portHeight > 0. && ray.y > -.013) {
           color = mix(color, atmosphere(ray), smoothstep(-.013,0.,ray.y));
         } else if (ray.y > .001 && cameraPosition.y < -1.25) {
@@ -407,8 +378,6 @@ export function wetMaterial(
       ${
         kind === 'crab'
           ? `
-        // Short sideways scuttles separated by rests. Opposing legs
-        // alternate stance while the pincers flex independently.
         ${crabStep}
         float stride = 1.-smoothstep(.0,.49,abs(run));
         transformed.x += sideways;
@@ -571,8 +540,6 @@ export function wetMaterial(
       ${
         kind === 'fish'
           ? `
-        // The school parts around the camera. Move whole instances so
-        // a close pass cannot stretch the head away from the tail.
         vec3 centre = (modelViewMatrix * instanceMatrix[3]).xyz;
         float gap = length(centre);
         float avoid = 1. - smoothstep(.25,2.3,gap);
@@ -589,7 +556,6 @@ export function wetMaterial(
       water +
       'uniform sampler2D stone, grains;\nvarying vec3 world; varying vec2 localDetail; varying vec3 skinPoint;\n' +
       shader.fragmentShader
-        // A finite lamp aperture prevents close subjects from turning white.
         .replace(
           '#include <lights_pars_begin>',
           T.ShaderChunk.lights_pars_begin.replace(
@@ -604,7 +570,6 @@ export function wetMaterial(
         ${
           animal
             ? `
-          // Project a fine mottled layer in the undeformed animal's frame.
           vec3 hide = skinPoint;
           vec2 grainUV = hide.xy + hide.z*vec2(.37,.92);
           vec3 grain = texture2D(swell, grainUV*.57).rgb;
@@ -691,8 +656,6 @@ export function wetMaterial(
         ${
           kind === 'shark'
             ? `
-          // A cylindrical coordinate carries the spots over the shoulders
-          // without stretching them into stripes on the spine.
           float girth = atan(abs(hide.z),hide.y+.001);
           vec2 tile = vec2(hide.x,girth*.82)*5.3;
           tile.x += .28*sin(tile.y*.58)+.12*grain.r;
@@ -756,7 +719,6 @@ export function wetMaterial(
         float caustic = texture2D(swell, uvWave + clock * vec2(.015, .005)).b;
         caustic *= texture2D(swell, uvWave.yx * 1.18 - clock * .013).b + .54;
         float surfaceLight = smoothstep(-20.,-3.,world.y);
-        // Suspended matter softens the ripple pattern before it reaches the bed.
         caustic = mix(caustic,.12,turbidity*.81);
         diffuseColor.rgb *= mix(.68,.54 + caustic * 1.78,surfaceLight) * (.68 + .6 * broad);
         ${
@@ -768,7 +730,6 @@ export function wetMaterial(
           float ridges = sin(28. * world.z + 11. * world.x + 11. * broad + 2.5 * eddy);
           vec3 sand = .15 + 2.65 * seabed * seabed;
           diffuseColor.rgb *= sand * (.73 + .27 * grain + eddy * .24 + .095 * smoothstep(.16,.72,broad) * ridges);
-          // Current-scoured banks expose bedding where sand cannot stay.
           vec3 slope = abs(normalize(vNormal * mat3(viewMatrix)));
           float exposed = 1.-smoothstep(.59,.92,slope.y+.14*(eddy-.5));
           if (exposed > .0) {
@@ -810,8 +771,6 @@ export function wetMaterial(
         ${
           stoneSurface
             ? `
-          // Triplanar projection keeps strata continuous across ceilings,
-          // cliffs and boulders. Weight with the unperturbed world normal.
           vec3 w = abs(vNormal * mat3(viewMatrix));
           w *= w;
           w /= max(.001,dot(w,vec3(1.)));
@@ -827,8 +786,6 @@ export function wetMaterial(
           ${
             kind === 'rock'
               ? `
-            // Coralline crust, orange encrusting sponges and dark algae
-            // break up the bare stone on sunlit faces.
             float growth = smoothstep(-25.,-9.,world.y)*(1.-shadeAt(world));
             float colony = .43*broad+.36*stoneColor.g+.21*texture2D(swell,(world.xy+.83*world.zy)*.43).r;
             vec3 crust = mix(vec3(.047,.081,.024),vec3(.51,.15,.19),smoothstep(.46,.57,colony));
@@ -941,8 +898,6 @@ export function wetMaterial(
         ${
           ['rock', 'mineral', 'sand', 'wreck', 'airframe'].includes(kind)
             ? `
-          // Local relief from the same texture sample used for colour.
-          // Fine detail fades to the geometry normal in the distance.
           float relief = ${stoneSurface ? 'stoneColor.g*.033' : kind === 'sand' ? 'grain*.013' : '(patina+.16*pits)*.011'};
           vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
           vec3 across = cross(dy,normal), along = cross(normal,dx);
@@ -958,12 +913,9 @@ export function wetMaterial(
         .replace(
           '#include <opaque_fragment>',
           `
-        // A soft projected hull shadow helps judge the last few centimetres
-        // of a landing. It disperses as the vehicle leaves the bottom.
         ${
           animal || kind === 'fish'
             ? `
-          // Wet skin picks up a broad reflection at grazing angles.
           vec3 sight = normalize(vViewPosition);
           float rim = pow(1.-clamp(dot(normal,sight),0.,1.),3.);
           vec3 halfLight = normalize(sight + mat3(viewMatrix)*sun);
@@ -975,7 +927,6 @@ export function wetMaterial(
         ${
           kind === 'fish'
             ? `
-          // A shoal turning broadside reflects a wide patch of skylight.
           if (pattern>4.5 && pattern<5.5) {
             float broadside = pow(max(0.,dot(normal,sight)),2.);
             outgoingLight += diffuseColor.rgb*vec3(.43,.56,.69)*(.23+.77*broadside)*(.49+surfaceLight);
@@ -986,7 +937,6 @@ export function wetMaterial(
         ${
           kind === 'sprat'
             ? `
-          // The silver flanks flash together as the school banks.
           vec3 bisector = normalize(mat3(viewMatrix) * sun + normalize(vViewPosition));
           float glint = pow(max(0., dot(normal, bisector)), 21.);
           outgoingLight += vec3(.65,.96,1.) * (.037 + 1.54 * glint);
@@ -1014,8 +964,6 @@ export function wetMaterial(
         `
             : ''
         }
-        // Ambient sunlight is almost gone at the foot of the rift. Keep
-        // the vehicle lamp independent of the depth of the water column.
         float shade = shadeAt(world);
         float nearField = 1.-smoothstep(1.7,7.5,distance(hull,world));
         outgoingLight *= mix(vec3(.24,.49,.63),vec3(1.),max(surfaceLight,nearField));
@@ -1037,8 +985,6 @@ export function wetMaterial(
         ${
           kind === 'gypsum'
             ? `
-          // Alternating cleavage planes and fine inclusions inside the
-          // crystal. Pick up a long grazing reflection along each face.
           vec3 eyeDir = normalize(vViewPosition);
           vec3 facet = normal * mat3(viewMatrix);
           float rim = pow(1.-abs(dot(eyeDir,normal)), 3.);
@@ -1066,7 +1012,6 @@ export function wetMaterial(
         ${
           kind === 'sixgill'
             ? `
-          // The reflective layer in the eye catches the lamp at grazing angles.
           #if NUM_SPOT_LIGHTS > 0
             float eye = length(vec3(hide.xy,abs(hide.z))-vec3(1.68,.05,.253));
             outgoingLight += vec3(.24,.52,.35)*(1.-smoothstep(.014,.023,eye))*cone*
@@ -1075,7 +1020,6 @@ export function wetMaterial(
         `
             : ''
         }
-        // Roll bright reflections off together to retain pigment and detail.
         float peak = max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
         if (peak > .49) outgoingLight *= (.49 + .51*(peak-.49)/(peak+.02))/peak;
         float dist = length(world - cameraPosition);
@@ -1083,8 +1027,6 @@ export function wetMaterial(
           exposed
             ? `
           if (world.y > -.7) {
-            // Away from the tide mark, stone and paint dry out. Only the
-            // submerged part of the sight line absorbs red light.
             vec2 wall = vec2(world.x + world.z*.81, world.y);
             float grit = texture2D(stone,wall*.34).g;
             float damp = smoothstep(-.24,.62,world.y-.35*grit);
@@ -1092,7 +1034,6 @@ export function wetMaterial(
             ${
               kind === 'mineral'
                 ? `
-              // Irregular courses of stone and overlapping slate shingles.
               vec2 block = wall*vec2(2.9,4.7);
               block.x += floor(block.y)*.47;
               vec2 seam = abs(fract(block)-.5);
@@ -1117,7 +1058,6 @@ export function wetMaterial(
             ? `
           if (max(cameraPosition.y,world.y) > .0) {
             float submerged = max(0.,-min(cameraPosition.y,world.y))/max(.001,abs(world.y-cameraPosition.y));
-            // From deeper water the wave surface is part of the sky dome.
             waterPath *= mix(1.,submerged,smoothstep(-2.6,-.42,cameraPosition.y));
           }
         `
@@ -1137,8 +1077,6 @@ export function wetMaterial(
   return material
 }
 
-// Keep the original transforms and submit only instances in front of the
-// camera. Allow for motion and rotation between visibility checks.
 function nearby(mesh: T.InstancedMesh, radius: number) {
   const sphere = new T.Sphere()
   mesh.geometry.computeBoundingSphere()
@@ -1184,8 +1122,6 @@ function reef(scene: T.Group, uniforms: WaterUniforms) {
   const random = randomSequence(191)
   const sand = wetMaterial(uniforms, 'sand')
   const tiles = new Map<number, T.Mesh>()
-  // Subdivide the shelf so the extended tether does not force the whole
-  // seabed through the vertex shader. Bake wreck and reef shadows once.
   function buildTile(x0: number, z0: number) {
     const floor = new T.PlaneGeometry(32, 32, 32, 32)
       .rotateX(-Math.PI / 2)
@@ -1226,8 +1162,6 @@ function reef(scene: T.Group, uniforms: WaterUniforms) {
     scene.add(tile)
     return tile
   }
-  // Maintain a moving window with a full tile of overlap beyond visibility.
-  // Dispose evicted geometry so long dives have a bounded GPU footprint.
   let lastTile = Infinity
   function stream(eye: T.Vector3) {
     const cx = Math.round(eye.x / 32),
@@ -1253,8 +1187,6 @@ function reef(scene: T.Group, uniforms: WaterUniforms) {
   const color = new T.Color()
   const material = wetMaterial(uniforms, 'rock')
   const matrix = new T.Matrix4()
-  // Weather the same ellipsoids that the contact solver uses. Shared positions
-  // on adjacent facets receive identical displacement to keep each rock closed.
   const shape = new T.IcosahedronGeometry(1, 5)
   shape.deleteAttribute('normal')
   shape.deleteAttribute('uv')
@@ -1291,8 +1223,6 @@ function reef(scene: T.Group, uniforms: WaterUniforms) {
     3,
   )
   pebble.setAttribute('color', base)
-  // Leave room for the animals on the gravel bed, including the full
-  // sideways reach of the crabs.
   const clearings: T.Vector3[] = []
   for (let i = -3; i <= 2; i++)
     for (let j = -3; j <= 2; j++) {
@@ -1354,8 +1284,6 @@ function reef(scene: T.Group, uniforms: WaterUniforms) {
   }
 }
 
-// A cold-water sea fan. Each twig is a short taper of the same colony,
-// branching mostly within a single plane perpendicular to the current.
 function seaFan() {
   const points: number[] = [],
     colors: number[] = [],
@@ -1409,8 +1337,6 @@ function seaFan() {
 
 const ledgeRocks = new Set(ledges.flatMap((site) => site.spurs))
 
-// Seat each colony on the visible surface, using the same deformed rock
-// geometry that gets drawn.
 function rockLife(scene: T.Group, uniforms: WaterUniforms, boulder: T.BufferGeometry) {
   const shape = seaStar()
   const random = randomSequence(701)
@@ -1446,7 +1372,6 @@ function rockLife(scene: T.Group, uniforms: WaterUniforms, boulder: T.BufferGeom
     for (let i = 0; i < (ledge ? 1 : 3); i++) {
       const across = 0.38 + random() * 0.41
       const along = random() * 0.84 - 0.42
-      // Place a few specimens on the near faces at the head of the channel.
       const [x, z] =
         rock === rocks[0]
           ? [
@@ -1504,8 +1429,6 @@ function rockLife(scene: T.Group, uniforms: WaterUniforms, boulder: T.BufferGeom
       fans.setColorAt(colonies++, new T.Color(i === 0 ? 0xff643e : 0xffac48))
     }
   }
-  // Bright fans colonise the high-flow margins of the windows and the
-  // exposed ledge beside the offshore summit. Keep their trunks in silt.
   for (const [x, z] of [
     [37, -9],
     [57, 18],
@@ -1554,8 +1477,6 @@ function rockLife(scene: T.Group, uniforms: WaterUniforms, boulder: T.BufferGeom
 
 function kelp(scene: T.Group, uniforms: WaterUniforms) {
   const random = randomSequence(817)
-  // The view frustum culls individual patches instead of transforming
-  // every blade on the entire dive site.
   type Patch = { points: number[]; colors: number[]; uv: number[]; indices: number[] }
   const patches = new Map<number, Patch>()
   const leaf = new T.Color()
@@ -1631,7 +1552,6 @@ function kelp(scene: T.Group, uniforms: WaterUniforms) {
   ]) {
     clump(x, floorAt(x, z) - 0.08, z, height)
   }
-  // Scattered kelp beds follow shallow bottom, independent of the drop.
   for (let i = 0; i < 240; i++) {
     const cx = random() * 337 - 228,
       cz = random() * 403 - 207
@@ -1657,8 +1577,6 @@ function kelp(scene: T.Group, uniforms: WaterUniforms) {
       clump(u, floorAt(u, v) - 0.14, v, 1.6 + random() ** 2 * 4.4)
     }
   }
-  // The shallow sill runs between the kelp channel and the western canyon.
-  // Leave lanes of sand between stands, with the tallest fronds on the edge.
   for (let i = 0; i < 24; i++) {
     const x = -39 - i * 4.2,
       z = -7 + 7 * Math.sin(i * 0.57)
@@ -1678,7 +1596,6 @@ function kelp(scene: T.Group, uniforms: WaterUniforms) {
     fronds.setIndex(indices)
     fronds.computeVertexNormals()
     fronds.computeBoundingSphere()
-    // Allow for the current pushing the blade tips outside their rest pose.
     fronds.boundingSphere!.radius += 1.5
     const bed = new T.Mesh(fronds, foliage)
     scene.add(bed)
@@ -1689,8 +1606,6 @@ function kelp(scene: T.Group, uniforms: WaterUniforms) {
   }
 }
 
-// One shared instance buffer drives five shoal profiles. Heights, fork
-// depth and fin shape vary independently of the markings on each flank.
 function shoalShape(
   marking: number,
   height: number,
@@ -1781,8 +1696,6 @@ function shoalShape(
     'uv',
     new T.Float32BufferAttribute(new Float32Array((vertices.length / 3) * 2).fill(marking), 2),
   )
-  // Distant schools share the same buffers, colours and normals. Skip
-  // intermediate rings and fine fins once the fish are only a few pixels.
   const coarse: number[] = []
   const rings = [0, 2, 3, 5, 6, 7]
   for (let i = 1; i < rings.length; i++) {
@@ -1800,8 +1713,6 @@ function shoalShape(
   return { near: body, far: distant }
 }
 
-// A turn travels from the front of a shoal to its tail. The school
-// compresses through the channel, spreading across the crest on each pass.
 function reefSchools(scene: T.Group, uniforms: WaterUniforms) {
   const salema = shoalShape(5, 0.17, 0.135, 0.095, 0.044, 0x637c75, 0xc4d3cd, 0xf0efdd, 0xdfbd38)
   const perch = shoalShape(6, 0.188, 0.134, 0.071, 0.08, 0x8b3b35, 0xf9814a, 0xfeb877, 0xd75538)
@@ -1821,8 +1732,6 @@ function reefSchools(scene: T.Group, uniforms: WaterUniforms) {
       const dense = shape === salema && featured
       const n = dense ? 182 : featured && !j ? 54 : 19 + Math.floor(random() * 19)
       const mesh = new T.InstancedMesh(shape.near, material, n)
-      // Resident groups have separate lanes. The smaller fish shelter
-      // lower in the sandy cut while the silvery school banks above it.
       const level = coral
         ? [-12.4, -14, -15.63][j]
         : featured
@@ -1896,11 +1805,11 @@ function reefSchools(scene: T.Group, uniforms: WaterUniforms) {
 function shoals(scene: T.Group, uniforms: WaterUniforms) {
   const random = randomSequence(1740)
   const shoalShapes = [
-    shoalShape(0, 0.122, 0.106, 0.1, 0.067, 0x375b76, 0x83abc0, 0xe2e7e9, 0xe19938), // scad
-    shoalShape(1, 0.088, 0.126, 0.13, 0.038, 0x186762, 0x8bb4be, 0xe7edf2, 0x485c70), // mackerel
-    shoalShape(2, 0.208, 0.122, 0.06, 0.083, 0xe3b242, 0xffda68, 0xeae4c9, 0xd78b27), // sergeant major
-    shoalShape(3, 0.146, 0.084, 0.018, 0.042, 0x325633, 0x349577, 0xf2aa6a, 0xe27348), // wrasse
-    shoalShape(4, 0.077, 0.105, 0.125, 0.037, 0x175890, 0x499cbd, 0xe0e6d4, 0xffc437), // fusilier
+    shoalShape(0, 0.122, 0.106, 0.1, 0.067, 0x375b76, 0x83abc0, 0xe2e7e9, 0xe19938),
+    shoalShape(1, 0.088, 0.126, 0.13, 0.038, 0x186762, 0x8bb4be, 0xe7edf2, 0x485c70),
+    shoalShape(2, 0.208, 0.122, 0.06, 0.083, 0xe3b242, 0xffda68, 0xeae4c9, 0xd78b27),
+    shoalShape(3, 0.146, 0.084, 0.018, 0.042, 0x325633, 0x349577, 0xf2aa6a, 0xe27348),
+    shoalShape(4, 0.077, 0.105, 0.125, 0.037, 0x175890, 0x499cbd, 0xe0e6d4, 0xffc437),
   ]
   const fish = new T.InstancedMesh(shoalShapes[0].near, wetMaterial(uniforms, 'fish'), 103)
   fish.boundingSphere = new T.Sphere(new T.Vector3(0, -5, 0), 11)
@@ -1913,9 +1822,6 @@ function shoals(scene: T.Group, uniforms: WaterUniforms) {
     radius: i < 88 ? 6.6 + random() * 3.5 : 3.9 + 1.68 * random(),
     length: i < 88 ? 0.17 + 0.19 * random() : 0.25 + 0.18 * random(),
   }))
-  // Give open water its own wildlife, even far from a wreck. A fixed
-  // pool shares the animated instance buffer. Cell coordinates determine
-  // the school's home, so returning to an area brings back the same fish.
   const groups = Array.from({ length: 25 }, () => {
     const group = fish.clone()
     group.instanceMatrix = fish.instanceMatrix
@@ -1969,11 +1875,7 @@ function shoals(scene: T.Group, uniforms: WaterUniforms) {
   }
 }
 
-// A compact school follows a shared elliptical path. A delay along its
-// length carries turns and changes in depth from the leaders to the tail.
 function sprats(scene: T.Group, uniforms: WaterUniforms) {
-  // Give even the small silver baitfish full flanks, forked tails and
-  // fins when the camera passes through a school.
   const shape = shoalShape(0, 0.083, 0.095, 0.097, 0.037, 0x355464, 0x86a8b6, 0xd6e0e6, 0x80909a)
   shape.near.scale(1, 1, 0.63)
   const school = new T.InstancedMesh(shape.near, wetMaterial(uniforms, 'sprat'), 218)
@@ -2085,8 +1987,6 @@ function sprats(scene: T.Group, uniforms: WaterUniforms) {
   return { schools, update, shape, material: school.material }
 }
 
-// Recycle the waterborne particles in a camera-centred volume. Advect them in
-// world space so motion past the pilot's camera indicates relative water speed.
 function plankton(scene: T.Group, water: WaterUniforms) {
   const random = randomSequence(1008)
   const geometry = new T.BufferGeometry()
@@ -2151,8 +2051,6 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
     tile.wrapS = tile.wrapT = T.RepeatWrapping
     return tile
   }
-  // Roof coverage and projected daylight share a lookup, so lighting a
-  // rock is independent of the number of skylights in the headland.
   const light = new Uint8Array(cover.length * 2)
   for (let k = 0; k < cover.length; k++) {
     light[k * 2] = Math.round(255 * cover[k])
@@ -2215,7 +2113,6 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
     const eye = camera.position
     column.sample(eye.x, eye.y, eye.z)
     uniforms.turbidity.value = column.turbidity
-    // Standard materials on the cable and launch model use Three's scene fog.
     const immersion = 1 - T.MathUtils.smoothstep(eye.y, -0.75, 0.1)
     localFog.setRGB(column.tint.x, column.tint.y, column.tint.z).multiplyScalar(0.61)
     fog.color
@@ -2224,8 +2121,6 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
       .lerp(caveFog, shelter(eye.x, eye.y, eye.z))
     fog.density = 0.105 + 0.108 * column.turbidity * immersion
     updateSurface(camera)
-    // At this elevation the reflecting surface is opaque. Keep the water,
-    // sky, cable and exterior in the title shot and skip the hidden reef.
     submerged.visible = camera.position.y < 0.8
     if (!submerged.visible) return
     swim(time, camera.position)
@@ -2235,7 +2130,6 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
     sparks(time, eye)
     uniforms.cave.value =
       Math.max(0, heightAt(cover, eye.x, eye.z)) * (1 - T.MathUtils.smoothstep(eye.y, -4, -1))
-    // Clear water in the sink gives the pilot a view across the whole hall.
     const clear = uniforms.cave.value * (1 - T.MathUtils.smoothstep(eye.x, 43, 58))
     column.extinction.multiplyScalar(1 - 0.46 * clear)
     updatePlankton()

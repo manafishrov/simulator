@@ -2,8 +2,6 @@ import { t } from './i18n'
 import { recordingFormat } from './video'
 import type { Profile } from './profile'
 
-// Capture the camera feed only, like the desktop app. A WebGL drawing buffer
-// is transient, so photos must be read before the frame is presented.
 function download(blob: Blob, extension: string) {
   const link = document.createElement('a')
   link.download = 'Manafish-' + new Date().toISOString().replaceAll(':', '-') + '.' + extension
@@ -39,8 +37,6 @@ export function createCapture(
       return
     }
     const { framerate, bitrate, keyframeInterval } = profile.camera
-    // MP4 requires a stable frame size across resizes and preset changes.
-    // Keep this recording at the preset selected when it started.
     frames = frameBuffer()
     const stream = frames.canvas.captureStream(framerate)
     const cleanup = () => {

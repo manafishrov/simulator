@@ -1,5 +1,3 @@
-// Cartographic centres are points in open water at the intended inspection
-// depth. The much larger footprints keep drops and boulders out of the sites.
 export const destinationSites = [
   { id: 'rorbu', x: 148, z: -160, y: -14, radius: 8, bed: -17, range: 21 },
   { id: 'bridge', x: 133, z: 131, y: -26, radius: 7, bed: -30, range: 22 },
@@ -88,12 +86,10 @@ export function destinationBed(x: number, z: number, bed: number) {
     const ripple = 0.088 * Math.sin(u * 0.76 + v * 0.2) + 0.076 * Math.sin(v * 0.6 + u * 0.51)
     let height: number = s.bed + ripple
     if (s.id === 'marble') {
-      // Leave the central floor level, then blend up to meet each stone bench.
       height += Math.max(0, Math.min(14, (Math.max(Math.abs(u), Math.abs(v)) - 9) * 1.46))
     } else if (s.id === 'lostforest' || s.id === 'kelpwoods' || s.id === 'basalt') {
       height += 0.34 * Math.sin(0.38 * u) * Math.sin(0.29 * v)
     }
-    // The quarry and forest share a slope. Blend both edges where they meet.
     bed += (height - bed) * t * t * (3 - 2 * t)
   }
   return bed

@@ -7,8 +7,6 @@ const iron = 0x574339,
   brass = 0xc19043,
   rust = 0x944b2e,
   oak = 0x74422a
-// Metres in ship space. The inspection volumes are shared with the model
-// builder, so an exterior shot beside a wall never counts as an interior.
 export const rooms = [
   { id: 'kystbas', x: 0, y: 3.13, z: 2.36, w: 3.3, d: 3.05 },
   { id: 'kraft', x: 0, y: 2.43, z: 1, w: 2.54, d: 2.84 },
@@ -83,8 +81,6 @@ export function deckhouses(m: Yard, id: (typeof rooms)[number]['id']) {
     m.box(iron, x, y - 0.08, z, w + 0.3, 0.16, d + 0.3, true)
     m.box(tint, x, y + 2.54, z, w + 0.42, 0.18, d + 0.42, true)
     for (const s of [-1, 1]) {
-      // Sills stop either side of the door. The open panes above them
-      // are separated by actual mullions, including on the end walls.
       const end = z + (s * d) / 2,
         side = x + (s * w) / 2
       m.box(tint, side, y + 0.49, z, 0.11, 0.98, d, true)
@@ -112,7 +108,6 @@ export function deckhouses(m: Yard, id: (typeof rooms)[number]['id']) {
     const cx = x - w * 0.24,
       cz = front - 0.57
     if (id === 'blucher') {
-      // An overhead switchboard, porcelain insulators and cable conduits.
       for (let i = -1; i <= 1; i++) {
         const u = cx + i * 0.6
         m.box(0x3d544e, u, y + 0.93, cz, 0.56, 1.86, 0.46, true)
@@ -127,7 +122,6 @@ export function deckhouses(m: Yard, id: (typeof rooms)[number]['id']) {
         m.rod(iron, [u, y + 2.38, cz], [u, y + 2.38, cz - 2], 0.048)
       }
     } else if ((id === 'titanic' && y < 19) || (id === 'oriskany' && y < 43)) {
-      // Lower decks have a chart table with drawers and a compass binnacle.
       m.box(oak, cx, y + 0.44, cz, 1.8, 0.88, 0.74, true)
       m.box(0x935836, cx, y + 0.91, cz, 1.97, 0.065, 0.86)
       for (let i = -1; i <= 1; i++)
@@ -150,7 +144,6 @@ export function deckhouses(m: Yard, id: (typeof rooms)[number]['id']) {
       }
       m.rod(rust, [cx + 0.47, y + 1.19, cz - 0.1], [cx + 0.59, y + 1.19, cz + 0.1], 0.012)
     } else {
-      // Nav station with a brass wheel, gauge faces and throttle levers.
       m.box(oak, cx, y + 0.46, cz, 0.91, 0.92, 0.47, true)
       m.box(0x263533, cx, y + 0.94, cz, 0.98, 0.09, 0.53)
       m.rod(brass, [cx, y + 0.87, cz], [cx, y + 0.87, cz - 0.42], 0.057)
@@ -172,8 +165,6 @@ export function deckhouses(m: Yard, id: (typeof rooms)[number]['id']) {
       }
     }
     if (d < 5) continue
-    // A clear central passage joins the two exits. Port and starboard
-    // aisles have different furniture to help pilots orient on return.
     for (let j = 1; j < d / 3 - 1; j++) {
       const u = aft + 3 * j
       for (const side of [-1, 1]) {
@@ -194,7 +185,6 @@ export function deckhouses(m: Yard, id: (typeof rooms)[number]['id']) {
       }
     }
     if (id === 'blucher') {
-      // Fittings bolted to the capsized ship hang from the deck above.
       for (const data of [m.vertices, m.solid]) {
         for (let i = data === m.vertices ? start : contactStart; i < data.length; i += 3) {
           data[i] = 2 * x - data[i]

@@ -56,8 +56,6 @@ function summary(menu: Menu) {
   })
 }
 
-// Only the home screen and cue text are reactive. The camera rig and vehicle
-// continue to run on the simulation clock, even as the menu fades out.
 export function createLaunchMenu(actions: Actions) {
   const [menu, setMenu] = createSignal<Menu>({ phase: 'preparing' })
   const [hints, setHints] = createSignal(false)
@@ -111,7 +109,6 @@ export function createLaunchMenu(actions: Actions) {
   }
 
   function Home() {
-    // A new launch has no assigned location until the drop starts.
     const preview = createMemo(() => (paused() && hints() ? actions.preview() : undefined))
     window.addEventListener('keydown', keydown, true)
     onCleanup(() => window.removeEventListener('keydown', keydown, true))

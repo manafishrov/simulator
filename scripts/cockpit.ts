@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 export function packageCockpit(cwd: string, revision: string) {
-  // Pack a clean export, never local node_modules or an untracked file.
   const workspace = mkdtempSync(join(tmpdir(), 'manafish-pack-'))
   try {
     const source = execFileSync('git', ['archive', revision, 'src'], {
@@ -35,11 +34,7 @@ export function prepareCockpit() {
   if (existsSync(stamp) && readFileSync(stamp, 'utf8') === digest) return
   const output = mkdtempSync('.cockpit-')
   try {
-    // Bun packs every revision with identical timestamps. Use extraction
-    // time so a running Vite server invalidates changed cockpit modules.
     execFileSync('tar', ['-xzmf', file, '-C', output, '--strip-components=1'])
-    // The app uses Paraglide messages. Keep its named function API and
-    // placeholder names, with the simulator locale chosen before rendering.
     const lines = ["import { t } from '../src/i18n'"]
     for (const [key, text] of Object.entries<string>(JSON.parse(messages.toString()))) {
       if (key === '$schema') continue

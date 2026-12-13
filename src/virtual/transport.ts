@@ -19,8 +19,6 @@ let camera: MediaControls
 let profile: Profile
 let commit: () => void
 
-// The stores own mutable Solid proxies. Keep their arrays and the simulator's
-// editable profile independent so a partially edited form cannot change a dive.
 export function hydrate() {
   const {
     keyboard,
@@ -93,7 +91,6 @@ export function connectVehicle(
 
 function patch(changes: object) {
   const next = parseProfile(unwrap(changes), profile)
-  // Preserve other groups' identity while another settings panel is editing them.
   for (const key of Object.keys(changes)) {
     if (Object.hasOwn(next, key)) Reflect.set(profile, key, Reflect.get(next, key))
   }

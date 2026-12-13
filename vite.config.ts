@@ -6,8 +6,7 @@ import autoImport from 'unplugin-auto-import/vite'
 import solid from 'vite-plugin-solid'
 import { defineConfig } from 'vitest/config'
 
-// Resolve the app's platform services before the shared source fallback.
-// Vite's TS paths plugin ignores importers outside tsconfig.include.
+const domTests = ['tests/home.test.ts', 'tests/inputs.test.ts']
 const alias = Object.entries(tsconfig.compilerOptions.paths)
   .filter(([name]) => name !== '@/*')
   .map(([name, [path]]) => ({
@@ -29,7 +28,18 @@ export default defineConfig({
     dedupe: ['solid-js', 'tailwindcss', '@ark-ui/solid'],
   },
   test: {
-    environment: 'node',
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'node',
+          environment: 'node',
+          include: ['tests/**/*.test.{ts,tsx}'],
+          exclude: domTests,
+        },
+      },
+      { extends: true, test: { name: 'dom', environment: 'happy-dom', include: domTests } },
+    ],
     server: {
       deps: {
         inline: [
@@ -41,8 +51,6 @@ export default defineConfig({
         ],
       },
     },
-    include: ['tests/**/*.test.{ts,tsx}'],
-    // Each worker owns an entire procedural seabed, terrain and wreck collision mesh.
     maxWorkers: 3,
     testTimeout: 60_000,
   },

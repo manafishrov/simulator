@@ -10,9 +10,6 @@ type Pilot = Pick<Simulation, 'position' | 'velocity' | 'orientation' | 'thruste
 const { smoothstep, clamp } = T.MathUtils
 const forward = new T.Vector3(1, 0, 0)
 
-// One shaded crack per den. Use the same rock material, sight tests and
-// contact triangles as the rest of the reef. Leave room for the animal to
-// back under the ledge without its arms passing through the sides.
 function den(a: Animal) {
   const m = new Yard(),
     random = randomSequence(846)
@@ -44,8 +41,6 @@ function den(a: Animal) {
   return m.meshGeometry()
 }
 
-// A burst of blue light trails the propellers in plankton-rich water.
-// Individual points stay in world space while each flash dies away.
 function plankton(scene: T.Object3D) {
   const count = 480
   const positions = new T.BufferAttribute(new Float32Array(count * 3), 3).setUsage(
@@ -192,7 +187,6 @@ export function createEncounters(
       const { position, quaternion } = mesh
       if (!mesh.visible) continue
       whale = Math.max(whale, 1 - smoothstep(position.distanceTo(eye), 6, 29))
-      // The long shadow travels with the whale. Penumbra broadens with depth.
       const gap = position.y - eye.y
       if (gap <= 0.5 || gap > 28) continue
       axis.copy(forward).applyQuaternion(quaternion)
@@ -260,8 +254,6 @@ export function createEncounters(
           .multiplyScalar(shark ? 0.8 : 1.7)
         swimmer.angle = Math.atan2(p.z - eye.z, p.x - eye.x)
       }
-      // Follow the pilot's course, peel away gently and rejoin the
-      // unperturbed patrol. No teleport when the pilot turns or stops.
       const age = t - swimmer.since
       const range = p.distanceTo(eye)
       if (age > (shark ? 32 : 24) || range > 17 || Math.abs(eye.y - a.y) > 8)

@@ -1,8 +1,6 @@
 import * as T from 'three'
 import { randomSequence } from './terrain.ts'
 
-// Two ribbons of silversides weave in and out of the column of sunlight.
-// A turn passes down the shoal as its leading edge banks under the roof.
 export function silverSchool(
   scene: T.Object3D,
   shape: { near: T.BufferGeometry; far: T.BufferGeometry },
@@ -60,8 +58,6 @@ export function silverSchool(
   return { fish, update }
 }
 
-// Disturbed plankton light up in place. Short-lived samples of the
-// vehicle's track leave the glow behind when the pilot turns around.
 export function sparkPassage(scene: T.Object3D) {
   const rng = randomSequence(1345)
   const xyz: number[] = []
@@ -98,7 +94,6 @@ export function sparkPassage(scene: T.Object3D) {
         float age=clock-wake[i].w;
         pulse=max(pulse,(1.-smoothstep(.32,3.,age))*(1.-smoothstep(.0,4.8,dot(delta,delta))));
       }
-      // Spontaneous scintillation traces the bend before the ROV reaches it.
       float flicker=.5+.5*sin(clock*(1.6+.5*cos(seed))+seed);
       float ripple=.5+.5*cos(1.5*p.x+.7*p.y+clock*.9);
       glow=(.82*pulse*(.3+.7*flicker)+.96*pow(flicker,9.)*(.14+.86*ripple))*exp(-.116*d)*smoothstep(.14,.6,d);

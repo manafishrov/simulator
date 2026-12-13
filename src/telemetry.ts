@@ -2,8 +2,6 @@ import type { Simulation } from './physics.ts'
 import type { Profile } from './profile.ts'
 import { surfaceAt } from './waves.ts'
 
-// Effective capacity for about an hour at stock cruise with lights (~7.7 A).
-// Voltage calibration only affects the readout.
 const capacity = 7.5
 const warnings = [30, 15, 5]
 
@@ -11,8 +9,6 @@ export function atSurface({ position: { x, y, z }, worldTime }: Simulation) {
   return y >= surfaceAt(x, z, worldTime) - 0.3
 }
 
-// Column order and 10 Hz sampling follow the firmware's built-in blackbox.
-// The simulated vehicle has no geographic position or launch ID in its log.
 const columns = [
   'time (UTC)',
   'elapsed (s)',

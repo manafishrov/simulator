@@ -1,5 +1,3 @@
-// Normal installs only need the verified snapshots. Updating them is explicit
-// so an unrelated checkout or a half-finished firmware edit cannot change a dive.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
@@ -101,6 +99,10 @@ for (const name of roots) {
       'uv',
       'run',
       '--no-project',
+      '--python',
+      '3.13',
+      '--with',
+      'numpy==2.4.4,pydantic==2.12.5,numpydantic==2.0.0',
       'scripts/defaults.py',
     )
     const defaults = JSON.parse(output.toString())

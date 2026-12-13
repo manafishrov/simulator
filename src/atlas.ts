@@ -1,7 +1,6 @@
 import { destinationReferences } from './destinationSites.ts'
 import depths from './depths.json' with { type: 'json' }
 
-// Source tiles are compressed horizontally and vertically for ROV scale.
 function relief(grid: number[], u: number, v: number, scale: number) {
   const edge = Math.min(u, v, 63 - u, 63 - v)
   if (edge <= 0) return 0
@@ -13,8 +12,6 @@ function relief(grid: number[], u: number, v: number, scale: number) {
   const value =
     (1 - b) * ((1 - a) * grid[k] + a * grid[k + 1]) +
     b * ((1 - a) * grid[k + 64] + a * grid[k + 65])
-  // Feather the sampled areas into the shelf along an irregular contour.
-  // The inner portion keeps the surveyed heights and channel profiles.
   const rim =
     32 - Math.hypot(u - 31.5, v - 31.5) + 1.4 * Math.sin(u * 0.4 + v * 0.21) + Math.sin(v * 0.53)
   const t = Math.max(0, Math.min(1, edge / 7, rim / 10))

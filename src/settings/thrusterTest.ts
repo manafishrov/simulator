@@ -1,8 +1,6 @@
 import { rovConfigStore } from '@/stores/rovConfig'
 import { rovTelemetryStore, setRovTelemetryStore, type RovTelemetry } from '@/stores/rovTelemetry'
 
-// Only the calibration screen can request a bench run. Its local preview and
-// readouts are independent of the paused dive, including the battery and log.
 let finished: (() => void) | undefined
 let timer: number | undefined
 let previous: RovTelemetry['thrusterRpms'] | undefined

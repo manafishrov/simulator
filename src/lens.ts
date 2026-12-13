@@ -4,8 +4,6 @@ import { balances, denoise } from './video.ts'
 import type { Profile } from './profile.ts'
 import { surfaceAt, waveScale, waveShader } from './waves.ts'
 
-// Timers follow simulation time so the water on the port pauses with the dive.
-// Hysteresis stops tiny ripples repeatedly reseeding the same set of beads.
 export class WetLens {
   private last = 0
   private emerged = -Infinity
@@ -37,8 +35,6 @@ export class WetLens {
   }
 }
 
-// Long splits branch at irregular intervals, with finer flakes near the
-// point of failure. Generate the mask only for the first flooded port.
 function fracture() {
   const random = randomSequence(1612)
   const canvas = document.createElement('canvas')
@@ -77,8 +73,6 @@ function fracture() {
   return new T.CanvasTexture(canvas)
 }
 
-// Refract the actual camera feed, including the cable and anything behind
-// the glass. The DOM instruments stay sharp and out of photos and recordings.
 export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
   const wet = new WetLens()
   const feed = new T.WebGLRenderTarget(1, 1, { colorSpace: T.SRGBColorSpace })
@@ -122,8 +116,6 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
       varying float height;
       void main() {
         coord = uv;
-        // Project each corner onto the camera's near plane. The meniscus
-        // follows the pitch and roll of the port relative to the local wave.
         vec4 p = port * vec4(position.xy*flip, -1., 1.);
         vec3 world = p.xyz / p.w;
         height = world.y - waves(world.xz, clock).x;
@@ -145,8 +137,6 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
         h += dot(h,h.yzx+33.33);
         return fract((h.xxy+h.yzz)*h.zyx);
       }
-      // A rounded cap refracts the scene in opposite directions at either
-      // edge. Big drops stretch and slide further while fine beads cling.
       vec4 beads(vec2 p, float scale, float motion) {
         vec2 cell = p * scale + floor(seed * 12.) * vec2(1.,-1.);
         vec3 shape = hash(floor(cell));
@@ -161,8 +151,6 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
         float rim = exp(-48.*(r-.81)*(r-.81));
         return vec4(local * mask * (radius + .055), mask * glint, rim);
       }
-      // A fracture runs inward from the port rim. Refract each sector
-      // separately, then wash it out as the housing fills from below.
       vec3 flooded(vec2 uv) {
         vec2 p = (uv-.5)*vec2(aspect,1.);
         vec2 d = p - vec2(.428,.272);
@@ -234,8 +222,6 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
     ),
   )
 
-  // Three compiles separate programs for the display and the wet camera
-  // target. Prepare both before the first wave reaches the glass.
   async function prepare(scene: T.Scene, camera: T.Camera) {
     const display = renderer.compileAsync(scene, camera)
     const lens = renderer.compileAsync(screen, quadCamera)

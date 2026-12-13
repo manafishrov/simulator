@@ -5,7 +5,6 @@ import { defaults } from '../src/profile.ts'
 import { Telemetry, atSurface } from '../src/telemetry.ts'
 import { surfaceAt } from '../src/waves.ts'
 
-// At rest the electronics and lights draw 3 A from the simulated 7.5 Ah pack.
 const idleSeconds = 2.5 * 3600
 
 test('electricity follows simulated time, lighting and the actual spin of each motor', () => {
@@ -43,7 +42,6 @@ test('stock forward thrust with lights lasts about an hour, with shorter runtime
       profile = defaults(),
       meter = new Telemetry()
     sim.controller.configure(profile)
-    // Spool up on the stock controller, then integrate a minute at steady load.
     for (let i = 0; i < 240; i++) sim.step(1 / 120, axes)
     sim.time = 60
     meter.update(sim, profile, lights)

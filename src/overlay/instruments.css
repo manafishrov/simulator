@@ -1,5 +1,3 @@
-/* The simulator positions its WebGL canvas underneath this exact camera
-   rectangle. Leave the surrounding black bars available for app widgets. */
 #live-overlay {
   position: absolute;
   inset: 0;

@@ -81,7 +81,6 @@ function ship(site: (typeof wrecks)[number], tug: boolean) {
       )
     }
   }
-  // Broken rigging, a tow drum and the after hatch.
   m.rod(oxide, [-0.91, deck + 0.62, -2.8], [0.91, deck + 0.62, -2.8], 0.41, true)
   for (const s of [-1, 1]) {
     m.rod(iron, [s * 0.79, deck + 0.62, -2.8], [s * 0.9, deck + 0.62, -2.8], 0.59)
@@ -109,8 +108,6 @@ function ship(site: (typeof wrecks)[number], tug: boolean) {
   return m
 }
 
-// A boat-shaped stepped hull, high tapered wings with four radial engine
-// nacelles and braced wing floats distinguish the Sunderland from a landplane.
 function sunderland(site: (typeof wrecks)[number]) {
   const m = new Yard()
   const silver = 0xaeb4a8,
@@ -208,8 +205,6 @@ function sunderland(site: (typeof wrecks)[number]) {
   return m
 }
 
-// Broken frames, ceiling planks and keelson. Boatbuilders used closely spaced
-// double ribs on the schooner, and a much lighter frame on the merchantman.
 function timbers(site: (typeof wrecks)[number]) {
   const m = new Yard(),
     rng = randomSequence(883)
@@ -301,7 +296,6 @@ function cargo(site: (typeof wrecks)[number]) {
     }
     m.box(0x713620, 0, 1.02, 0, 3, 0.76, 7, true)
   } else {
-    // The four flared corners of an oxhide ingot.
     const outline = new T.Shape()
     outline.moveTo(-0.34, -0.25)
     for (const [x, z] of [
@@ -317,8 +311,6 @@ function cargo(site: (typeof wrecks)[number]) {
     const ingot = new T.ExtrudeGeometry(outline, { depth: 0.08, bevelEnabled: false }).rotateX(
       -Math.PI / 2,
     )
-    // The cargo broke loose as the planking came apart. Taper the stack
-    // toward the spill, leaving ribs and sections of cedar exposed.
     for (let i = -6; i <= 6; i++) {
       const z = i * 0.54,
         span = 2.26 - 0.021 * i * i
@@ -348,8 +340,6 @@ function cargo(site: (typeof wrecks)[number]) {
         )
       }
     }
-    // A line of stone anchors, brilliant blue glass ingots and two
-    // handled jars distinguish the cargo even under a narrow light.
     for (let i = 0; i < 4; i++) {
       const x = -1.41 + i * 0.82
       const stone = new T.Shape()
@@ -425,7 +415,6 @@ function steamer() {
         y = 1.82 + r * Math.sin(a)
       m.rod(dark, [x, y, 2.9], [x, y, 2.94], 0.104)
     }
-    // Only part of one paddle rim remains above the sediment.
     for (let j = 0; j < 10; j++) {
       const a = -0.92 + j * 0.31
       const point = (a: number): Point => [
@@ -465,7 +454,6 @@ function skeleton() {
       for (let j = 0; j < 8; j++) m.rod(bone, arc(j * 0.33), arc(j * 0.33 + 0.33), 0.05, true)
     }
   }
-  // Tufts of bone-eating worms colonise the exposed vertebrae.
   const rng = randomSequence(354)
   for (let i = 0; i < 114; i++) {
     const j = Math.floor(rng() * 34),
@@ -512,7 +500,6 @@ function chimneys() {
       true,
     )
   }
-  // Pale terraces and orange microbial films around the vent field.
   for (let j = 0; j < 48; j++) {
     const a = 2.4 * j,
       r = 1.7 + 1.92 * rng()
@@ -534,7 +521,6 @@ function chimneys() {
   return m
 }
 
-// The San Andrés canoe is short and broad, hollowed from one log.
 function dugout() {
   const m = new Yard()
   const sections: Point[][] = []
@@ -566,7 +552,6 @@ function dugout() {
       const x = side * (0.131 + 0.015 * i)
       m.rod(0x382719, [x, 0.38, -0.32], [x + 0.011, 0.385, 0.26 + i * 0.05], 0.005)
     }
-  // Two worn paddles, a broken blade and the remains of the landing.
   for (const s of [-1, 1]) {
     m.rod(timber, [s * 0.57, 0.46, -0.73], [s * 0.82, 0.4, 0.68], 0.026, true)
     m.part(new T.SphereGeometry(1, 10, 5).scale(0.117, 0.03, 0.29).rotateY(s * 0.2), 0xa66128, [
@@ -640,7 +625,6 @@ export function createWrecks(
   const rng = randomSequence(122)
   return wrecks.map((site) => {
     const yard = build(site)
-    // Small encrustations follow the skin, clustered along seams and rails.
     const count = yard.solid.length / 3
     for (let j = 0; count && j < (site.id === 'canoe' ? 0 : site.length > 10 ? 165 : 18); j++) {
       const k = 3 * Math.floor(rng() * count)

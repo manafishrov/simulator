@@ -7,8 +7,6 @@ import { cover, floorAt, heightAt, shelter } from './terrain.ts'
 
 const { clamp, RAD2DEG } = MathUtils
 
-// The top rail in the app model is 48 mm above the origin. The cable
-// leaves its strain relief another 20 mm above the centre of that rail.
 export const connector = new Vector3(0, 0.068, 0)
 const hullRadii = new Vector3(0.19, 0.056, 0.185)
 const up = new Vector3(0, 1, 0)
@@ -16,8 +14,6 @@ export const maxLine = 190
 const segments = 96
 const effectiveMass = 5.8
 
-// World axes are east, up, south. A sheared cross-current carries two travelling
-// eddies. Each comes from a stream function so its horizontal flow is solenoidal.
 export function flowAt(x: number, y: number, z: number, time: number, speed: number, out: Vector3) {
   const shear = Math.max(0.23, 1 + 0.045 * y)
   const a = x * 0.36 + time * 0.11
@@ -34,7 +30,6 @@ export function flowAt(x: number, y: number, z: number, time: number, speed: num
 
 const normal = new Vector3()
 
-// Project out of the contact and remove just the inward velocity, allowing slide.
 function collide(
   p: Vector3,
   radius: number,
@@ -49,8 +44,6 @@ function collide(
     const z = (p.z - rock.z) / (rock.rz + radius)
     const r2 = x * x + y * y + z * z
     if (r2 >= 1) continue
-    // Correct along the local surface normal. Projecting radially from
-    // the centre of a broad ceiling can fling the line sideways into a wall.
     normal.set(x / (rock.rx + radius), y / (rock.ry + radius), z / (rock.rz + radius))
     const gradient = normal.length()
     if (!gradient) continue
@@ -66,8 +59,6 @@ function collide(
   collideHeadland(p, radius, velocity)
   if (attitude && velocity) wrecks.collideHull(p, attitude, hullRadii, velocity)
   else wrecks.collide(p, radius, velocity)
-  // Even the shallowest sandbank is more than six metres down. Most
-  // tether nodes stay well above it and need no bathymetry interpolation.
   if (p.y - radius > -6) return
   const bottom = floorAt(p.x, p.z) + radius
   if (p.y < bottom) {
@@ -78,8 +69,6 @@ function collide(
 
 const vectors = () => Array.from({ length: segments + 1 }, () => new Vector3())
 
-// A lightly buoyant line with a tension-controlled reel. Positions retain
-// their previous displacement (Verlet). The rope can pull but cannot push.
 class Cable {
   readonly anchor = new Vector3()
   readonly nodes = vectors()
@@ -92,15 +81,12 @@ class Cable {
   payout = 0
 
   reset(start: Vector3, overhead = false) {
-    // A revisit can descend through a small skylight. Keep the tender
-    // over the opening so the initial line cannot cut across the roof.
     const anchor = overhead
       ? this.anchor.set(start.x, 0, start.z)
       : this.anchor.set(start.x - 5, 0, start.z + 8)
     const chord = this.delta.subVectors(anchor, start)
     const length = chord.length()
     const bow = this.water.set(-1, 0.3, 0).projectOnPlane(chord).normalize()
-    // Equally spaced samples along a circular arc avoid a startup tension spike.
     const halfAngle = overhead ? 0.16 : 0.73
     const radius = length / (2 * Math.sin(halfAngle))
     this.payout = 2 * radius * halfAngle
@@ -128,8 +114,6 @@ class Cable {
     wrecks: WreckContacts,
   ) {
     const { nodes, delta, previous, water, tangent, anchor } = this
-    // A surface tender holds station during local manoeuvres, then trails
-    // the pilot. Hold outside a cave so the line feeds through the entrance.
     const dx = hull.x - anchor.x,
       dz = hull.z - anchor.z
     const offset = Math.hypot(dx, dz)
@@ -141,9 +125,6 @@ class Cable {
       nodes[segments].copy(anchor)
     }
     const distance = nodes[0].distanceTo(anchor)
-    // Match open-water payout to the span plus slack. Chasing cable drag
-    // with more line creates a feedback loop on long transits. Give bends
-    // around the limestone room while the tender waits at the entrance.
     const slack = underRock ? 4 + distance * 0.32 : 1.05
     const tensionRate = (this.pull.length() - 1.8) * 0.9
     const demand = distance + slack - this.payout
@@ -156,8 +137,6 @@ class Cable {
       flowAt(p.x, p.y, p.z, time, speed, water).multiplyScalar(dt)
       delta.subVectors(p, previous[i]).sub(water)
       previous[i].copy(p)
-      // Analytic quadratic drag over one step using displacement v*dt. The line
-      // moves through water more freely along its axis than across it.
       tangent.subVectors(nodes[i + 1], previous[i - 1]).normalize()
       const axial = delta.dot(tangent)
       delta.addScaledVector(tangent, -axial)
@@ -174,11 +153,7 @@ class Cable {
       for (let i = segments - 1; i >= 0; i--) {
         const a = nodes[i],
           b = nodes[i + 1]
-        // On reversal an entire span can cut through the vehicle even with
-        // both ends outside it. Push the closest point clear of the hull.
         if (a.distanceToSquared(hull) < near) {
-          // A sphere large enough to clear the thrusters would also bury
-          // the centre mount. Test the span in the hull's ellipsoid instead.
           delta.subVectors(b, a).applyQuaternion(inverse).divide(hullRadii)
           normal.subVectors(a, hull).applyQuaternion(inverse).divide(hullRadii)
           const t = clamp(-normal.dot(delta) / (delta.lengthSq() || 1), 0, 1)
@@ -202,8 +177,6 @@ class Cable {
         if (i < segments - 1) b.sub(delta)
       }
     }
-    // Constraint impulse at the fairlead. Assume 65 g/m including added water.
-    // The tender's slip clutch absorbs short spikes from a snag or a turn.
     this.pull.multiplyScalar((0.065 * rest) / (dt * dt)).clampLength(0, 2.5)
     if (this.guide.threaded) {
       const tension = Math.min(2.5, this.pull.length() + 0.025 * this.guide.length)
@@ -324,7 +297,6 @@ export class Simulation {
   private control(dt: number, axes: readonly number[]) {
     const controller = this.controller
     const { x, y, z } = this.position
-    // Wave pressure decays with depth. An exposed sensor reads zero.
     const pressure = Math.max(
       0,
       -y + surfaceAt(x, z, this.worldTime) * Math.exp(Math.min(0, y) * 1.5),
@@ -338,8 +310,6 @@ export class Simulation {
       this.angularVelocity,
     )
 
-    // The controller issues instantaneous commands. Only the simulated
-    // physical response and the RPM estimate have propeller spin-up lag.
     const [surge, sway, down, pitch, yaw, roll] = controller.axes
     const spool = 1 - Math.exp(-dt / 0.085)
     this.thrust.lerp(this.force.set(sway, -down, -surge), spool)
@@ -350,9 +320,6 @@ export class Simulation {
     }
   }
 
-  // Approximate the displaced volume with four columns around the lower
-  // pressure housing. A crest lifts the wet side while buoyancy falls away
-  // on the exposed side. Fully submerged, the usual trim model takes over.
   private surfaceForces() {
     const { position, velocity, orientation, column, moment, surfaceTorque } = this
     surfaceTorque.setScalar(0)
@@ -366,14 +333,11 @@ export class Simulation {
       moment.crossVectors(column, up)
       surfaceTorque.addScaledVector(moment, -dry * effectiveMass * 9.81 * 0.25)
     }
-    // Propellers ventilate as the hull emerges. Resist water entry and
-    // exit without imposing a position clamp at mean sea level.
     this.force.multiplyScalar(1 - exposed)
     this.force.y -= exposed * effectiveMass * 9.81 + 32 * Math.min(1, exposed * 4) * velocity.y
     surfaceTorque.applyQuaternion(this.inverse)
   }
 
-  /** Integrate one 1/120 s tick. Positions and velocities are in SI units. */
   step(dt: number, axes: readonly number[]) {
     this.time += dt
     this.inverse.copy(this.orientation).invert()
@@ -381,8 +345,6 @@ export class Simulation {
     this.integrate(dt, 0, 0)
   }
 
-  // After signal loss only the water, tether and unpowered hull keep moving.
-  // Freeze the final controller reading and pilot time for the dive report.
   drift(dt: number, flooded: boolean) {
     this.epoch += dt
     this.inverse.copy(this.orientation).invert()
@@ -390,7 +352,6 @@ export class Simulation {
     this.thrust.multiplyScalar(coast)
     this.torque.multiplyScalar(coast)
     for (let i = 0; i < this.thrusters.length; i++) this.thrusters[i] *= coast
-    // Cinematic ballast and nose-down trim, independent of powered flight.
     this.integrate(dt, flooded ? 6.8 : 1.15, flooded ? 1.8 : 0.44)
   }
 
@@ -409,8 +370,6 @@ export class Simulation {
     flowAt(position.x, position.y, position.z, this.worldTime, this.currentSpeed, this.current)
     relative.subVectors(velocity, this.current).applyQuaternion(this.inverse)
 
-    // Body-frame quadratic drag and thrust in N. Effective mass includes added
-    // water. A small upward trim allows recovery with neutral controls.
     force.set(
       14 * this.thrust.x - drag(relative.x, 16),
       16 * this.thrust.y - drag(relative.y, 21),
@@ -423,16 +382,11 @@ export class Simulation {
     velocity.addScaledVector(force, dt / effectiveMass)
     position.addScaledVector(velocity, dt)
 
-    // Angular acceleration in the body frame. The small offset between buoyancy
-    // and mass centres gives a passive righting torque. The line pulls at the top rail.
     relative.copy(this.cable.pull).applyQuaternion(this.inverse)
     moment.crossVectors(connector, relative).add(this.surfaceTorque).multiplyScalar(7)
     relative.copy(up).applyQuaternion(this.inverse)
     moment.x += 1.7 * relative.z - noseDown * relative.y
     moment.z -= 1.7 * relative.x
-    // Resist residual rotation as the motors reverse. Pair the low-speed
-    // drag with enough thrust moment to preserve manual turn-in. Use the
-    // same hull response in both modes, leaving the Pico gains untouched.
     moment.addScaledVector(this.torque, 29)
     angularVelocity.addScaledVector(moment, dt)
     angularVelocity.multiplyScalar(1 / (1 + dt * (10 + 1.25 * angularVelocity.length())))
@@ -445,8 +399,6 @@ export class Simulation {
     collide(position, 0.16, this.wrecks, velocity, orientation)
     const { guide, nodes } = this.cable
     const end = guide.end.copy(connector).applyQuaternion(orientation).add(position)
-    // The tender can feed additional sections during a penetration. A
-    // straight-line clamp to the boat would pull the ROV through plating.
     if (guide.threaded) {
       guide.update(nodes, this.wrecks)
       return
@@ -458,7 +410,6 @@ export class Simulation {
       end.addScaledVector(relative, maxLine - distance)
       const outward = Math.max(0, velocity.dot(relative))
       velocity.addScaledVector(relative, -outward)
-      // Include the reel-stop impulse in this tick's indicated tension.
       this.cable.pull.addScaledVector(relative, (-outward * effectiveMass) / dt)
     }
     guide.update(nodes, this.wrecks)

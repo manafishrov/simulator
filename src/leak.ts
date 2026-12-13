@@ -2,8 +2,6 @@ import * as T from 'three'
 import type { Simulation } from './physics'
 import { randomSequence } from './terrain'
 
-// Air escapes from the failed port in a short rush, then in smaller
-// pockets. Once released each bubble rises independently of the hull.
 export function createLeak(scene: T.Scene) {
   const random = randomSequence(348)
   const count = 165

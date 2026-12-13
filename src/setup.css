@@ -1,5 +1,3 @@
-/* The app supplies navigation, responsive layout, fields and the touch preview.
-   Keep browser-specific styling within the simulator shell. */
 #hud #options:not([open]) {
   display: none;
 }

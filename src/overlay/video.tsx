@@ -1,7 +1,5 @@
 import type { JSX } from 'solid-js'
 
-// The editor is opened from pause, so use the same undisturbed camera frame
-// throughout a drag. The WebGL drawing buffer itself is cleared after display.
 export function CameraFrame(props: { children: JSX.Element; class?: string }) {
   return (
     <div
