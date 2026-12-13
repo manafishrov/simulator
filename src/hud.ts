@@ -349,6 +349,8 @@ export function createHud(sim: Simulation, media: MediaControls, profile: Profil
   function togglePause() {
     input.clear()
     stopRepeats()
+    editor.close()
+    layouts.close()
     paused = !paused
     hud.onPause(paused)
   }

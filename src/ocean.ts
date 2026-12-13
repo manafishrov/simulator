@@ -74,6 +74,34 @@ const water = /* glsl */ `
   uniform float cave, turbidity;
   uniform vec3 extinction, displacement;
   uniform vec4 waterTint;
+  uniform vec4 ink;
+  // Clip the cloud to the visible part of the ray. Sample rolling folds
+  // inside the chord, so the ink has depth even when the port is inside it.
+  vec3 inkCloud(vec3 color, vec3 ray, float distanceToSurface) {
+    float age = ink.w;
+    if (age < 0.) return color;
+    float radius = .15 + 2.25*(1.-exp(-1.65*age)) + .15*age;
+    vec3 offset = cameraPosition - ink.xyz;
+    float along = -dot(ray, offset);
+    float disc = radius*radius + along*along - dot(offset,offset);
+    if (disc <= 0.) return color;
+    float nearT = max(0.,along-sqrt(disc));
+    float farT = min(distanceToSurface,along+sqrt(disc));
+    if (farT <= nearT) return color;
+    float sum = 0.;
+    for (int i=0; i<3; ++i) {
+      vec3 q = (offset + ray*mix(nearT,farT,(float(i)+.5)/3.))/radius;
+      vec2 uv = (q.xy+q.z*vec2(.63,-.47))*.19;
+      float swirl = texture2D(swell,uv+vec2(.008,-.015)*age).r;
+      float billow = texture2D(swell,uv.yx*1.86+.16*swirl+.009*age).r;
+      float lace = texture2D(swell,uv*4.8+.13*billow).r;
+      float density = .87-1.4*dot(q,q)+1.3*(swirl-.5)+.86*(billow-.5)+.45*(lace-.5);
+      sum += smoothstep(.0,.54,density)*(1.-smoothstep(.68,1.,dot(q,q)))*(.22+.57*billow+.42*swirl);
+    }
+    float strength = (1.-smoothstep(1.,12.,age))*smoothstep(0.,.18,age);
+    float opacity = (1.-exp(-.62*sum*(farT-nearT)*strength*strength))*exp(-.036*nearT);
+    return mix(color,vec3(.0006,.00065,.0016),opacity);
+  }
   const vec3 sun = vec3(-.48, .77, -.42);
   const vec3 skylight = vec3(-.385, .544, -.745);
   vec2 projectSun(vec3 p) { return p.xz - p.y * sun.xz / sun.y; }
@@ -229,7 +257,7 @@ function waterSurface(scene: T.Scene, uniforms: WaterUniforms) {
           surface = mix(surface,waterTint.rgb*(.26+2.4*slope),waterTint.a*.77);
           color = mix(color, surface, (1.-smoothstep(-2.6,-1.25,cameraPosition.y)) * exp(-max(d,0.) * (.076+.17*turbidity)));
         }
-        gl_FragColor = vec4(river(color + shafts(ray,38.),ray,38.), 1.);
+        gl_FragColor = vec4(inkCloud(river(color + shafts(ray,38.),ray,38.),ray,38.), 1.);
         #include <colorspace_fragment>
       }`,
   }))
@@ -243,6 +271,7 @@ function waterSurface(scene: T.Scene, uniforms: WaterUniforms) {
 }
 
 export type WaterUniforms = {
+  ink: { value: T.Vector4 }
   waterTint: { value: T.Vector4 }
   extinction: { value: T.Vector3 }
   turbidity: { value: number }
@@ -778,6 +807,7 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'gypsum' | 'turf' | '
         vec3 direction = (world-cameraPosition)/max(.001,dist);
         outgoingLight += shafts(direction,dist);
         outgoingLight = river(outgoingLight,direction,dist);
+        outgoingLight = inkCloud(outgoingLight,direction,dist);
         #include <opaque_fragment>
       `).replace('#include <fog_fragment>', '')
   }
@@ -1559,6 +1589,7 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
   const column = new WaterColumn()
   const motes = new T.Vector3()
   const uniforms = {
+    ink: { value: new T.Vector4(0,0,0,-1) },
     waterTint: { value: column.tint },
     extinction: { value: column.extinction },
     turbidity: { value: 0 },

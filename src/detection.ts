@@ -4,7 +4,11 @@ import type { Profile } from './profile'
 
 // The simulator knows where each shoal is. Bound the visible fish in the
 // camera feed, without exposing any objects in the surrounding survey.
-export function createDetector(schools: InstancedMesh[], profile: Profile) {
+export function createDetector(
+  schools: InstancedMesh[],
+  profile: Profile,
+  masked: (eye: Vector3, target: Vector3) => boolean,
+) {
   const frame = document.querySelector<HTMLElement>('[data-camera-frame]')!
   const layer = document.createElement('div')
   layer.className = 'detections'
@@ -28,7 +32,7 @@ export function createDetector(schools: InstancedMesh[], profile: Profile) {
       box.hidden = true
       point.copy(school.boundingSphere!.center).applyMatrix4(school.matrixWorld)
       const distance = point.distanceTo(camera.position)
-      if (!school.visible || distance > 14 || blocked(camera.position, point)) return
+      if (!school.visible || distance > 14 || masked(camera.position, point) || blocked(camera.position, point)) return
       let x0 = 1,
         y0 = 1,
         x1 = 0,

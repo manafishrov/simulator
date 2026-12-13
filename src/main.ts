@@ -14,12 +14,14 @@ import { createTrails } from './trails'
 import { createWildlife, speciesIds } from './wildlife'
 import { createWrecks } from './wrecks'
 import { createHud } from './hud'
+import { createInk } from './ink'
 import { addJellies } from './jellies'
 import { createLaunch } from './launch'
 import { createLens } from './lens'
 import { createMusic } from './music'
 import { createOcean, wetMaterial } from './ocean'
 import { Simulation } from './physics'
+import { atSurface } from './telemetry'
 import { createTether } from './tether'
 
 const status = document.querySelector<HTMLElement>('#status')!
@@ -80,8 +82,10 @@ function start() {
     if (mesh.geometry.boundingBox!.max.y > 0) scene.add(mesh)
   }
   const wildlife = createWildlife(ocean.submerged, id => wetMaterial(ocean.uniforms, id))
+  const ink = createInk(wildlife.animals, lamp, scenery)
+  ocean.uniforms.ink.value = ink.cloud
   const feeding = createFeeding(ocean.submerged, wildlife.animals, ocean.sprats.shape, ocean.sprats.material)
-  const detect = createDetector([...ocean.schools, ...feeding.schools], hud.profile)
+  const detect = createDetector([...ocean.schools, ...feeding.schools], hud.profile, ink.masks)
   const found = loadFinds()
   const journal = createJournal(found)
   const sightings = loadSightings(found)
@@ -106,9 +110,17 @@ function start() {
     found,
     undefined,
     sightings,
+    ink.masks,
   )
   const clue = createClue(found, wildlife.animals)
-  const launch = createLaunch(scene, sim, ocean.uniforms.swell.value, music.plunge, hud, clue)
+  let initialFinds = found.size
+  let powerNotice: HTMLElement | undefined
+  function replacePack() {
+    hud.telemetry.replacePack()
+    powerNotice?.remove()
+    powerNotice = notify('Surface crew fitted a fresh battery · 100%')
+  }
+  const launch = createLaunch(scene, sim, ocean.uniforms.swell.value, music.plunge, hud, clue, replacePack)
   let exterior: Awaited<ReturnType<typeof import('./vehicle').loadVehicle>> | undefined
   let dirty = true
   async function loadExterior() {
@@ -227,7 +239,9 @@ function start() {
     lamp.target.position.set(0, -0.26, -1.18).applyQuaternion(vehicle.orientation).add(vehicle.position)
     ocean.update(time, camera, sim.currentSpeed)
     const diveTime = launch.active ? launch.diveTime : sim.time
+    if (launch.active) ink.reset()
     proximity = wildlife.update(diveTime, camera.position)
+    if (!launch.active) ink.update(sim.time, sim.worldTime, sim.currentSpeed)
     feeding.update(diveTime, camera.position)
     for (const mesh of scenery)
       mesh.visible = mesh.geometry.boundingSphere!.distanceToPoint(camera.position) < (mesh.parent === scene && camera.position.y > -2.6 ? 95 : 30)
@@ -284,7 +298,7 @@ function start() {
       requestAnimationFrame(frame)
       return
     }
-    if (settings.open && exterior) {
+    if (document.hidden || (settings.open && exterior)) {
       requestAnimationFrame(frame)
       return
     }
@@ -304,8 +318,10 @@ function start() {
       resize()
       canvas.classList.add('pilot')
       chart.begin(sim.position)
+      initialFinds = found.size
+      powerNotice?.remove()
       hud.telemetry.beginDive()
-      hud.telemetry.update(sim, profile)
+      hud.telemetry.update(sim, profile, hud.lights)
       remainder = 0
       nextSurvey = 0
     }
@@ -314,10 +330,24 @@ function start() {
     const axes = hud.axes()
     while (remainder >= tick) {
       sim.step(tick, axes)
-      hud.telemetry.update(sim, profile)
+      hud.telemetry.update(sim, profile, hud.lights)
       remainder -= tick
+      const event = hud.telemetry.powerEvent(sim)
+      if (event === 'lost') {
+        powerNotice?.remove()
+        launch.endDive(chart.distance, found.size - initialFinds)
+        requestAnimationFrame(frame)
+        return
+      }
+      if (event === 'recovered') replacePack()
+      else if (event) {
+        powerNotice?.remove()
+        const action = atSurface(sim) ? 'Pause' : event <= 15 ? 'Surface now and pause' : 'Surface and pause'
+        powerNotice = notify(`Battery ${event}% · ${action} to swap batteries.`)
+      }
     }
-    music.update(hud.music, false, sim.position, sim.workPercent, false, proximity)
+    const reserve = 1 - THREE.MathUtils.smoothstep(hud.telemetry.charge, 0, 15)
+    music.update(hud.music, false, sim.position, sim.workPercent, false, Math.max(proximity, reserve))
     if (dirty || now - lastHud >= 1000 / 30) {
       hud.update()
       lastHud = now

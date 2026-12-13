@@ -39,6 +39,18 @@ turquoise reef water blend into the open sea as you travel.
 In deep water, use the lights and watch the cable tension and depth reading.
 A depth target below the bottom cannot move the hull through the seabed.
 
+The simulated 3 Ah pack lasts about 23 minutes at continuous forward thrust
+with factory settings and the lights on. Ease off the thrusters or press
+**F** to switch off the lights and save power. Warnings appear at 30%, 15%
+and 5%. Leave time to get out of a cave and climb to the surface.
+
+Surface anywhere, pause and choose **Swap battery** to keep exploring on
+the same dive. Within 30 cm of the waves, the crew will also replace an
+empty pack automatically. Lose power deeper down and the dive ends. Your
+recording saves, and you can still check the route and achievements before
+launching again. The pause screen shows remaining charge even if you change
+the voltage calibration of the pilot display.
+
 Follow the debris, shoals and mooring lines. Frame part of a wreck or structure
 within 9.5 m of the camera to log it. Wildlife passes return on a loop.
 Watch for tight balls of silver fish in open water. Hang back to see
@@ -46,6 +58,8 @@ hunters cut through them, or drive through and watch the shoal part and regroup.
 Most species register within 8 m. Get within 5 m of a sixgill shark,
 4 m of a turtle or 3.2 m of a black seadevil. The first sighting of
 each of the twelve featured species earns a wildlife achievement and counts toward the overall total.
+Give giant squid room. Hold a bright beam on one from close range and it
+will jet away, leaving a cloud of ink. Back out or wait for the water to clear.
 The two main reefs and hidden chambers unlock as you enter them.
 Your first cave discovery starts a separate count for the ten finds in the
 cave system. These count toward the same 41 achievements. Dive clues

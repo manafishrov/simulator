@@ -151,3 +151,33 @@
 @media (max-height: 460px) {
   #launch #clue { margin: .5em 0 .8em; max-width: 40em; }
 }
+
+#launch #swap {
+  border: 1px solid #76f3dc99;
+  border-radius: 7px;
+  padding: 0 14px;
+  height: 46px;
+  background: #05232eed;
+  color: #9bffec;
+}
+#launch #swap:hover { border-color: #9bffec; }
+#launch.lost { background: linear-gradient(0deg, #000e1cf5, #03152450 77%, #031524aa); }
+#launch.lost .location::before { background: #ff906c; }
+#launch.lost h1 { margin-bottom: .18em; }
+#launch #report {
+  margin: 0 0 1.6em;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(14px, 1.5vw, 20px);
+  text-wrap: balance;
+}
+body:has(#launch.lost) #pilot-still {
+  display: block;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 79;
+  filter: saturate(.45) brightness(.75);
+}

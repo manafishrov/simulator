@@ -5,6 +5,7 @@ import type { createHud } from './hud'
 import { pilotFov, pilotPose } from './camera'
 import { connector, type Simulation } from './physics'
 import { randomSequence } from './terrain'
+import { atSurface } from './telemetry'
 import { surfaceAt } from './waves'
 import './launch.css'
 
@@ -121,6 +122,7 @@ export function createLaunch(
   onImpact: () => void,
   controls: ReturnType<typeof createHud>,
   clue: ReturnType<typeof createClue>,
+  replacePack: () => void,
 ) {
   const hud = document.getElementById('hud')!
   const title = document.createElement('section')
@@ -130,9 +132,11 @@ export function createLaunch(
     <div class="titles">
       <div class="location"><span id="state">Open water</span></div>
       <h1>Manafish</h1>
+      <p id="report" hidden></p>
       <div id="clue" hidden aria-live="polite"><strong></strong><p></p></div>
       <div class="launch-actions">
       <button id="resume" hidden>Resume dive</button>
+      <button id="swap" hidden>Swap battery</button>
       <button id="deploy" disabled>Launch ROV
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M12 3v17m-7-7 7 7 7-7"/>
@@ -148,6 +152,9 @@ export function createLaunch(
   document.body.append(title)
   const deploy = title.querySelector<HTMLButtonElement>('#deploy')!
   const resume = title.querySelector<HTMLButtonElement>('#resume')!
+  const swap = title.querySelector<HTMLButtonElement>('#swap')!
+  const report = title.querySelector<HTMLElement>('#report')!
+  let lost = false
   const hint = title.querySelector<HTMLButtonElement>('#hint')!
   const panel = title.querySelector<HTMLElement>('#clue')!
   function showClue(open: boolean) {
@@ -193,11 +200,18 @@ export function createLaunch(
     rolling = false
     elapsed = 0
     title.classList.remove('rolling')
-    title.classList.toggle('paused', paused)
-    title.querySelector('#state')!.textContent = paused ? 'Dive paused' : 'Open water'
+    const canResume = paused && !lost
+    title.classList.toggle('paused', canResume)
+    title.classList.toggle('lost', lost)
+    title.querySelector('h1')!.textContent = lost ? 'Signal lost' : 'Manafish'
+    title.querySelector('#state')!.textContent = lost
+      ? `Battery depleted at ${sim.depth.toFixed(1)} m`
+      : paused ? `Dive paused · ${Math.ceil(controls.telemetry.charge)}% charge` : 'Open water'
     deploy.firstChild!.textContent = paused ? 'New dive' : 'Launch ROV'
-    resume.hidden = still.hidden = hint.hidden = !paused
-    showClue(paused && !panel.hidden)
+    report.hidden = !lost
+    resume.hidden = still.hidden = hint.hidden = !canResume
+    swap.hidden = !canResume || !atSurface(sim)
+    showClue(canResume && !panel.hidden)
     spray(-1)
   }
   controls.onPause = (paused) => {
@@ -209,6 +223,17 @@ export function createLaunch(
     }
   }
   resume.onclick = controls.togglePause
+  swap.onclick = () => {
+    replacePack()
+    controls.togglePause()
+  }
+  function endDive(distance: number, finds: number) {
+    lost = true
+    const seconds = String(Math.floor(sim.time % 60)).padStart(2, '0')
+    report.textContent = `${Math.floor(sim.time / 60)}:${seconds} underwater · ${Math.round(distance)} m travelled · ${finds} new ${finds === 1 ? 'find' : 'finds'}`
+    controls.finishRecording()
+    controls.togglePause()
+  }
   function done() {
     title.hidden = true
     hud.removeAttribute('data-menu')
@@ -218,6 +243,7 @@ export function createLaunch(
   function start() {
     if (deploy.disabled || rolling) return
     if (controls.paused) {
+      lost = false
       controls.finishRecording()
       controls.togglePause()
       menu(false)
@@ -240,12 +266,12 @@ export function createLaunch(
       if (event.repeat) return
       if (event.code === 'Escape' && controls.paused) {
         event.preventDefault()
-        controls.togglePause()
+        if (!lost) controls.togglePause()
       } else if (event.code === 'KeyM' || event.code === 'KeyH') {
         document.getElementById(event.code === 'KeyM' ? 'music' : 'help')!.click()
       } else if (event.target === document.body && (event.code === 'Enter' || event.code === 'Space')) {
         event.preventDefault()
-        if (controls.paused) controls.togglePause()
+        if (controls.paused && !lost) controls.togglePause()
         else deploy.click()
       }
     },
@@ -361,6 +387,7 @@ export function createLaunch(
   }
   return {
     rig,
+    endDive,
     splashFrame: () => shotAt(impact + .44, () => innerWidth / innerHeight),
     update,
     cache,

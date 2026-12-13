@@ -1012,12 +1012,14 @@ export function createWildlife(scene: T.Object3D, material: (species: Species) =
     const heave = lure ? 0.15 : id === 'dolphin' || id === 'orca' ? 0.98 : id === 'turtle' ? 0.26 : 0.6
     const frequency = lure ? 0.21 : id === 'oarfish' || id === 'sunfish' ? 0.18 : 0.33
     const bait = feeding && new T.Vector3(x, y, z + feeding * rz)
-    return { id, mesh, x, y, z, rx, rz, speed, phase, heave, frequency, lure, bait }
+    return { id, mesh, x, y, z, rx, rz, speed, phase, heave, frequency, lure, bait, jetAt: -Infinity, jets: 0 }
   })
   function update(t: number, eye: T.Vector3) {
     let proximity = 0
-    for (const { id, mesh, x, y, z, rx, rz, speed, phase, heave, frequency, lure } of animals) {
-      const a = t * speed + phase,
+    for (const { id, mesh, x, y, z, rx, rz, speed, phase, heave, frequency, lure, jetAt, jets } of animals) {
+      // Each jet adds one arc to the accumulated offset, eased in from zero.
+      const arc = jets ? (6 / Math.max(rx, rz)) * (jets - Math.exp(-1.2 * (t - jetAt))) : 0
+      const a = t * speed + phase - arc,
         h = t * frequency + phase
       const sin = Math.sin(a),
         cos = Math.cos(a)

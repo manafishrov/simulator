@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { references, type Discovery } from './atlas.ts'
-import { blocked } from './visibility.ts'
+import { obscured } from './visibility.ts'
 import { speciesIds, type Species } from './wildlife.ts'
 import { reefSites, wrecks } from './terrain.ts'
 
@@ -80,20 +80,9 @@ export function createLog(
   found = new Set<Discovery>(),
   storage?: Pick<Storage, 'setItem'>,
   sightings?: Map<Species, Location>,
+  masked?: (eye: T.Vector3, target: T.Vector3) => boolean,
 ) {
   const ray = new T.Raycaster()
-  const sight = new T.Raycaster()
-  function obscured(eye: T.Vector3, target: T.Vector3, scenery: T.Mesh[], subject?: T.Mesh) {
-    if (blocked(eye, target)) return true
-    sight.set(eye, point.subVectors(target, eye).normalize())
-    sight.far = eye.distanceTo(target)
-    return scenery.some(
-      (model) =>
-        model !== subject &&
-        model.geometry.boundingSphere!.distanceToPoint(eye) < sight.far &&
-        sight.intersectObject(model, false).length,
-    )
-  }
   const point = new T.Vector3()
   // Sample the middle of the actual camera crop. The side rays catch hulls
   // and decks that are framed well but do not cover the exact centre pixel.
@@ -128,7 +117,7 @@ export function createLog(
       for (const sample of samples) {
         ray.setFromCamera(sample, camera)
         const hit = ray.intersectObject(model, false)[0]
-        if (hit && !obscured(p, hit.point, scenery, model)) {
+        if (hit && !masked?.(p, hit.point) && !obscured(p, hit.point, scenery, model)) {
           unlock(site.id)
           break
         }
@@ -142,7 +131,7 @@ export function createLog(
       if (distance > range) continue
       point.copy(mesh.position).project(camera)
       if (Math.abs(point.x) > 0.83 || Math.abs(point.y) > 0.83 || Math.abs(point.z) > 1) continue
-      if (obscured(p, mesh.position, scenery)) continue
+      if (masked?.(p, mesh.position) || obscured(p, mesh.position, scenery)) continue
       if (sightings) {
         const { x, y, z } = mesh.position
         sightings.set(id, { x, y, z })

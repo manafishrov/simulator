@@ -1,5 +1,14 @@
 import type { Simulation } from './physics.ts'
 import type { Profile } from './profile.ts'
+import { surfaceAt } from './waves.ts'
+
+// Gameplay pack, in amp-hours. Meter calibration only affects the readout.
+const capacity = 3
+const warnings = [30, 15, 5]
+
+export function atSurface({ position: { x, y, z }, worldTime }: Simulation) {
+  return y >= surfaceAt(x, z, worldTime) - 0.3
+}
 
 // Column order and 10 Hz sampling follow the firmware's built-in blackbox.
 // The simulated vehicle has no geographic position or launch ID in its log.
@@ -32,6 +41,7 @@ export class Telemetry {
   private active?: Log
   private sequence = 0
   private chargeUsed = 0
+  private warning = 0
   private next = 0
   private last = 0
   water = 11.2
@@ -42,19 +52,34 @@ export class Telemetry {
 
   beginDive() {
     this.active = undefined
-    this.last = this.next = this.chargeUsed = 0
+    this.last = this.next = 0
+    this.replacePack()
     this.internal = 23
+  }
+  replacePack() {
+    this.chargeUsed = this.warning = 0
+    this.battery = 100
+  }
+  get charge() {
+    return 100 * Math.max(0, 1 - this.chargeUsed / capacity)
+  }
+  powerEvent(sim: Simulation) {
+    const charge = this.charge
+    if (charge === 0) return atSurface(sim) ? 'recovered' : 'lost'
+    let crossed
+    while (this.warning < warnings.length && charge <= warnings[this.warning]) crossed = warnings[this.warning++]
+    return crossed
   }
   remove(file: Log) {
     if (file === this.active) this.active = undefined
     const index = this.files.indexOf(file)
     if (index !== -1) this.files.splice(index, 1)
   }
-  update(sim: Simulation, profile: Profile) {
+  update(sim: Simulation, profile: Profile, lights = true) {
     const dt = sim.time - this.last
     this.last = sim.time
     this.water = 3.5 + 7.7 * Math.exp(-sim.depth / 35)
-    this.amps = 1.8
+    this.amps = 1.8 + (lights ? 1.2 : 0)
     for (let i = 0; i < 8; i++) {
       const value = sim.thrusters[i]
       this.rpm[i] = Math.round(Math.abs(value) * 6000)
@@ -62,9 +87,9 @@ export class Telemetry {
     }
     this.chargeUsed += (this.amps * dt) / 3600
     const { minBatteryVoltage, maxBatteryVoltage } = profile.power
-    const voltage = 20.5 - 4.5 * Math.min(1, this.chargeUsed / 10)
+    const voltage = 16 + 4.5 * this.charge / 100
     this.battery = Math.max(
-      0,
+      voltage > minBatteryVoltage ? 1 : 0,
       Math.min(
         100,
         Math.round((100 * (voltage - minBatteryVoltage)) / (maxBatteryVoltage - minBatteryVoltage)),

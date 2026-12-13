@@ -1,4 +1,4 @@
-import { Vector3 } from 'three'
+import { Raycaster, Vector3, type Mesh } from 'three'
 import { ceiling, crown, floorAt, heightAt } from './terrain.ts'
 import { nearbyRocks } from './contacts.ts'
 
@@ -14,4 +14,17 @@ export function blocked(eye: Vector3, center: Vector3) {
     }
   }
   return false
+}
+
+const sight = new Raycaster()
+export function obscured(eye: Vector3, target: Vector3, scenery: Mesh[], subject?: Mesh) {
+  if (blocked(eye, target)) return true
+  sight.set(eye, p.subVectors(target, eye).normalize())
+  sight.far = eye.distanceTo(target)
+  return scenery.some(
+    (model) =>
+      model !== subject &&
+      model.geometry.boundingSphere!.distanceToPoint(eye) < sight.far &&
+      sight.intersectObject(model, false).length,
+  )
 }
