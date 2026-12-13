@@ -67,7 +67,7 @@ for (const name of roots) {
   }
   function add(file: string, bytes: Buffer) {
     pending.set(file, bytes)
-    pin.files[file] = hash(bytes)
+    pins[name].files[file] = hash(bytes)
   }
   if (name === 'app') {
     const source = (file: string) => run(cwd, 'git', 'show', pin.revision + ':' + file)
@@ -113,6 +113,23 @@ for (const name of roots) {
       stdio: 'inherit',
     })
     importController(cwd + '/build/controller.wasm', pin.revision)
+    add(
+      'vendor/controller.tgz',
+      run(
+        cwd,
+        'git',
+        'archive',
+        '--format=tar.gz',
+        pin.revision,
+        'src/control/controller.c',
+        'src/control/controller.h',
+        'scripts/wasm',
+        'Makefile',
+        'flake.nix',
+        'flake.lock',
+        'LICENSE',
+      ),
+    )
   }
 }
 if (updating || prebuilt) {

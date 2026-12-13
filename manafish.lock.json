@@ -17,7 +17,8 @@
   "mcu-firmware": {
     "revision": "a40252c04795ea700bb3c86380aa335144ca9d99",
     "files": {
-      "src/controller.wasm": "bf986c5fe121241f3967949715b42630b621714ee146024ad168c65a22856aef"
+      "src/controller.wasm": "bf986c5fe121241f3967949715b42630b621714ee146024ad168c65a22856aef",
+      "vendor/controller.tgz": "1890508b283df5d7471710b2d82c0b708eeee7b88137d1b10b06f9c0039331aa"
     }
   }
 }

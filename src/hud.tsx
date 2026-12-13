@@ -209,6 +209,19 @@ function SettingsShell(props: { sim: Simulation; lights: boolean; toggleLights: 
                 </a>{' '}
                 · NOAA ETOPO1
               </p>
+              <p>
+                <a href="https://github.com/manafishrov/simulator" target="_blank" rel="noopener">
+                  {t('Source code')}
+                </a>
+                {' · '}
+                <a
+                  href="https://github.com/manafishrov/simulator/blob/47cfd2abf61b8db6eed259c7437c50e29d2d1c81/README.md#third-party-models"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  {t('Model credits')}
+                </a>
+              </p>
             </section>
             <section id="configuration" />
           </div>
