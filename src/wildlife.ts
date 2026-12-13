@@ -1298,6 +1298,7 @@ export function createWildlife(
       lure,
       bait,
       jetAt: -Infinity,
+      jetDirection: new T.Vector3(),
       jets: 0,
     }
   })
@@ -1318,9 +1319,12 @@ export function createWildlife(
       frequency,
       lure,
       jetAt,
+      jetDirection,
       jets,
     } of animals) {
-      const arc = jets ? (6 / Math.max(rx, rz)) * (jets - Math.exp(-1.2 * (t - jetAt))) : 0
+      const jetAge = Math.max(0, t - jetAt)
+      const rejoin = jets ? T.MathUtils.smootherstep(jetAge, 0.8, 4) : 1
+      const arc = jets ? (6 / Math.max(rx, rz)) * (jets - 1 + rejoin) : 0
       const rest = id === 'humpback' && sim ? (t + phase * 64 + 220) % 220 : 0
       const slow = rest > 0 ? T.MathUtils.smootherstep(rest, 35, 90) : 0
       const elapsed =
@@ -1334,6 +1338,11 @@ export function createWildlife(
         y + heave * Math.sin(h) + (id === 'octopus' ? 0.21 : 0),
         z + rz * cos,
       )
+      if (rejoin < 1) {
+        const pulse = 2.4 * jetAge
+        const travel = 6 * (1 - (1 + pulse) * Math.exp(-pulse))
+        mesh.position.addScaledVector(jetDirection, -travel * (1 - rejoin))
+      }
       if (id === 'humpback' && sim) mesh.position.y += 2.35 * Math.sin(Math.PI * slow) ** 2
       const distance2 = mesh.position.distanceToSquared(eye)
       mesh.visible = distance2 < (lure ? 16 : 30) ** 2

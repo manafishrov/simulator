@@ -53,10 +53,15 @@ export function createInk(animals: Animal[], lamp: SpotLight, scenery: Mesh[]) {
       } else if (lit && time - since >= 1.2) {
         released = lit.jetAt = time
         lit.jets++
+        lit.jetDirection.set(1, 0, 0).applyQuaternion(lit.mesh.quaternion)
+        origin
+          .set(0.18, -0.29, 0)
+          .multiplyScalar(lit.mesh.scale.x)
+          .applyQuaternion(lit.mesh.quaternion)
+          .add(lit.mesh.position)
+        jet.copy(lit.jetDirection).multiplyScalar(0.55).addScaledVector(delta, -1.15)
         lit = undefined
-        origin.copy(head)
-        jet.copy(delta).multiplyScalar(-1.65)
-        flowAt(head.x, head.y, head.z, worldTime, current, drift)
+        flowAt(origin.x, origin.y, origin.z, worldTime, current, drift)
       }
     }
     const age = time - released

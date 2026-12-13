@@ -292,9 +292,9 @@ async function start() {
     } else {
       silt.update(sim)
       surveys(camera.position)
-      ink.update(sim.time, sim.worldTime, sim.currentSpeed)
     }
     proximity = wildlife.update(diveTime, camera.position, launch.active ? undefined : sim)
+    if (!launch.active) ink.update(diveTime, time, sim.currentSpeed)
     ocean.uniforms.whaleShade.value = wildlife.shadow
     music.whale = wildlife.whale
     jellies(launch.active ? -1 : diveTime, camera.position)

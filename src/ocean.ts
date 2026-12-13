@@ -359,6 +359,7 @@ export function wetMaterial(
       `
       uniform float clock;
       uniform vec3 drift;
+      ${kind === 'squid' ? 'uniform vec4 ink;' : ''}
       varying vec3 world;
       varying vec2 localDetail;
       varying vec3 skinPoint;
@@ -541,6 +542,14 @@ export function wetMaterial(
         transformed.z += flex * (.22 + .23*tentacle) * cos(sweep + .38*sin(wave));
         transformed.x -= flex * reach * (.14 + .17*tentacle) * bend*bend;
         transformed.yz *= 1.+.074*sin(3.*swimTime+position.x)*smoothstep(.0,1.,-position.x);
+        if (ink.w >= 0. && ink.w < 2.6 && distance(modelMatrix[3].xyz, ink.xyz) < 12.) {
+          float squeeze = smoothstep(.0,.26,ink.w) * (1.-smoothstep(.35,1.25,ink.w));
+          transformed.yz *= 1. - .21*squeeze*smoothstep(.18,1.,-position.x);
+          float lag = ink.w - reach*(.19 + .21*tentacle);
+          float trail = smoothstep(.0,.29,lag) * (1.-smoothstep(.82,2.1,lag));
+          transformed.yz *= 1. - .59*trail*smoothstep(.0,.55,reach);
+          transformed.x += (.16 + .14*tentacle)*trail*reach;
+        }
       `
           : ''
       }
