@@ -1,5 +1,5 @@
 import { MathUtils } from 'three'
-import { cover, floorAt, heightAt, wrecks } from './terrain.ts'
+import { cover, floorAt, heightAt, wreckBed, wrecks } from './terrain.ts'
 
 type Position = { x: number; y: number; z: number }
 const { smoothstep } = MathUtils
@@ -15,8 +15,9 @@ export function scoreMix({ x, y, z }: Position) {
     const dx = x - s.x, dz = z - s.z
     const c = Math.cos(s.yaw), t = Math.sin(s.yaw)
     const across = Math.max(0, Math.abs(dx * c - dz * t) - s.beam / 2)
-    const along = Math.max(0, Math.abs(dx * t + dz * c) - s.length / 2)
-    const gap = Math.hypot(across, along, Math.max(0, y - s.y - 5))
+    const along = dx * t + dz * c
+    const end = Math.max(0, Math.abs(along) - s.length / 2)
+    const gap = Math.hypot(across, end, Math.max(0, y - wreckBed(s, along) - 5))
     site = Math.max(site, 1 - smoothstep(gap, 3, 18))
   }
   const wreck = site * (1 - cave)

@@ -71,6 +71,7 @@ test('the camera logs each wreck only once when close and pointing at its surfac
     const axis = site.id === 'curon' ? new Vector3(0, 0, 1) : new Vector3(0, 1, 0)
     if (site.id === 'curon') target.y += 6
     // Measure from the deck for the large wrecks, well above their keels.
+    if (site.id === 'blucher') target.y += 6
     if (site.id === 'titanic') target.y += 4.9
     if (site.id === 'oriskany') target.y += 5.75
     camera.position.copy(target).addScaledVector(axis, 16)
@@ -263,7 +264,7 @@ test('drops cover open water across the survey, clear of the cave, rocks and rew
 
 test('the open-water sites are spread out independently of the launch', () => {
   const offshore = wrecks.filter((s) => !Number.isFinite(heightAt(crown, s.x, s.z)))
-  assert.equal(offshore.length, 17)
+  assert.equal(offshore.length, 18)
   for (const a of offshore)
     for (const b of offshore) {
       if (a !== b) assert(Math.hypot(a.x - b.x, a.z - b.z) > a.range + b.range + 6, a.id + ' and ' + b.id)
@@ -393,7 +394,7 @@ test('the shelf wrecks sit in the shallows, the deep sites in open water and the
   for (const s of wrecks) {
     assert(Math.abs(floorAt(s.x, s.z) - s.y - 0.32) < 0.01, s.id)
     if (['ishpeming', 'alpena', 'marine', 'heracleion'].includes(s.id)) assert(s.y > -9, s.id)
-    if (['whale', 'vents', 'alvin', 'titanic'].includes(s.id))
+    if (['whale', 'vents', 'alvin', 'titanic', 'blucher'].includes(s.id))
       assert(s.y < -70 && !shelter(s.x, s.y, s.z), s.id)
     if (s.id === 'fossil') assert(s.y < -40 && shelter(s.x, s.y, s.z) > 0.9)
   }
@@ -482,4 +483,19 @@ test('all ten cave discoveries can be logged in one dive from the western mouth 
     observe(camera, [], scenery)
   })
   assert.deepEqual(found, caveIds)
+})
+
+test('Blücher slopes from the raised stern to the buried bow and has a navigable gap below the deck', () => {
+  const { sim, models } = dive()
+  const index = wrecks.findIndex((s) => s.id === 'blucher')
+  const hull = models[index].geometry
+  hull.computeBoundingBox()
+  const { min, max } = hull.boundingBox!
+  assert(Math.abs(max.y + 60) < 1)
+  assert(Math.abs(min.y + 90) < 1.5)
+  assert(Math.abs(floorAt(-188, 39.5) + 90) < 1)
+  driveRoute([
+    [-139, -6, 28], [-139, -24, 28], [-139, -42, 28], [-139, -60, 28],
+    [-139, -67.4, 28], [-138, -67.7, 33.5], [-137, -67.8, 39], [-137, -60, 39],
+  ], sim)
 })

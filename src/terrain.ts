@@ -141,8 +141,17 @@ const sites = [
   { id: 'titanic', x: 57, z: 192, yaw: .37, list: -.041, length: 46, beam: 10.4, range: 25 },
   { id: 'canoe', x: 87, z: 16, yaw: 1.17, list: -.08, length: 1.6, beam: .8, range: 2 },
   { id: 'oriskany', x: -185, z: -141, yaw: -.67, list: .035, length: 62, beam: 15.4, range: 33 },
+  { id: 'blucher', x: -159, z: 36, y: -78, grade: .415, yaw: -1.45, list: -.067, length: 60, beam: 7.2, range: 31 },
 ] as const
-export const wrecks = sites.map(s => ({ ...s, name: references[s.id][0], y: bed(s.x,s.z) - .32 }))
+export const wrecks = sites.map(s => ({
+  grade: 0, y: bed(s.x,s.z) - .32, ...s, name: references[s.id][0],
+}))
+
+// The upturned cruiser follows the western slope. Stop extending the
+// gradient at either end of the hull as the bed rejoins the channel.
+export function wreckBed(s: typeof wrecks[number], along: number) {
+  return s.y - s.grade * Math.max(-s.length/2, Math.min(s.length/2, along))
+}
 
 // Silt banks up to the buried keel. Blend out to the measured bed along
 // the perimeter so a long wreck cannot hang in space over a canyon.
@@ -153,9 +162,9 @@ function sediment(x: number, z: number) {
     const margin = 5 + s.range*.55
     if (Math.abs(dx) > s.range+margin || Math.abs(dz) > s.range+margin) continue
     const across = Math.abs(dx*Math.cos(s.yaw)-dz*Math.sin(s.yaw)) - s.beam*.5
-    const along = Math.abs(dx*Math.sin(s.yaw)+dz*Math.cos(s.yaw)) - s.length*.5
-    const blend = smooth(1-Math.hypot(Math.max(0,across),Math.max(0,along))/margin)
-    if (blend) return y + (s.y + .32 - y)*blend
+    const along = dx*Math.sin(s.yaw)+dz*Math.cos(s.yaw)
+    const blend = smooth(1-Math.hypot(Math.max(0,across),Math.max(0,Math.abs(along)-s.length*.5))/margin)
+    if (blend) return y + (wreckBed(s,along) + .32 - y)*blend
   }
   return y
 }
@@ -188,6 +197,7 @@ export const surveyLines = [
   { top: [133,-4,50], base: [137,53] },
   { top: [69,-4,94], base: [70,99] },
   { top: [44,-4,179], base: [45,177] },
+  { top: [-135,-4,23], base: [-138,26] },
   { top: [-178,-3.8,-124], base: [-179,-126] },
 ] as const
 

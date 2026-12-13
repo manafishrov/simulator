@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { WreckContacts } from './contacts.ts'
 import { randomSequence, wrecks } from './terrain.ts'
 import { Yard, type Point } from './yard.ts'
-import { oriskany, titanic } from './largeWrecks.ts'
+import { blucher, oriskany, titanic } from './largeWrecks.ts'
 import { gomphothere, locomotives, reefBase, campanile, submersible, temple } from './sites.ts'
 
 const iron = 0x544237, oxide = 0x9b552c, timber = 0x846043, paint = 0xb5b69c
@@ -308,6 +308,7 @@ function dugout() {
 function build(site: typeof wrecks[number]) {
   switch(site.id) {
     case 'titanic': return titanic()
+    case 'blucher': return blucher()
     case 'oriskany': return oriskany()
     case 'sunderland': return sunderland(site)
     case 'kystbas': case 'kraft': return ship(site,site.id==='kraft')

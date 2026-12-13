@@ -2,7 +2,7 @@
 
 Pilot the eight-thruster Manafish on one continuous fictional seabed.
 A surface tender follows the ROV so you can visit every site in a single dive.
-The 41 achievements cover wrecks, archaeology, underwater structures, wildlife, reefs and flooded caves.
+The 42 achievements cover wrecks, archaeology, underwater structures, wildlife, reefs and flooded caves.
 The simulator runs locally with WebGL 2 and WebAssembly. It has no connection to an ROV or the
 desktop app.
 
@@ -62,7 +62,7 @@ Give giant squid room. Hold a bright beam on one from close range and it
 will jet away, leaving a cloud of ink. Back out or wait for the water to clear.
 The two main reefs and hidden chambers unlock as you enter them.
 Your first cave discovery starts a separate count for the ten finds in the
-cave system. These count toward the same 41 achievements. Dive clues
+cave system. These count toward the same 42 achievements. Dive clues
 focus on the remaining cave finds while you explore inside.
 Closer to the bottom, watch for crabs walking sideways, sea stars, urchins
 and anemones moving in the current. These small animals live across the
@@ -249,6 +249,10 @@ with the simulator. No map service or API key is needed during a dive.
   was sunk off Munkholmen near Trondheim in 1945. Its wings span 34.39 m.
   The real site is at 57–72 m. The simulated aircraft rests on a shelf
   about 68 m below the surface.
+- [Blücher](https://www.kystverket.no/oljevern-og-miljoberedskap/skipsvrak/blucher/)
+  lies keel up off Askholmene in the Oslofjord. The scaled model follows
+  the [recorded depth profile](https://riksantikvaren.no/fredninger/blucher/),
+  from the raised stern near 60 m to the buried bow at 90 m.
 - The [RMS Titanic](https://www.noaa.gov/rms-titanic) bow section and the
   [USS Oriskany](https://floridapanhandledivetrail.com/Ships/Oriskany)
   artificial reef are scaled to fit the survey and the ROV's depth range.

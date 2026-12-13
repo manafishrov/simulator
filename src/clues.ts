@@ -33,6 +33,7 @@ const hints: Record<Discovery, string> = {
   alvin: 'Look for a small white hull with a pair of arms in the deep channel.',
   heracleion: 'Look for two faces rising above the sand.',
   titanic: 'Trace the rows of portholes to a bow split from its stern.',
+  blucher: 'Follow the upturned keel uphill to three bare propeller shafts.',
   oriskany: 'Look for a tower on the edge of a long, flat deck.',
   sixgill: 'Sweep the dark water slowly. Count the slits behind the eye as it passes.',
   seadevil: 'Try switching your lights off. Watch for one tiny, moving point of light.',
@@ -55,7 +56,7 @@ const sites: Lead[] = [
   ...landmarks,
   ...wrecks.map((s) => ({
     ...s,
-    y: Math.min(-2, s.y + (s.id === 'oriskany' || s.id === 'titanic' ? 10 : 3)),
+    y: Math.min(-2, s.y + (['oriskany', 'titanic', 'blucher'].includes(s.id) ? 10 : 3)),
   })),
 ]
 

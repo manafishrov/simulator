@@ -55,10 +55,10 @@ export class Yard {
     g.computeVertexNormals()
     return g
   }
-  finish(contacts: WreckContacts, site?: { x: number; y: number; z: number; yaw: number; list: number }) {
+  finish(contacts: WreckContacts, site?: { x: number; y: number; z: number; yaw: number; list: number; grade?: number }) {
     function place(g: T.BufferGeometry) {
       if (!site) return g
-      const rotation = new T.Quaternion().setFromEuler(new T.Euler(0, site.yaw, site.list, 'YXZ'))
+      const rotation = new T.Quaternion().setFromEuler(new T.Euler(Math.atan(site.grade ?? 0), site.yaw, site.list, 'YXZ'))
       return g.applyQuaternion(rotation).translate(site.x, site.y, site.z)
     }
     const surface = new T.BufferGeometry()

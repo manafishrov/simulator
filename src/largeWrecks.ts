@@ -134,3 +134,115 @@ export function oriskany() {
   }
   return m
 }
+
+// Blücher lies keel up. Each station gives distance along the wreck,
+// half beam, deck edge and keel. The foredeck disappears into the silt.
+export function blucher() {
+  const m = new Yard(), random = randomSequence(1940)
+  const frames = [
+    [-32,.12,2.48,2.75],[-31,1.46,2.55,3.05],[-29,2.14,2.52,3.44],
+    [-26,2.68,2.47,3.83],[-23,2.99,2.39,4.42],[-20,3.23,2.31,5.06],
+    [-16,3.46,2.2,5.63],[-11,3.58,2.07,5.89],[-6,3.6,1.95,5.98],
+    [-2,3.6,1.84,5.96],[3,3.6,1.69,5.87],[8,3.57,1.57,5.75],
+    [13,3.42,1.37,5.58],[17,3.13,1.09,5.39],[21,2.67,.78,5.13],
+    [25,1.99,.41,4.79],[28,1.23,.07,4.35],[30,.63,-.24,3.78],
+    [31.4,.29,-.54,2.51],[32,.035,-.76,.16],
+  ]
+  const section = ([z,w,d,k]: number[]): Point[] => {
+    const h = k-d
+    const half: Point[] = [
+      [w,d,z],[w,d+h*.31,z],[.965*w,d+h*.57,z],[.86*w,d+h*.77,z],
+      [.7*w,d+h*.91,z],[.48*w,d+h*.98,z],[.16*w,k,z],
+    ]
+    return [...half,...half.slice().reverse().map(([x,y,z]):Point=>[-x,y,z])]
+  }
+  const stations = frames.map(section)
+  // A transverse fracture interrupts the plates amidships. Turn the
+  // torn rims inward to a dark recess, keeping the collision skin closed.
+  const split = frames.findIndex(([z])=>z===-2)
+  const seam = stations[split]
+  const tear = seam.map(([,y])=>({
+    offset: .29*(random()-.5),
+    width: .026+Math.max(0,y-2.1)*(.036+.04*random()),
+  }))
+  const lip = (side:number, inset:number) => seam.map(([x,y,z],j):Point=>[
+    x*(1-.19*inset), y-inset*Math.max(0,y-2)*.18,
+    z+tear[j].offset+side*tear[j].width,
+  ])
+  const plates = [...stations]
+  plates.splice(split,1,lip(-1,0),lip(-1,.88),lip(1,1),lip(1,0))
+  m.skin(plates,(i,j)=> {
+    if (i===split+2) return 0x080f10
+    if (i===split+1 || i===split+3) return iron
+    return j===13 ? deck : j===0 || j===12 ? steel
+      : j===1 || j===11 ? 0x404b47 : [0x794633,0x844633,0x784332,0x884e34][(i+3*j)%4]
+  })
+
+  for (let i=1;i<frames.length;i++) {
+    const [z,w,d,k]=frames[i], [a,b,c,h]=frames[i-1]
+    const at = (t:number,side:number,lift:number):Point =>
+      [side*(b+(w-b)*t),c+(d-c)*t+lift,a+(z-a)*t]
+    if (i>3 && i<19) {
+      const start:Point = [0,h,a+(i === split+1 ? .42 : 0)]
+      const end:Point = [0,k,z-(i === split ? .42 : 0)]
+      m.rod(iron,start,end,.083)
+    }
+    for (const side of sides) {
+      m.rod(iron,at(0,side,0),at(1,side,0),.055)
+      // Narrow bilge fins and intermittent raised seams across the plates.
+      const j = side === 1 ? 3 : 10
+      if (i>=6 && i<=15 && i!==split && i!==split+1) {
+        const p=stations[i-1][j], q=stations[i][j]
+        const edge = ([x,y,z]:Point):Point => [x+side*.21,y+.2,z]
+        m.panel(p,q,edge(q),edge(p),iron)
+        m.rod(rust,edge(p),edge(q),.039)
+      }
+      if (i>3 && i<17 && i!==split) {
+        for (let n=0;n<6;n++) {
+          const u=side===1?n:12-n
+          m.rod(iron,stations[i][u],stations[i][u+1],.021)
+        }
+      }
+      if (i<3 || i>16) continue
+      const count = Math.ceil((z-a)/1.04)
+      for (let n=0;n<count;n++) {
+        const t=(n+.5)/count
+        const [x,y,u]=at(t,side,.48)
+        m.rod(iron,[x-side*.12,y,u],[x+side*.027,y,u],.12)
+        m.rod(dark,[x,y,u],[x+side*.041,y,u],.091)
+        if (random()<.23) continue
+        const post=at(t,side,0)
+        const foot:Point=[x+side*(random()-.36)*.31,y-.87,u+random()*.16]
+        m.rod(iron,post,foot,.022)
+        if (n && random()<.78) m.rod(rust,foot,at(t-1/count,side,-.39),.015)
+      }
+    }
+  }
+
+  // The screws are gone. Leave the three projecting shafts, collars,
+  // angled bearing supports and the rudder silhouetted above the stern.
+  for (const side of [-1,0,1]) {
+    const x = side*1.76, z = side ? -26 : -28.7, y = side ? 5.37 : 5.62
+    m.rod(iron,[x*.84,5.03,-14],[x,y,z],.143,true)
+    m.rod(steel,[x,y,z+.54],[x,y,z-.08],.215,true)
+    m.rod(iron,[x,y,z-.08],[x,y,z-.39],.107)
+    for (const s of sides) {
+      m.rod(steel,[x+s*.65,3.12,z+2.2],[x,y-.07,z+1.25],.094,true)
+    }
+    m.rod(rust,[x,y-.07,z+1.01],[x,y-.07,z+1.55],.224,true)
+  }
+  m.skin([[3,-31,-28.94,.17],[5.6,-31.35,-29.54,.12],[6.61,-31.29,-30.3,.055]]
+    .map(([y,a,b,w])=>[[-w,y,a],[-w,y,b],[w,y,b],[w,y,a]]),()=>iron)
+
+  // Collapsed deckhouses support the hull clear of the bed amidships.
+  // The last stretch under the stern is open to the ROV.
+  for (const [z,w,h] of [[-13,1.92,2.25],[-6,2.36,2.1],[2,2.12,1.94],[9,1.69,1.72]]) {
+    m.box(steel,.26,h*.5,z,w*2,h+.35,5.8,true)
+    m.box(iron,.42,.6,z,w*2+.52,.15,6.1,true)
+    for (const s of sides) {
+      for (let j=-3;j<=3;j++) m.box(glass,.26+s*w,h*.58,z+j*.74,.043,.38,.53)
+      m.rod(rust,[s*3.11,h-.04,z+2],[s*2.4,.09,z+.44],.091,true)
+    }
+  }
+  return m
+}

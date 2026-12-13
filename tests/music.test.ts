@@ -22,3 +22,12 @@ test('the score follows the local habitat and ignores sites far below the ROV', 
     previous = mix.wreck
   }
 })
+
+test('the wreck score follows the slope from the raised stern to the deeper bow of Blücher', () => {
+  const site = wrecks.find((s) => s.id === 'blucher')!
+  const stern = { x: site.x - 28 * Math.sin(site.yaw), z: site.z - 28 * Math.cos(site.yaw) }
+  const bow = { x: site.x + 28 * Math.sin(site.yaw), z: site.z + 28 * Math.cos(site.yaw) }
+  assert.equal(scoreMix({ ...stern, y: -60 }).wreck, 1)
+  assert.equal(scoreMix({ ...bow, y: -60 }).wreck, 0)
+  assert.equal(scoreMix({ ...bow, y: -84 }).wreck, 1)
+})
