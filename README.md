@@ -33,6 +33,9 @@ starts with a fresh vehicle state, cable and launch point.
 Press **U** to level the ROV and **O** to hold depth. You can still drift
 sideways in the current. Shallow shelves drop into connected channels
 up to about 98 m deep.
+Silt settles in the shallows around the ruins. Climb a few metres to
+see farther. Green plankton-rich banks, blue Atlantic water and pale
+turquoise reef water blend into the open sea as you travel.
 In deep water, use the lights and watch the cable tension and depth reading.
 A depth target below the bottom cannot move the hull through the seabed.
 

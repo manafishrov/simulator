@@ -3,6 +3,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createGrotto } from './grotto'
 import { createSurface, daylight } from './surface'
 import { waveShader } from './waves'
+import { WaterColumn } from './water'
 import { flowAt } from './physics'
 import { speciesIds, type Species } from './wildlife'
 import { columns, cover, floorAt, headland, heightAt, nearWreck, rows, randomSequence, rockRadius, rocks, shelter, skylights, wrecks } from './terrain'
@@ -67,7 +68,9 @@ const water = /* glsl */ `
   uniform sampler2D swell, overhang;
   uniform float clock;
   uniform vec3 hull;
-  uniform float cave;
+  uniform float cave, turbidity;
+  uniform vec3 extinction, displacement;
+  uniform vec4 waterTint;
   const vec3 sun = vec3(-.48, .77, -.42);
   const vec3 skylight = vec3(-.385, .544, -.745);
   vec2 projectSun(vec3 p) { return p.xz - p.y * sun.xz / sun.y; }
@@ -148,6 +151,18 @@ const water = /* glsl */ `
     float transmission = smoothstep(-.57, .54, ray.y) * (.2 + .8 * incidence);
     haze += vec3(.11, .45, .38) * bloom;
     haze += vec3(.057,.176,.151) * rays * rays * transmission;
+    if (waterTint.a > .0) {
+      // Retain the angular pattern of the sun, but diffuse it in turbid water.
+      float light = .15 + dot(haze,vec3(.55,6.,2.1));
+      if (turbidity > .0) {
+        // Streaks of suspended material move with the same current as nearby
+        // particles. Sample approximately one attenuation length out.
+        vec3 p = cameraPosition + ray/extinction.g - displacement;
+        float wisp = texture2D(swell,(p.xz + p.y*vec2(.74,1.63))*.036,1.).r;
+        light = mix(light,.24+.68*light,turbidity) * (1.+.28*turbidity*(wisp-.5));
+      }
+      haze = mix(haze,waterTint.rgb*light,waterTint.a);
+    }
     // Warm suspended matter near the surface gives way to blue-green
     // absorption. The deeper cuts in the chart have little direct sunlight.
     haze *= mix(vec3(.18,.35,.53),vec3(1.),smoothstep(-33.,-4.,cameraPosition.y));
@@ -205,7 +220,8 @@ function waterSurface(scene: T.Scene, uniforms: WaterUniforms) {
           vec3 surface = mix(vec3(.001,.094,.167), vec3(.029,.565,.585), slope);
           surface += vec3(.35,.61,.61) * skylightWindow * (.33 + slope * .84);
           surface += vec3(.82,1.,.92) * pow(facing, 31.) * (.12 + glint * 2.1 + ripples.y);
-          color = mix(color, surface, (1.-smoothstep(-2.6,-1.25,cameraPosition.y)) * exp(-max(d,0.) * .076));
+          surface = mix(surface,waterTint.rgb*(.26+2.4*slope),waterTint.a*.77);
+          color = mix(color, surface, (1.-smoothstep(-2.6,-1.25,cameraPosition.y)) * exp(-max(d,0.) * (.076+.17*turbidity)));
         }
         gl_FragColor = vec4(river(color + shafts(ray,38.),ray,38.), 1.);
         #include <colorspace_fragment>
@@ -221,6 +237,10 @@ function waterSurface(scene: T.Scene, uniforms: WaterUniforms) {
 }
 
 export type WaterUniforms = {
+  waterTint: { value: T.Vector4 }
+  extinction: { value: T.Vector3 }
+  turbidity: { value: number }
+  displacement: { value: T.Vector3 }
   swell: { value: T.Texture }
   overhang: { value: T.Texture }
   clock: { value: number }
@@ -433,6 +453,8 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'mineral' | 'airframe
         float caustic = texture2D(swell, uvWave + clock * vec2(.015, .005)).b;
         caustic *= texture2D(swell, uvWave.yx * 1.18 - clock * .013).b + .54;
         float surfaceLight = smoothstep(-20.,-3.,world.y);
+        // Suspended matter softens the ripple pattern before it reaches the bed.
+        caustic = mix(caustic,.12,turbidity*.81);
         diffuseColor.rgb *= mix(.68,.54 + caustic * 1.78,surfaceLight) * (.68 + .6 * broad);
         ${kind === 'sand' ? `
           vec3 seabed = texture2D(grains,world.xz*.26).rgb;
@@ -619,7 +641,7 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'mineral' | 'airframe
             waterPath *= mix(1.,submerged,smoothstep(-2.6,-.42,cameraPosition.y));
           }
         ` : ''}
-        vec3 transmittance = exp(-waterPath * vec3(.254,.135,.115));
+        vec3 transmittance = exp(-waterPath * extinction);
         outgoingLight = outgoingLight * transmittance + (1. - transmittance) * scatter((world - cameraPosition) / max(.001, dist));
         vec3 direction = (world-cameraPosition)/max(.001,dist);
         outgoingLight += shafts(direction,dist);
@@ -1233,18 +1255,19 @@ function sprats(scene: T.Group, uniforms: WaterUniforms) {
 
 // Recycle the waterborne particles in a camera-centred volume. Advect them in
 // world space so motion past the pilot's camera indicates relative water speed.
-function plankton(scene: T.Group) {
+function plankton(scene: T.Group, water: WaterUniforms) {
   const random = randomSequence(1008)
   const geometry = new T.BufferGeometry()
-  const xyz = new T.Float32BufferAttribute(new Float32Array(2700 * 3), 3)
+  const base = 2700
+  const xyz = new T.Float32BufferAttribute(new Float32Array(base * 3 * 3), 3)
   for (let i = 0; i < xyz.array.length; i++) xyz.array[i] = (random() - .5) * 16
   geometry.setAttribute('position', xyz)
-  const displacement = new T.Vector3()
   const points = new T.Points(geometry, new T.ShaderMaterial({
-    uniforms: { displacement: { value: displacement } },
+    uniforms: { displacement: water.displacement, turbidity: water.turbidity, waterTint: water.waterTint },
     transparent: true, depthWrite: false, blending: T.AdditiveBlending,
     vertexShader: `
       uniform vec3 displacement;
+      uniform float turbidity;
       varying float alpha;
       void main() {
         vec3 offset = mod(position + displacement - cameraPosition + 8., 16.) - 8.;
@@ -1252,24 +1275,33 @@ function plankton(scene: T.Group) {
         float d = length(offset);
         gl_Position = projectionMatrix * view;
         float seed = fract(float(gl_VertexID) * .618);
-        gl_PointSize = clamp((3.5 + 7. * seed) / d, 1., 8.);
+        float extra = smoothstep(.0,.32,float(gl_VertexID)/${base}. - 1.);
+        gl_PointSize = clamp((3.5 + 7. * seed) * (1.-.29*extra) / d, 1., 8.);
         alpha = (1. - smoothstep(-.18, .0, cameraPosition.y + offset.y)) * (.13 + .52 * seed) * (1. - smoothstep(2., 8., d)) * smoothstep(.12,.7,d);
+        if (gl_VertexID >= ${base}) {
+          float level = (float(gl_VertexID)-${base}.) / ${2*base}.;
+          alpha *= .61*smoothstep(level,level+.12,turbidity);
+        }
+        alpha *= exp(-.24*turbidity*d);
       }`,
     fragmentShader: `
+      uniform vec4 waterTint;
       varying float alpha;
       void main() {
         float r = length(gl_PointCoord - vec2(.5));
-        gl_FragColor = vec4(.67,.94,1.,alpha * (1. - smoothstep(.0,.5,r)));
+        vec3 color = mix(vec3(.67,.94,1.),.28+4.4*waterTint.rgb,waterTint.a);
+        gl_FragColor = vec4(color,alpha * (1. - smoothstep(.0,.5,r)));
       }`,
   }))
   points.frustumCulled = false
   scene.add(points)
-  return displacement
+  return () => geometry.setDrawRange(0,base+Math.ceil(2*base*water.turbidity.value))
 }
 
 export function createOcean(scene: T.Scene, hull: T.Vector3) {
   scene.background = new T.Color(0x12627b)
-  scene.fog = new T.FogExp2(0x074269, .105)
+  const fog = new T.FogExp2(0x074269, .105)
+  scene.fog = fog
   const sun = new T.DirectionalLight(0xd4fbfb, 2.12)
   sun.position.set(-.48,.77,-.42)
   scene.add(sun, new T.HemisphereLight(0x89dffb, 0x213853, 1.48))
@@ -1294,7 +1326,13 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
   const overhang = new T.DataTexture(light,columns,rows,T.RGFormat)
   overhang.minFilter = overhang.magFilter = T.LinearFilter
   overhang.needsUpdate = true
+  const column = new WaterColumn()
+  const motes = new T.Vector3()
   const uniforms = {
+    waterTint: { value: column.tint },
+    extinction: { value: column.extinction },
+    turbidity: { value: 0 },
+    displacement: { value: motes },
     overhang: { value: overhang },
     cave: { value: 0 },
     stone: { value: texture('cliff_side') },
@@ -1312,12 +1350,21 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
   const updateKelp = kelp(submerged, uniforms)
   const swim = shoals(submerged, uniforms)
   const school = sprats(submerged, uniforms)
-  const motes = plankton(submerged)
+  const updatePlankton = plankton(submerged, uniforms)
+  const localFog = new T.Color()
   const caveFog = new T.Color(0x03181e)
   function update(time: number, camera: T.PerspectiveCamera, speed: number) {
     if (time < uniforms.clock.value) motes.setScalar(0)
     const dt = Math.max(0, Math.min(.25, time - uniforms.clock.value))
     uniforms.clock.value = time
+    const eye = camera.position
+    column.sample(eye.x, eye.y, eye.z)
+    uniforms.turbidity.value = column.turbidity
+    // Standard materials on the cable and launch model use Three's scene fog.
+    const immersion = 1-T.MathUtils.smoothstep(eye.y,-.75,.1)
+    localFog.setRGB(column.tint.x,column.tint.y,column.tint.z).multiplyScalar(.61)
+    fog.color.set(0x074269).lerp(localFog,column.tint.w*immersion).lerp(caveFog,shelter(eye.x,eye.y,eye.z))
+    fog.density = .105 + .108*column.turbidity*immersion
     updateSurface(camera)
     // At this elevation the reflecting surface is opaque. Keep the water,
     // sky, cable and exterior in the title shot and skip the hidden reef.
@@ -1325,9 +1372,8 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
     if (!submerged.visible) return
     swim(time,camera.position)
     school.update(time, camera.position)
-    const eye = camera.position
     uniforms.cave.value = Math.max(0,heightAt(cover,eye.x,eye.z)) * (1-T.MathUtils.smoothstep(eye.y,-4,-1))
-    scene.fog!.color.set(0x074269).lerp(caveFog, shelter(eye.x,eye.y,eye.z))
+    updatePlankton()
     updateReef(eye)
     grotto(time,eye)
     updateKelp(eye)

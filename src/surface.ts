@@ -60,6 +60,7 @@ export function createSurface(scene: T.Scene, water: WaterUniforms) {
       uniform float clock;
       uniform sampler2D swell;
       uniform vec3 hull;
+      uniform vec4 waterTint;
       varying vec3 point;
       varying vec2 slope;
       void main() {
@@ -87,6 +88,7 @@ export function createSurface(scene: T.Scene, water: WaterUniforms) {
           vec3 reflection = atmosphere(mirror);
           float specular = pow(max(0.,dot(mirror,normalize(vec3(-.40,.74,-.55)))),380.);
           vec3 sea = mix(vec3(.004,.044,.057), vec3(.025,.20,.204), .45 + point.y*3.3 + ripples.x*.22);
+          sea = mix(sea,waterTint.rgb*(.56+point.y*1.65+.28*ripples.x),waterTint.a);
           color = mix(sea, reflection, fresnel) + vec3(2.2,2.04,1.76)*specular;
           float froth = wash * smoothstep(.18,.55, fine.y + chop.x*.45);
           color = mix(color, vec3(.63,.82,.81), froth*.54);
@@ -97,8 +99,10 @@ export function createSurface(scene: T.Scene, water: WaterUniforms) {
           float window = smoothstep(.65,.704,facing);
           vec3 reflection = mix(vec3(.002,.033,.066),vec3(.006,.202,.236),pow(1.-facing,2.));
           vec3 light = atmosphere(transmitted + vec3(.00001,0.,0.));
+          reflection = mix(reflection,waterTint.rgb*(.42+1.-facing),waterTint.a);
           color = mix(reflection, light * vec3(.76,1.,1.), window * (1.-fresnel));
-          color = mix(vec3(.003,.20,.27),color,exp(-.16*distanceToEye));
+          vec3 sea = mix(vec3(.003,.20,.27),waterTint.rgb,waterTint.a);
+          color = mix(sea,color,exp(-.16*distanceToEye));
           color += vec3(.014,.066,.059)*(ripples.y+chop.x*.7);
           alpha = exp(-.075*distanceToEye);
         }
