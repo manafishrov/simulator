@@ -126,7 +126,8 @@ export function createLog(
     for (const { id, mesh } of animals) {
       if (!mesh.visible || (found.has(id) && (!sightings || sightings.has(id)))) continue
       const distance = mesh.position.distanceTo(p)
-      if (distance > (id === 'turtle' ? 4 : 8)) continue
+      const range = id === 'seadevil' ? 3.2 : id === 'sixgill' ? 5 : id === 'turtle' ? 4 : 8
+      if (distance > range) continue
       point.copy(mesh.position).project(camera)
       if (Math.abs(point.x) > 0.83 || Math.abs(point.y) > 0.83 || Math.abs(point.z) > 1) continue
       if (obscured(p, mesh.position, scenery)) continue

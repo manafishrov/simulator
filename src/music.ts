@@ -114,6 +114,7 @@ function score(ctx: AudioContext) {
     return bus
   }
   const parts = { open: layer(1), shelf: layer(), wreck: layer(), cave: layer(), deep: layer() }
+  const approach = layer()
   const echo = ctx.createDelay()
   echo.delayTime.value = beat * 0.75
   const repeat = ctx.createGain()
@@ -191,6 +192,10 @@ function score(ctx: AudioContext) {
     voice(start, harmony[3] - 12, strings, .15, .63, 4, -.35, parts.wreck, -4)
     voice(at(1.5), harmony[1], strings, .11, .54, 3.8, .33, parts.wreck, 5)
     voice(at(3), harmony[0], piano, .08, .025, 2.6, 0, parts.wreck)
+    // Two bowed notes a semitone apart swell under the current chord
+    // as a large animal passes, without restarting the score.
+    voice(start, root + 12, strings, .105, .84, 4.8, -.4, approach, -8)
+    voice(at(.25), root + 13, strings, .069, 1.22, 4.6, .4, approach, 6)
     voice(start, root + 7, bass, .105, 1.5, 4, .12, parts.deep)
     for (const offset of [0, .75, 2.5])
       voice(at(offset), root + 12, piano, .132, .038, .88, -.12, parts.deep)
@@ -244,7 +249,7 @@ function score(ctx: AudioContext) {
     const notes = found === total ? [62,69,76,77,81,88] : [62,69,74+(found%5)*2]
     notes.forEach((n,i) => voice(ctx.currentTime+i*.16, n, bell, .13, .012, 2.1, 0, keys))
   }
-  return { master, tone, rhythm, parts, schedule, plunge, chime }
+  return { master, tone, rhythm, parts, approach, schedule, plunge, chime }
 }
 
 export function createMusic() {
@@ -294,7 +299,7 @@ export function createMusic() {
         void ctx.resume().catch(() => {})
       }
     },
-    update(enabled: boolean, paused: boolean, position: Position, effort: number, launch = false) {
+    update(enabled: boolean, paused: boolean, position: Position, effort: number, launch = false, proximity = 0) {
       wanted = enabled && !paused
       sync()
       if (!ctx || !track || !playing || ctx.currentTime - lastMix < .25) return
@@ -302,6 +307,7 @@ export function createMusic() {
       const mix = launch ? { open: 1, cave: 0, wreck: 0, deep: 0, shelf: 0 } : scoreMix(position)
       for (const name of Object.keys(mix) as (keyof typeof mix)[])
         track.parts[name].gain.setTargetAtTime(mix[name], lastMix, 1.15)
+      track.approach.gain.setTargetAtTime(proximity, lastMix, .85)
       const depth = Math.max(0, -position.y)
       track.tone.frequency.setTargetAtTime(3900 - Math.min(10, depth) * 220 - 850 * mix.deep, lastMix, .85)
       track.rhythm.gain.setTargetAtTime((.45 + .005 * effort) * (1 - .86 * mix.cave - .65 * mix.deep), lastMix, .85)

@@ -422,3 +422,34 @@ test('the pilot can follow the sandy lanes through both reef discoveries', () =>
   driveRoute([[-89, -6, -76], [-87, -10, -76], [-81, -10, -76], [-74, -10, -76]])
   driveRoute([[98, -6, -67], [98, -14, -69], [98, -15, -76], [98, -15, -84]])
 })
+
+test('deep animals approach quietly and the lure is visible before it earns a sighting', () => {
+  const { models } = dive()
+  const life = createWildlife(new Scene(), () => new MeshBasicMaterial())
+  const shark = life.animals.find((a) => a.id === 'sixgill')!
+  const angler = life.animals.find((a) => a.id === 'seadevil')!
+  const camera = new PerspectiveCamera(71, 4 / 3)
+  const logged: string[] = []
+  const observe = createLog(models, (id) => logged.push(id))
+  const eye = new Vector3(-17, -6, -208)
+  assert.equal(life.update(0, eye), 0)
+  assert(!shark.mesh.visible && !angler.mesh.visible)
+  eye.copy(shark.mesh.position)
+  assert.equal(life.update(0, eye), 1)
+  eye.z += 9
+  const approach = life.update(0, eye)
+  assert(approach > 0 && approach < 1)
+  for (const animal of [angler, shark]) {
+    camera.position.copy(animal.mesh.position)
+    camera.position.z += 6
+    camera.lookAt(animal.mesh.position)
+    life.update(0, camera.position)
+    assert(animal.mesh.visible)
+    if (animal.lure) assert(animal.lure.scale.x > 0)
+    observe(camera, [animal])
+    assert(!logged.includes(animal.id))
+    camera.position.z -= 3
+    observe(camera, [animal])
+    assert(logged.includes(animal.id))
+  }
+})

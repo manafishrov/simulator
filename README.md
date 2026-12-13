@@ -2,7 +2,7 @@
 
 Pilot the eight-thruster Manafish on one continuous fictional seabed.
 A surface tender follows the ROV so you can visit every site in a single dive.
-The 34 achievements cover wrecks, archaeology, underwater structures, wildlife, reefs and flooded caves.
+The 36 achievements cover wrecks, archaeology, underwater structures, wildlife, reefs and flooded caves.
 The simulator runs locally with WebGL 2 and WebAssembly. It has no connection to an ROV or the
 desktop app.
 
@@ -41,8 +41,9 @@ A depth target below the bottom cannot move the hull through the seabed.
 
 Follow the debris, shoals and mooring lines. Frame part of a wreck or structure
 within 9.5 m of the camera to log it. Wildlife passes return on a loop.
-Frame a large animal within 8 m or a turtle within 4 m. The first sighting of
-each of the ten featured species earns a wildlife achievement and counts toward the overall total.
+Most species register within 8 m. Get within 5 m of a sixgill shark,
+4 m of a turtle or 3.2 m of a black seadevil. The first sighting of
+each of the twelve featured species earns a wildlife achievement and counts toward the overall total.
 The two main reefs and hidden chambers unlock as you enter them.
 Closer to the bottom, watch for crabs walking sideways, sea stars, urchins
 and anemones moving in the current. These small animals live across the
@@ -185,6 +186,10 @@ The fictional survey preserves neither geographic distances nor exact depths.
   stand above the water. The ruins and steps are below.
 - The [Aquarius life support buoy](https://environment.fiu.edu/aquarius/working-with-aquarius/facilities-vessels/_assets/lsb-specifications.pdf)
   has a 10 m hull and an umbilical to the underwater lab.
+- [Black seadevils](https://www.mbari.org/news/amazing-black-sea-devil-anglerfish-observed-in-monterey-bay/)
+  drift much closer to the surface here than in the Monterey Canyon footage.
+  Look for a pinprick of light in the dark. [Sixgill sharks](https://www.seattleaquarium.org/stories/the-seattle-aquariums-exciting-research-initiative-focused-on-the-ancient-elusive-sixgill-shark/)
+  make slow passes above the deepest wrecks.
 - The volcanic ledge and schools of striped fish draw on
   [Baixa do Espelho](https://dive.visitazores.com/en/divespots/baixa-do-espelho) in the Azores.
   [Molasses Reef](https://floridakeys.noaa.gov/zones/spas/molasses.html) in the Florida Keys

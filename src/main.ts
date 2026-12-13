@@ -198,6 +198,7 @@ function start() {
     window.addEventListener(event, invalidate)
   }
 
+  let proximity = 0
   function draw(
     camera: THREE.PerspectiveCamera,
     glass: THREE.Vector3,
@@ -212,7 +213,7 @@ function start() {
     lamp.position.set(0, 0, -0.18).applyQuaternion(vehicle.orientation).add(vehicle.position)
     lamp.target.position.set(0, -0.26, -1.18).applyQuaternion(vehicle.orientation).add(vehicle.position)
     ocean.update(time, camera, sim.currentSpeed)
-    wildlife.update(launch.active ? launch.diveTime : sim.time, camera.position)
+    proximity = wildlife.update(launch.active ? launch.diveTime : sim.time, camera.position)
     for (const mesh of scenery)
       mesh.visible = mesh.geometry.boundingSphere!.distanceToPoint(camera.position) < (mesh.parent === scene && camera.position.y > -2.6 ? 95 : 30)
     if (onboard && !launch.active && sim.time >= nextSurvey) {
@@ -301,7 +302,7 @@ function start() {
       hud.telemetry.update(sim, profile)
       remainder -= tick
     }
-    music.update(hud.music, false, sim.position, sim.workPercent)
+    music.update(hud.music, false, sim.position, sim.workPercent, false, proximity)
     if (dirty || now - lastHud >= 1000 / 30) {
       hud.update()
       lastHud = now

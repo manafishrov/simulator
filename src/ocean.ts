@@ -333,6 +333,16 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'turf' | 'coral' | 'm
         transformed.z += .28 * flex * beat;
         transformed.x += .056 * flex * beat * beat;
       ` : ''}
+      ${kind === 'sixgill' ? `
+        float beat = sin(1.93*swimTime + position.x*1.84);
+        float flex = smoothstep(-.38,2.34,-position.x);
+        transformed.z += .49*flex*beat;
+        transformed.x += .093*flex*beat*beat;
+      ` : ''}
+      ${kind === 'seadevil' ? `
+        transformed.z += .019*smoothstep(.018,.14,-position.x)*sin(5.*swimTime+position.x*33.);
+        transformed.y += .008*smoothstep(.044,.071,abs(position.z))*cos(4.3*swimTime);
+      ` : ''}
       ${kind === 'sunfish' ? `
         transformed.z += .24 * smoothstep(.43,1.35,abs(position.y)) * sin(3.*swimTime + 2.*position.x);
         transformed.z += .06 * smoothstep(.48,.76,-position.x) * cos(2.*swimTime);
@@ -418,6 +428,10 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'turf' | 'coral' | 'm
           ` : `
             diffuseColor.rgb *= 1.-.48*smoothstep(.16,.33,hide.y);
           `}
+        ` : ''}
+        ${kind === 'seadevil' ? `
+          float pores = texture2D(swell,grainUV*14.).g;
+          if (vColor.r<.2) diffuseColor.rgb *= .29+.73*pores+.31*grain.r;
         ` : ''}
         ${kind === 'sunfish' ? `
           diffuseColor.rgb *= .56+.62*grain.r+.45*grain.b;
@@ -690,6 +704,19 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'turf' | 'coral' | 'm
           outgoingLight *= mix(vec3(1.),vec3(.34,.51,.66),shade*(1.-max(beam,.81*lamp)));
           outgoingLight += shade * (.32+caustic) * (beam*vec3(.12,.44,.36)+vec3(.005,.016,.022)*smoothstep(-48.,-17.,world.y));
         }
+        ${kind === 'seadevil' ? `
+          float d = length(hide-vec3(.116,.088,0.));
+          outgoingLight += vec3(.28,.92,1.)*(1.-smoothstep(.0057,.0061,d));
+          outgoingLight += vec3(.018,.092,.104)*exp(-d*25.);
+        ` : ''}
+        ${kind === 'sixgill' ? `
+          // The reflective layer in the eye catches the lamp at grazing angles.
+          #if NUM_SPOT_LIGHTS > 0
+            float eye = length(vec3(hide.xy,abs(hide.z))-vec3(1.68,.05,.253));
+            outgoingLight += vec3(.24,.52,.35)*(1.-smoothstep(.014,.023,eye))*cone*
+              min(1.,spotLights[0].color.g/(2.+dLamp*dLamp));
+          #endif
+        ` : ''}
         // Roll bright reflections off together to retain pigment and detail.
         float peak = max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
         if (peak > .49) outgoingLight *= (.49 + .51*(peak-.49)/(peak+.02))/peak;
