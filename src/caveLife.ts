@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { Yard, type Point } from './yard.ts'
+import { lakeLevel, lowerSpan } from './lowerCave.ts'
 import { randomSequence } from './terrain.ts'
 
 export function silverSchool(
@@ -160,4 +162,130 @@ export function sparkPassage(scene: T.Object3D) {
     wake.unshift(sample.set(eye.x, eye.y, eye.z, time))
     last = time
   }
+}
+
+export function seaPens(scene: T.Object3D, clock: { value: number }) {
+  const random = randomSequence(625)
+  const colonies = [
+    [35, -10],
+    [39, -3],
+    [32, -15],
+    [45, -23],
+    [38, -26],
+    [52, -16],
+    [56, -19],
+    [56, -25],
+    [60, -31],
+    [69, -31],
+    [74, -25],
+    [73, -18],
+    [80, -14],
+    [78, -8],
+    [53, 10],
+    [43, 5],
+  ]
+  const feather = new Yard()
+  feather.rod(0x451546, [0, -0.14, 0], [0, 1, 0], 0.014)
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 23; i++) {
+      const u = i / 23,
+        y = 0.18 + 0.79 * u
+      const reach = (0.032 + 0.117 * Math.sin(u * 2.85 + 0.28)) * (1 - u ** 4)
+      const base: Point = [0, y, 0]
+      const outer: Point = [side * reach, y + 0.064, 0.024 * Math.sin(i * 2.1)]
+      const tip: Point = [side * reach * 0.86, y + 0.093, outer[2] + 0.014]
+      feather.panel(base, outer, tip, [0, y + 0.03, 0], 0xab4d72, false)
+      for (let k = 0; k < 4; k++) {
+        const t = k / 4
+        const h = outer[1] + t * 0.036
+        feather.face(
+          [outer[0], h, outer[2] + 0.014 * t],
+          [outer[0] + 0.024 * side, h + 0.012, outer[2] + 0.009],
+          [outer[0] * 0.92, h + 0.01, outer[2] + 0.014 * t],
+          0xffeefc,
+          false,
+        )
+      }
+    }
+  }
+  const geometry = feather.meshGeometry()
+  const vertexShader = `
+    uniform float clock;
+    varying vec3 glow;
+    varying vec2 offset;
+    void main(){
+      vec3 base=instanceMatrix[3].xyz;
+      float seed=dot(base.xz,vec2(4.7,2.4));
+      vec3 local=position;
+      #ifdef HALO
+        local=vec3(0.,.64,0.);
+        offset=position.xy;
+      #endif
+      float t=local.y;
+      vec3 p=(instanceMatrix*vec4(local,1.)).xyz;
+      p.xz+=t*t*vec2(.077+.058*sin(clock*1.3+base.z+t),.05*cos(.9*clock+base.x+seed));
+      float d=distance(p,cameraPosition);
+      float pulse=.5+.5*cos(1.7*clock-4.6*t+base.x*1.42+base.z*.85);
+      float response=1.-smoothstep(.5,3.6,d);
+      float light=(.46+response*.84+1.65*pow(pulse,5.))*smoothstep(.02,.6,t);
+      vec3 tint=mix(vec3(.23,.049,1.),vec3(1.,.024,.32),.5+.5*sin(base.z*.95+.24*seed));
+      float falloff=exp(-.135*d)*(1.-smoothstep(12.,15.,d));
+      vec4 view=viewMatrix*vec4(p,1.);
+      #ifdef HALO
+        view.xy+=offset*(length(instanceMatrix[1].xyz)*.65+.09);
+        glow=tint*light*falloff*.29*smoothstep(.1,.65,d);
+      #else
+        glow=(tint*(.24+color.r)+vec3(.09,.45,.58)*color.g)*light*falloff;
+      #endif
+      gl_Position=projectionMatrix*view;
+    }`
+  const material = new T.ShaderMaterial({
+    side: T.DoubleSide,
+    vertexColors: true,
+    uniforms: { clock },
+    vertexShader,
+    fragmentShader: `
+    varying vec3 glow;
+    void main(){
+      gl_FragColor=vec4(glow,1.);
+      #include <colorspace_fragment>
+    }`,
+  })
+  const halo = new T.ShaderMaterial({
+    transparent: true,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    defines: { HALO: 1 },
+    uniforms: { clock },
+    vertexShader,
+    fragmentShader: `
+    varying vec3 glow;
+    varying vec2 offset;
+    void main(){
+      gl_FragColor=vec4(glow,exp(-5.*dot(offset,offset)));
+    }`,
+  })
+  const pens = new T.InstancedMesh(geometry, material, colonies.length * 24)
+  const halos = new T.InstancedMesh(new T.PlaneGeometry(2, 2), halo, pens.count)
+  const pose = new T.Object3D()
+  let count = 0
+  for (const [cx, cz] of colonies) {
+    for (let i = 0; i < 24; i++) {
+      const a = i * 2.4,
+        d = 1.94 * Math.sqrt(random())
+      const x = cx + Math.cos(a) * d,
+        z = cz + Math.sin(a) * d
+      const { low, high } = lowerSpan(x, z)
+      if (high - low < 1.8 || low < lakeLevel - 0.1) continue
+      pose.position.set(x, low, z)
+      pose.rotation.set(0.37 * random() - 0.19, random() * Math.PI, 0.52 * random() - 0.26)
+      pose.scale.setScalar(0.26 + 0.79 * random() ** 2)
+      pose.updateMatrix()
+      halos.setMatrixAt(count, pose.matrix)
+      pens.setMatrixAt(count++, pose.matrix)
+    }
+  }
+  pens.count = halos.count = count
+  scene.add(pens, halos)
+  return [pens, halos]
 }

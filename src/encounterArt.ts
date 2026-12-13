@@ -1,5 +1,30 @@
 export function animalMotion(kind: string) {
   switch (kind) {
+    case 'dragonfish':
+      return `
+        float flex=smoothstep(-.115,.23,-position.x);
+        float beat=sin(5.1*swimTime+position.x*21.);
+        transformed.z+=.053*flex*beat;
+        transformed.x+=.014*flex*beat*beat;
+        transformed.z+=.009*smoothstep(.034,.078,-position.y)*(1.-smoothstep(.248,.267,position.x))*sin(3.*swimTime+position.y*36.);
+      `
+    case 'girdle':
+      return `
+        float wave=swimTime*2.6+position.z*9.;
+        float roll=.96*sin(wave*.54)+.33*sin(wave);
+        transformed.xy=mat2(cos(roll),sin(roll),-sin(roll),cos(roll))*position.xy;
+        transformed.x+=.105*sin(wave*.69);
+        transformed.y+=.135*sin(wave)+.036*cos(1.64*wave);
+        transformed.z*=.79;
+      `
+    case 'atolla':
+      return `
+        float pulse=pow(.5+.5*sin(3.8*swimTime),2.);
+        float reach=max(0.,-position.y-.012);
+        transformed.xz*=1.-(.05+.18*smoothstep(.0,.064,length(position.xz)))*pulse;
+        transformed.y+=.017*pulse+.21*position.y*pulse;
+        transformed.xz+=reach*(vec2(.13*sin(3.*swimTime-21.*reach),.17*cos(2.7*swimTime-16.*reach))+drift.xz*.45);
+      `
     case 'humpback':
       return `
       float stroke = sin(swimTime * 1.06 + .56 * position.x);

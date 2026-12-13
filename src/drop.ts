@@ -2,6 +2,7 @@ import { Vector3 } from 'three'
 import type { Discovery } from './atlas.ts'
 import { nearbyRocks, type WreckContacts } from './contacts.ts'
 import { chartPins, type Location } from './discoveries.ts'
+import { inLowerCave } from './lowerCave.ts'
 import type { Species, createWildlife } from './wildlife.ts'
 import { nearDestination } from './destinationSites.ts'
 import {
@@ -98,7 +99,11 @@ export function revisitDrop(
 ) {
   if (!found.has(id)) return
   const pin = chartPins(found, sightings).get(id)
-  const approach = approaches[id]
+  const approach =
+    approaches[id] ??
+    (pin && inLowerCave(pin.x, pin.y, pin.z)
+      ? approaches[pin.x < 56 ? 'organ' : 'brine']
+      : undefined)
   let target = approach ? { x: approach[0], z: approach[1] } : pin
   if (!target) {
     const route = animals.find((a) => a.id === id)

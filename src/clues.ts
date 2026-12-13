@@ -50,6 +50,9 @@ const hints: Record<Discovery, string> = {
   blucher: 'Follow the upturned keel uphill to three bare propeller shafts.',
   oriskany: 'Look for a tower on the edge of a long, flat deck.',
   sixgill: 'Sweep the dark water slowly. Count the slits behind the eye as it passes.',
+  dragonfish: 'Look for a row of tiny lights moving as one. A lure hangs under the jaw.',
+  atolla: 'Approach the red jelly slowly. Watch for a blue pulse around the bell.',
+  girdle: 'Sweep your lights across the water to catch a ribbon of shifting colours.',
   seadevil: 'Try switching your lights off. Watch for one tiny, moving point of light.',
   shark: 'Watch for a broad shadow with a checkerboard of pale spots.',
   manta: 'Watch for a pair of wings banking through the water.',
@@ -104,6 +107,7 @@ function closest(p: Location, found: Set<Discovery>, animals: Animal[]) {
     if (exploring && !caveIds.has(site.id)) continue
     if (!progress && caveIds.has(site.id) && site.id !== 'cathedral') continue
     const a = site.animal
+    if (a && inLowerCave(a.x, a.y, a.z)) continue
     const wait =
       a && Math.max(a.rx, a.rz) > 4 && a.mesh.position.distanceToSquared(p) > 12 ** 2
         ? Math.PI / a.speed

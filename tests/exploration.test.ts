@@ -10,7 +10,7 @@ import {
   Scene,
   Vector3,
 } from 'three'
-import { bottomAt, insideBed, traverse, bypass, lowerSpan } from '../src/lowerCave.ts'
+import { bottomAt, inLowerCave, insideBed, traverse, bypass, lowerSpan } from '../src/lowerCave.ts'
 import { blocked } from '../src/visibility.ts'
 import { collideHeadland } from '../src/contacts.ts'
 import { randomDrop, revisitDrop } from '../src/drop.ts'
@@ -457,6 +457,40 @@ test('wildlife has to be visible, close and in front of the camera, and only cou
     }
     camera.lookAt(shark.mesh.position)
     hidden(camera, [shark])
+  }
+})
+
+test('deep cave swimmers clear the rock, can be logged and lead back to a shaft', () => {
+  const { sim, models, scenery } = dive()
+  const life = createWildlife(new Scene(), () => new MeshBasicMaterial())
+  const camera = new PerspectiveCamera(71, 4 / 3)
+  const found = new Set<keyof typeof references>()
+  const sightings = new Map()
+  const observe = createLog(models, () => {}, found, undefined, sightings)
+  const probe = new Vector3()
+  for (const id of ['dragonfish', 'atolla', 'girdle', 'seadevil'] as const) {
+    const radius = id === 'girdle' ? 0.73 : id === 'dragonfish' ? 0.32 : 0.2
+    for (const a of life.animals) {
+      if (a.id !== id || !inLowerCave(a.x, a.y, a.z)) continue
+      const centre = new Vector3(a.x, a.y, a.z)
+      for (let i = 0; i < 32; i++) {
+        life.update((2 * Math.PI * i) / (32 * a.speed), centre)
+        const p = a.mesh.position
+        assert(!insideBed(p.x, p.y - radius, p.z) && !insideBed(p.x, p.y + radius, p.z), id)
+        sim.wrecks.collide(probe.copy(p), radius)
+        assert(probe.distanceTo(p) < 0.0001, id)
+        if (!found.has(id)) {
+          camera.position.copy(centre)
+          camera.lookAt(p)
+          observe(camera, [a], scenery)
+        }
+      }
+    }
+    assert(found.has(id), id)
+    const shaft = sightings.get(id).x < 56 ? 'organ' : 'brine'
+    const expected = revisitDrop(shaft, new Set([shaft]), sightings, life.animals, sim.wrecks)
+    assert(expected)
+    assert.deepEqual(revisitDrop(id, found, sightings, life.animals, sim.wrecks), expected)
   }
 })
 

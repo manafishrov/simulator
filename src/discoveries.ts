@@ -134,7 +134,7 @@ export function createLog(
       const range =
         id === 'humpback'
           ? 9.5
-          : id === 'seadevil'
+          : id === 'seadevil' || id === 'atolla' || id === 'dragonfish' || id === 'girdle'
             ? 3.2
             : id === 'sixgill'
               ? 5

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { crownJelly, ribbonJelly } from './midwater.ts'
 import { createEncounters } from './encounters.ts'
 import { floorAt } from './terrain.ts'
 import type { Simulation } from './physics.ts'
@@ -76,6 +77,7 @@ function body(m: Yard, sections: number[][], back: number, belly: number) {
       .lerp(light, shade)
       .toArray(m.colors, i)
   }
+  return spine
 }
 
 function shark() {
@@ -791,6 +793,110 @@ function sixgill() {
   return m
 }
 
+const dragonLure: Point = [0.273, -0.087, 0]
+function dragonfish() {
+  const m = new Yard(),
+    skin = 0x161827
+  const spine = body(
+    m,
+    [
+      [-0.203, 0.002, 0.005, 0.003],
+      [-0.15, 0.002, 0.012, 0.008],
+      [-0.06, -0.003, 0.024, 0.015],
+      [0.056, -0.001, 0.027, 0.019],
+      [0.13, 0.002, 0.031, 0.023],
+      [0.156, 0.009, 0.031, 0.026],
+      [0.18, 0.016, 0.025, 0.024],
+      [0.207, 0.023, 0.014, 0.017],
+      [0.23, 0.021, 0.005, 0.009],
+    ],
+    skin,
+    0x342545,
+  )
+  function section(x: number) {
+    const i = spine.findIndex(([u]) => u >= x)
+    const a = spine[i - 1],
+      b = spine[i]
+    return a.map((v, j) => T.MathUtils.lerp(v, b[j], (x - a[0]) / (b[0] - a[0])))
+  }
+  eyes(m, 0.186, 0.025, 0.0198, 0.0105)
+  for (const side of sides) {
+    fin(
+      m,
+      [
+        [0, -0.19, 0.013],
+        [side * 0.019, -0.216, 0.016],
+        [side * 0.036, -0.243, 0.002],
+      ],
+      0x383345,
+    )
+    fin(
+      m,
+      [
+        [side * 0.012, -0.135, 0.033],
+        [side * 0.028, -0.166, 0.017],
+        [side * 0.035, -0.19, 0.002],
+      ],
+      skin,
+    )
+    fin(
+      m,
+      [
+        [side * 0.016, 0.111, 0.014],
+        [side * 0.034, 0.095, 0.01],
+        [side * 0.05, 0.069, 0.001],
+      ],
+      0x33334d,
+      true,
+      -0.003,
+      -0.42,
+    )
+    const jaw: Point[] = [
+      [0.144, -0.014, 0.019 * side],
+      [0.182, -0.031, 0.021 * side],
+      [0.216, -0.034, 0.014 * side],
+      [0.235, -0.028, 0.001 * side],
+    ]
+    for (let i = 1; i < jaw.length; i++) m.rod(0x392838, jaw[i - 1], jaw[i], 0.0043)
+    m.face(jaw[0], jaw[1], jaw[2], 0x250e1d)
+    m.face(jaw[0], jaw[2], jaw[3], 0x250e1d)
+    for (let i = 0; i < 11; i++) {
+      const u = i / 10,
+        x = 0.175 + u * 0.054
+      const h = 0.009 + 0.009 * Math.sin(i * 5.9) ** 2 + 0.013 * (i === 9 ? 1 : 0)
+      const [, y, height, width] = section(x)
+      for (const sign of sides) {
+        const base = sign > 0 ? -0.03 : y - 0.72 * height
+        const tooth = new T.ConeGeometry(0.00145, h, 6).rotateZ(
+          (sign < 0 ? Math.PI : 0) + 0.19 * sign,
+        )
+        m.part(tooth, 0xe3dfc7, [
+          x - 0.08 * h,
+          base + sign * 0.47 * h,
+          side * (sign > 0 ? 0.019 - 0.014 * u * u : width * 0.61),
+        ])
+      }
+    }
+    m.part(new T.SphereGeometry(1, 12, 8).scale(0.009, 0.003, 0.0025), 0xff1c32, [
+      0.18,
+      0.011,
+      side * 0.024,
+    ])
+    for (let i = 0; i < 21; i++) {
+      const [x, y, h, w] = section(0.139 - (0.296 * i) / 20)
+      m.part(new T.IcosahedronGeometry(0.0023, 1), 0x24edff, [x, y - h * 0.44, side * w * 0.9])
+    }
+  }
+  const stalk = new T.CatmullRomCurve3(
+    [[0.228, -0.029, 0], [0.235, -0.072, 0], [0.253, -0.098, 0], dragonLure].map(
+      ([x, y, z]) => new T.Vector3(x, y, z),
+    ),
+  )
+  m.part(new T.TubeGeometry(stalk, 22, 0.00135, 6), 0x844856, [0, 0, 0])
+  m.part(new T.SphereGeometry(0.006, 12, 8), 0x24edff, dragonLure)
+  return m
+}
+
 const bulb: Point = [0.116, 0.088, 0]
 function seadevil() {
   const m = new Yard(),
@@ -1114,6 +1220,9 @@ const species = {
   octopus,
   sixgill,
   seadevil,
+  dragonfish,
+  atolla: crownJelly,
+  girdle: ribbonJelly,
   shark,
   manta,
   turtle,
@@ -1196,12 +1305,28 @@ const routes: Route[] = [
   ['sixgill', -75, -48, 23, 10, 8, 0.094, 0.2, 1],
   ['sixgill', -48, -62, 64, 8, 6, 0.089, 0.6, 0.96],
   ['sixgill', 46, -58, 142, 8, 6, 0.11, 2.8, 0.91],
+  ['dragonfish', -14, -86, -204, 2, 1.6, 0.14, 0.1, 1],
+  ['atolla', -222, -81, 27, 1.1, 1, 0.066, 0.4, 1],
+  ['girdle', -50, -62, 65, 2.5, 1.5, 0.095, 0.2, 1],
+  ['dragonfish', 60, -88.2, -22, 2.1, 2.5, 0.17, 0.7, 1],
+  ['dragonfish', 70, -87.4, -23, 1.85, 2.45, 0.17, 2.4, 0.91],
+  ['dragonfish', 76, -61, -6, 2, 1.8, 0.14, 1.8, 0.97],
+  ['atolla', 37, -53, -6, 1.68, 1.8, 0.074, 0.74, 1],
+  ['atolla', 37, -51, -6, 1.4, 1.2, 0.083, 2.5, 0.83],
+  ['atolla', 37, -52, -6, 1.55, 1.45, 0.092, 4.35, 0.91],
+  ['atolla', 60, -86, -23, 1.4, 2.2, 0.08, 3.1, 1],
+  ['atolla', 69.8, -88.8, -23, 1.3, 1.2, 0.091, 1.9, 0.91],
+  ['girdle', 42, -67, -23, 1.45, 1.8, 0.125, 3.7, 1],
+  ['girdle', 42, -68.6, -23, 1.35, 1.5, 0.138, 1.2, 0.79],
+  ['girdle', 52, -69, 12, 1.38, 1, 0.11, 0.6, 0.95],
+  ['girdle', 60, -87, -22, 1.43, 1.35, 0.125, 2.9, 0.91],
   ['seadevil', -17, -92, -205, 1.3, 1, 0.083, 0.6, 1],
   ['seadevil', -224, -91, 28, 1.5, 1, 0.074, 2.3, 0.91],
   ['seadevil', 30, -66, -178, 2, 1.5, 0.066, 1, 1],
   ['seadevil', 93, -90, 242, 2, 2, 0.055, 1.8, 0.94],
   ['seadevil', -8, -84, -190, 1.6, 1.2, 0.064, -0.31, 1],
   ['seadevil', -48, -68, 64, 1.8, 1.4, 0.071, 1.5, 0.95],
+  ['seadevil', 63, -90, -22, 1.3, 1.1, 0.093, 2, 1],
   ['squid', -309, -34, -150, 10, 8, 0.075, 0.33, 1.12],
   ['squid', 71, -58, 244, 11, 10, 0.064, -0.85, 1.08],
 
@@ -1242,6 +1367,9 @@ const routes: Route[] = [
 const heaveBySpecies: Partial<Record<Species, number>> = {
   octopus: 0.015,
   seadevil: 0.15,
+  atolla: 0.14,
+  girdle: 0.21,
+  dragonfish: 0.22,
   dolphin: 0.98,
   orca: 0.98,
   turtle: 0.26,
@@ -1275,9 +1403,9 @@ export function createWildlife(
     const mesh = template.clone()
     mesh.scale.setScalar(scale)
     scene.add(mesh)
-    const lure = id === 'seadevil' ? new T.Sprite(glow) : undefined
+    const lure = id === 'seadevil' || id === 'dragonfish' ? new T.Sprite(glow) : undefined
     if (lure) {
-      lure.position.set(...bulb)
+      lure.position.set(...(id === 'dragonfish' ? dragonLure : bulb))
       mesh.add(lure)
     }
     const heave = heaveBySpecies[id] ?? 0.6

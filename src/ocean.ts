@@ -3,7 +3,7 @@ import { cutShafts, inLowerCave } from './lowerCave.ts'
 import { animalMotion, animalSkin } from './encounterArt'
 import * as T from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
-import { silverSchool, sparkPassage } from './caveLife'
+import { silverSchool, sparkPassage, seaPens } from './caveLife'
 import { createGrotto, flowstone } from './grotto'
 import { createSurface, daylight } from './surface'
 import { waveScale, waveShader } from './waves'
@@ -354,7 +354,11 @@ export function wetMaterial(
   const stoneSurface = kind === 'rock' || kind === 'mineral'
   const exposed = kind === 'mineral' || kind === 'airframe'
   const animal = speciesIds.some((id) => id === kind)
+  const jelly = kind === 'atolla' || kind === 'girdle'
   const material = new T.MeshLambertMaterial({
+    transparent: jelly,
+    depthWrite: !jelly,
+    forceSinglePass: jelly,
     vertexColors: kind !== 'survey',
     side:
       kind === 'survey' ||
@@ -1036,6 +1040,66 @@ export function wetMaterial(
             : ''
         }
         ${
+          kind === 'dragonfish'
+            ? `
+          float wave=.57+.43*sin(3.9*clock+hide.x*42.);
+          float spots=step(.8,vColor.b)*step(.64,vColor.g)*(1.-step(.1,vColor.r));
+          float cheek=step(.95,vColor.r)*(1.-step(.1,vColor.g));
+          outgoingLight+=vec3(.04,1.1,1.7)*spots*(.27+.73*wave);
+          outgoingLight+=vec3(1.4,.022,.035)*cheek;
+          outgoingLight+=vec3(.038,.092,.15)*rim;
+          float scales=texture2D(swell,hide.xy*vec2(3.8,9.)).r;
+          outgoingLight*=.74+.47*scales;
+          #if NUM_SPOT_LIGHTS > 0
+          if(vColor.r>.54 && vColor.g>.53)outgoingLight+=vec3(.42,.57,.64)*(.035+cone*min(.72,spotLights[0].color.g));
+          #endif
+          outgoingLight+=vec3(.56,.062,.014)*exp(-155.*length(vec3(hide.xy,abs(hide.z))-vec3(.18,.011,.024)));
+        `
+            : ''
+        }
+        ${
+          jelly
+            ? `
+          float nearHull=1.-smoothstep(.5,3.,distance(hull,world));
+          float beam=0.;
+          #if NUM_SPOT_LIGHTS > 0
+            beam=cone*min(1.,spotLights[0].color.g/(2.+dLamp*dLamp));
+          #endif
+          ${
+            kind === 'atolla'
+              ? `
+            float a=atan(hide.z,hide.x);
+            float r=length(hide.xz);
+            float lobes=pow(.5+.5*cos(24.*a),4.);
+            float pulse=pow(.5+.5*cos(3.*a-6.4*clock+r*53.),4.);
+            float bell=step(-.021,hide.y);
+            float ring=exp(-156.*abs(r-.061));
+            float flash=(.17+nearHull)*(.12+pulse)*bell;
+            outgoingLight=vec3(.46,.013,.068)*(.21+.9*beam)*(.37+lobes+.8*rim);
+            outgoingLight+=vec3(.048,.51,1.58)*flash*(ring*3.+lobes+.54);
+            outgoingLight+=vec3(.14,.025,.08)*(1.-bell);
+            diffuseColor.a=.42+.26*rim+.21*lobes;
+          `
+              : `
+            float u=hide.z/.735;
+            float h=.048*sqrt(max(.001,1.-u*u))*(.8+.48*exp(-u*u*130.));
+            float v=hide.y/h;
+            float comb=smoothstep(.52,.92,abs(v));
+            float cilia=.5+.5*cos(u*294.-clock*18.+v*2.);
+            float wave=.5+.5*sin(15.*u-3.3*clock);
+            vec3 rainbow=.5+.5*cos(vec3(0.,2.09,4.18)+u*12.-clock*3.1+v);
+            float canal=exp(-15.*abs(v));
+            outgoingLight=vec3(.076,.21,.39)*(.25+rim)+rainbow*rainbow*comb*(.18+beam)*(.32+cilia);
+            outgoingLight+=vec3(.035,.64,1.18)*(.21+.79*nearHull)*(.21+.79*wave)*(comb+canal*.7);
+            float threads=pow(.5+.5*cos(35.*v+sin(19.*u)),9.);
+            outgoingLight+=vec3(.15,.19,.4)*threads*(.2+beam);
+            diffuseColor.a=.24+.44*comb+.17*canal+.19*rim;
+          `
+          }
+        `
+            : ''
+        }
+        ${
           kind === 'seadevil'
             ? `
           float d = length(hide-vec3(.116,.088,0.));
@@ -1319,6 +1383,7 @@ function reef(scene: T.Group, uniforms: WaterUniforms) {
   )
   const updateDetails = [
     nearby(flowstone(scene, material), 27),
+    ...seaPens(scene, uniforms.clock).map((mesh) => nearby(mesh, 16)),
     nearby(crags, 32),
     nearby(gravel, 11),
     ...invertebrates,

@@ -256,6 +256,24 @@ export const references = {
     'Six gill slits on each side of the head give this deep-water shark its name. Researchers have seen it beneath Seattle Aquarium’s pier.',
     'https://www.seattleaquarium.org/stories/the-seattle-aquariums-exciting-research-initiative-focused-on-the-ancient-elusive-sixgill-shark/',
   ],
+  dragonfish: [
+    'Dragonfish',
+    'Monterey Bay, California',
+    'A dangling light lures prey within reach of needle-like teeth. Watch for a moving glint below the jaw and a row of lights along the flank.',
+    'https://www.mbari.org/animal/dragonfish/',
+  ],
+  atolla: [
+    'Deep-sea crown jelly',
+    'Monterey Canyon, California',
+    'When disturbed, Atolla sends a wave of blue light around its red bell. Look for a single long tentacle trailing behind. In the wild these jellies live much deeper than this dive.',
+    'https://www.mbari.org/animal/deep-sea-crown-jelly/',
+  ],
+  girdle: [
+    'Venus’s girdle',
+    'Caribbean Sea',
+    'This transparent ribbon is a comb jelly. Its beating combs split light into shifting colours, while a disturbance can trigger a blue glow.',
+    'https://caribreef.org/reef-fish-guide/invertebrates/venus-girdle',
+  ],
   seadevil: [
     'Black seadevil',
     'Monterey Canyon, California',
