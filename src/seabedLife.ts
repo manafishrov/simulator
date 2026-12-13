@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { floorAt, ledges, randomSequence, rocks } from './terrain.ts'
+import { floorAt, ledges, randomSequence, rocks, wrecks } from './terrain.ts'
 
 export function seaStar() {
   // Rounded, tapering arms with a raised central ridge. The last couple
@@ -325,6 +325,19 @@ export function bottomPatch(cx: number, cz: number) {
         color: new T.Color(palette[Math.floor(random() * palette.length)]),
       })
     }
+  }
+  // A whale fall concentrates scavengers. Keep them in the same
+  // instanced, animated batches as the animals on the surrounding sand.
+  const fall = wrecks.find(s=>s.id==='whale')!
+  if (Math.hypot(x0+6-fall.x,z0+6-fall.z)<16) for (let i=0;i<14;i++) {
+    const x=(i%2?1:-1)*(.52+.81*Math.abs(Math.sin(i*4.56))),z=i*.68-4.21
+    const u=fall.x+x*Math.cos(fall.yaw)+z*Math.sin(fall.yaw), v=fall.z-x*Math.sin(fall.yaw)+z*Math.cos(fall.yaw)
+    if(Math.floor(u/cell)!==cx||Math.floor(v/cell)!==cz)continue
+    pose.position.set(u,floorAt(u,v),v)
+    pose.rotation.set(0,fall.yaw+Math.atan2(-x,-z*.26),0)
+    pose.scale.setScalar(.67+.46*(1+Math.cos(i*3.7)))
+    pose.updateMatrix()
+    animals.push({kind:'crab',matrix:pose.matrix.clone(),color:new T.Color(i%3?0xffd6b5:0xe2a486)})
   }
   return animals
 }

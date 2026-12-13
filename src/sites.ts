@@ -53,6 +53,13 @@ export function locomotives() {
       brass,
       [x, 2.55, z - 0.36],
     )
+    // Brass bell on a yoke and the projecting oil headlamp.
+    m.part(lathe([[.17,0],[.21,.03],[.139,.12],[.105,.28],[0,.31]]),brass,[x,2.84,z+.79])
+    for(const k of [-1,1])m.rod(steel,[x+.23*k,2.61,z+.79],[x+.23*k,3.19,z+.79],.031)
+    m.rod(steel,[x-.23,3.15,z+.79],[x+.23,3.15,z+.79],.035)
+    m.box(soot,x,2.84,z+2.75,.61,.61,.46,true)
+    m.rod(brass,[x,2.84,z+2.98],[x,2.84,z+3.06],.263)
+    m.rod(0xa6c2af,[x,2.84,z+3.06],[x,2.84,z+3.07],.216)
     m.box(steel, x, 1.89, z - 2.1, 2.2, 1.55, 1.68, true)
     for (const s of sides) {
       for (const end of [-2.91, -1.36]) m.rod(rust, [x + s, 2.6, z + end], [x + s, 3.72, z + end], 0.066)

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { balances,denoise } from './video.ts'
 import type { Profile } from './profile.ts'
-import { surfaceAt, waveShader } from './waves.ts'
+import { surfaceAt, waveScale, waveShader } from './waves.ts'
 
 // Timers follow simulation time so the water on the port pauses with the dive.
 // Hysteresis stops tiny ripples repeatedly reseeding the same set of beads.
@@ -45,6 +45,7 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
   const quadCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   const dimensions = new T.Vector2()
   const uniforms = {
+    waveScale,
     balance:{value:new T.Vector3()},
     grade: {value:new T.Vector4()}, flip:{value:new T.Vector2()}, sharpen:{value:0}, wet:{value:false},
     image: { value: feed.texture }, swell: { value: swell },

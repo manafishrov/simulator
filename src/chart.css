@@ -32,9 +32,10 @@
 .chart-plot canvas { display: block; width: 100%; height: clamp(175px, 100dvh - 300px, 472px); touch-action: none; cursor: grab; }
 .chart-plot canvas:active { cursor: grabbing; }
 .chart-empty { position: absolute; inset: 0; display: grid; place-content: center; padding: 20px; text-align: center; color: #c4dbe5; }
-#chart .chart-key { justify-content: center; gap: 18px; font-size: 12px; color: #d5e7ef; }
+#chart .chart-key { justify-content: center; flex-wrap: wrap; gap: 18px; font-size: 12px; color: #d5e7ef; }
 .chart-key span::before { content: ''; display: inline-block; margin-right: 6px; height: 9px; width: 9px; border-radius: 50%; background: #ffc16c; }
 .chart-key span:first-child::before { height: 3px; width: 16px; vertical-align: 3px; background: #76f3dc; border-radius: 2px; }
+.chart-key #line-key::before { height: 3px; width: 16px; border-radius: 1px; vertical-align: 3px; background: #ffde47; }
 .chart-key span:last-child::before { background: #98c8ff; }
 #chart .chart-info { justify-content: space-between; margin-top: 14px; }
 #hud #chart select { width: min(300px, 50%); min-width: 0; margin: 0; border-color: #a9eaff35; background: #0c2b39; padding: 8px; }

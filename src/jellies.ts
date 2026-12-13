@@ -3,7 +3,7 @@ import type { WaterUniforms } from './ocean'
 
 // A small drift of moon jellies. One mesh contains the scalloped bell and
 // four rippled oral arms. Each animal contracts at a different phase.
-export function addJellies(scene: T.Object3D, water: WaterUniforms) {
+export function addJellies(scene: T.Object3D, water: Pick<WaterUniforms, 'clock' | 'drift'>) {
   const bell = new T.BufferGeometry()
   const positions: number[] = [], coords: number[] = [], faces: number[] = []
   function vertex(x: number, y: number, z: number, u: number, v: number, stride: number, quad: boolean) {
@@ -72,7 +72,7 @@ export function addJellies(scene: T.Object3D, water: WaterUniforms) {
         p.y += .075*squeeze*smoothstep(.4,.98,length(position.xz));
         p.y += .17 * squeeze * p.y + .31 * sin(cycle - .7);
         p.xz += tail * (.13 * vec2(sin(cycle - tail),cos(cycle - tail)) + drift.xz);
-        vec4 world = instanceMatrix * vec4(p, 1.);
+        vec4 world = modelMatrix * instanceMatrix * vec4(p, 1.);
         world.xz += drift.xz * (3. * sin(clock * .23 + phase)) + .18 * vec2(sin(clock*.37 + phase), cos(phase + clock*.17));
         world.y += .17 * sin(phase + clock * .46);
         eye = cameraPosition - world.xyz;
@@ -116,15 +116,51 @@ export function addJellies(scene: T.Object3D, water: WaterUniforms) {
   }
   // A single bounding volume spanning both blooms used to submit the
   // entire cave population from the kelp channel, twice for transparency.
-  for (const batch of [animals.slice(0,6),animals.slice(6)]) {
+  function school(batch: number[][]) {
     const group = new T.InstancedMesh(bell, material, batch.length)
-    const matrix = new T.Matrix4(), scale = new T.Vector3()
+    const matrix = new T.Matrix4(),
+      scale = new T.Vector3()
     batch.forEach(([x, y, z, r], i) => {
-      matrix.makeRotationZ(.32 * Math.cos(i * 1.7)).scale(scale.setScalar(r)).setPosition(x, y, z)
+      matrix
+        .makeRotationZ(0.32 * Math.cos(i * 1.7))
+        .scale(scale.setScalar(r))
+        .setPosition(x, y, z)
       group.setMatrixAt(i, matrix)
     })
     group.computeBoundingSphere()
     group.boundingSphere!.radius += 4
     scene.add(group)
+    return group
+  }
+  school(animals.slice(0, 6))
+  school(animals.slice(6))
+
+  // Moon jellies collect at fronts and travel together with the tide.
+  // Cull each bloom as one unit and let the shader handle individual drift.
+  const blooms = [
+    [-35, -8, -126],
+    [-125, -9, 30],
+    [55, -13, 173],
+  ].map(([x, y, z], index) => {
+    const group = school(
+      Array.from({ length: 64 }, (_, i) => {
+        const a = i * 2.39996 + index
+        const r = Math.sqrt(i / 64)
+        return [7 * r * Math.cos(a), 2.85 * Math.sin(i * 1.331), 4 * r * Math.sin(a), 0.11 + 0.021 * (i % 7)]
+      }),
+    )
+    group.visible = false
+    return { group, x, y, z, phase: index * 2.61 }
+  })
+  return (time: number, eye: T.Vector3) => {
+    let inside = false
+    for (const { group, x, y, z, phase } of blooms) {
+      const t = time * 0.013 + phase
+      group.position.set(x + 13 * Math.sin(t), y + 1.2 * Math.cos(2 * t), z + 9 * Math.cos(t))
+      const d = group.position.distanceToSquared(eye)
+      group.visible = time >= 0 && d < 32 ** 2
+      if (group.visible && d < 6 ** 2) inside = true
+    }
+    return inside
   }
 }

@@ -1,12 +1,13 @@
+import { deckhouses } from './interiors.ts'
 import * as T from 'three'
 import { randomSequence } from './terrain.ts'
 import { Yard, type Point } from './yard.ts'
 
-const rust = 0xa4562b, iron = 0x594737, dark = 0x182222, deck = 0x857155
-const steel = 0x657470, paint = 0xb8b9a1, glass = 0x183034
+const oak = 0x71432a, rust = 0xa4562b, iron = 0x594737, dark = 0x182222, deck = 0x857155
+const steel = 0x657470, paint = 0xb8b9a1
 const sides = [-1, 1]
 
-// A shortened bow section. The forecastle rises above the well deck,
+// The surviving bow section. The forecastle rises above the well deck,
 // with the fallen mast reaching back towards the torn promenade.
 export function titanic() {
   const m = new Yard(), random = randomSequence(1912)
@@ -18,7 +19,18 @@ export function titanic() {
   m.skin(frames.map(([z,w,h]) => [
     [-w,h,z],[-w,h-.28,z],[-.94*w,1.1,z],[-.75*w,-.4,z-.7],
     [.75*w,-.4,z-.7],[.94*w,1.1,z],[w,h-.28,z],[w,h,z],
-  ]), (_,j) => j===7 ? deck : j===1 || j===5 ? 0x493c33 : rust)
+  ]), (_,j) => j===7 ? deck : j===1 || j===5 ? 0x493c33 : rust, (i,j)=> j===7 && (i===4 || i===6))
+  // Cut right through the deck between stations. Side plating and hatch
+  // coamings stop at the aperture, leaving two ways into the same hold.
+  for (const i of [4,6]) {
+    const [a,b,c]=frames[i-1], [z,w,h]=frames[i]
+    for(const s of sides) {
+      m.panel([s*b,c,a],[s*1.46,c,a],[s*1.46,h,z],[s*w,h,z],deck)
+      m.panel([s*1.46,c,a],[s*1.46,c+.23,a],[s*1.46,h+.23,z],[s*1.46,h,z],rust)
+      m.rod(iron,[s*1.46,c+.23,a],[s*1.46,h+.23,z],.049)
+    }
+    for(const [u,y] of [[a,c],[z,h]]) m.box(iron,0,y+.11,u,2.96,.22,.1,true)
+  }
   for (const s of sides) {
     for (let i=1; i<frames.length; i++) {
       const [z,w,h]=frames[i], [a,b,c]=frames[i-1]
@@ -51,25 +63,31 @@ export function titanic() {
       m.rod(iron,[s*(4-j*.5),3.3,-20],[s*(4.8-j*.5),random()*2,z],.12,true)
     }
   }
-  for (const z of [1.7,8.5]) {
-    m.box(iron,0,5.16,z,3.3,.6,2.3,true)
-    m.box(dark,0,5.47,z,2.98,.04,2)
-  }
-  for (let i=0;i<3;i++) {
-    const w=9-i*.74, y=5.42+i*1.04, z=-11-i*1.3
-    m.box(iron,0,y,z,w,.94,10,true)
-    m.box(rust,0,y+.52,z,w+.36,.12,10.4,true)
-    for (let j=-4;j<=4;j++) m.box(dark,j*.78,y+.06,z+5.02,.58,.49,.05)
-    for (const s of sides) for(let j=-5;j<=5;j++)
-      m.box(dark,s*w*.5,y+.06,z+j*.84,.045,.52,.59)
-  }
   m.rod(iron,[.3,5.1,5.2],[-2.8,8.5,-11],.21,true)
   m.rod(rust,[-3.65,6.92,-3.82],[1.12,6.86,-4.65],.085)
   m.part(new T.TorusGeometry(.63,.09,6,16).rotateX(Math.PI/2),rust,[-1.12,6.67,-2.4])
+  m.scale(28.2/10.4,2.85,2.85)
+  deckhouses(m,'titanic')
+  m.box(iron,0,2.94,10,17,.18,41,true)
+  for(const side of sides) {
+    for(let i=0;i<10;i++) {
+      const z=-8+4*i
+      m.box(iron,side*7.8,8.36,z,.36,10.84,.37,true)
+      m.box(rust,side*6.38,13.22,z,3.34,.47,.3,true)
+      const n=(i*5+side+3)%4
+      for (let j=0;j<=n;j++) {
+        m.box(oak,side*(4+i%2),3.57+j*1.09,z,2.13,1.05,1.54,true)
+        for (const k of sides) m.box(iron,side*(4+i%2)+k*.78,3.57+j*1.09,z,.09,1.07,1.56)
+      }
+    }
+    m.rod(iron,[side*3.7,3,4.9],[side*3.7,14,4.9],.085,true)
+    m.rod(iron,[side*3,3,4.9],[side*3,14,4.9],.085,true)
+    for(let j=0;j<32;j++) m.rod(rust,[side*3,3+j*.34,4.9],[side*3.7,3+j*.34,4.9],.036)
+  }
   return m
 }
 
-// A reef-scale interpretation of the retired carrier, with an angled deck,
+// An interpretation of the retired carrier, with an angled deck,
 // open galleries, an offset island and the remains of its deck markings.
 export function oriskany() {
   const m = new Yard()
@@ -116,21 +134,23 @@ export function oriskany() {
     m.box(steel,1.55,5.81,z,3.02,.04,4.52)
   }
   m.box(steel,4.6,7.15,2,2.25,2.85,9,true)
-  for (let j=0;j<3;j++) {
-    const y=8.9+j*.85, z=3.2-j*.38
-    m.box(steel,4.52,y,z,2.26,.82,5.2,true)
-    m.box(paint,4.52,y+.41,z,2.88,.1,5.85,true)
-    for(const s of sides){
-      for(let k=-3;k<=3;k++)m.box(glass,4.52+1.14*s,y+.06,z+k*.68,.04,.42,.52)
-      for(let k=-1;k<=1;k++)m.box(glass,4.52+k*.62,y+.06,z+s*2.61,.48,.42,.05)
-    }
-  }
   m.box(iron,4.55,9.8,-1.12,1.64,2.9,1.9,true)
   m.box(dark,4.55,11.28,-1.12,1.41,.09,1.62)
   for(let i=0;i<9;i++) {
     const z=-26+i*5.5
     m.rod(rust,[-4.4,3.35,z],[-5.5,5.34,z+.6],.084)
     m.rod(iron,[-4.4,3.35,z],[-5.5,5.34,z-.6],.084)
+  }
+  m.scale(59/15.4,4.45,277.7/62)
+  deckhouses(m,'oriskany')
+  for(let i=-7;i<=7;i++) {
+    const z=i*11
+    m.box(iron,0,23.48,z,29,.6,.26,true)
+    for(const side of sides) {
+      m.rod(steel,[side*12.9,23.3,z],[side*12.9,23.3,z+11],.16)
+      if(i%3===0) m.rod(rust,[side*12.9,23.3,z],[side*12.9,15.15,z],.12,true)
+      m.box(paint,side*5.6,15.15,z,.12,.05,8.6)
+    }
   }
   return m
 }
@@ -237,12 +257,13 @@ export function blucher() {
   // Collapsed deckhouses support the hull clear of the bed amidships.
   // The last stretch under the stern is open to the ROV.
   for (const [z,w,h] of [[-13,1.92,2.25],[-6,2.36,2.1],[2,2.12,1.94],[9,1.69,1.72]]) {
-    m.box(steel,.26,h*.5,z,w*2,h+.35,5.8,true)
-    m.box(iron,.42,.6,z,w*2+.52,.15,6.1,true)
+    m.box(steel,.26,.14,z,w*2,.45,5.8,true)
+    m.box(iron,.42,h-.22,z,w*2+.52,.44,6.1,true)
     for (const s of sides) {
-      for (let j=-3;j<=3;j++) m.box(glass,.26+s*w,h*.58,z+j*.74,.043,.38,.53)
       m.rod(rust,[s*3.11,h-.04,z+2],[s*2.4,.09,z+.44],.091,true)
     }
   }
+  m.scale(21.3/7.2,3.1,206/64)
+  deckhouses(m,'blucher')
   return m
 }

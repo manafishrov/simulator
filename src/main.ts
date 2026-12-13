@@ -1,3 +1,9 @@
+import { conditions, waveScale } from './waves'
+import { createSilt } from './silt'
+import { createSurveys } from './surveys'
+import { createDestinations } from './destinations'
+import { insideCabin } from './destinationSites'
+import { insideWreck } from './interiors'
 import { loadProfile } from './profile'
 import { createFeeding } from './feeding'
 import { createDetector } from './detection'
@@ -49,7 +55,7 @@ function start() {
   const view = createCamera()
   const ocean = createOcean(scene, sim.position)
   const { render, prepare } = createLens(renderer, ocean.uniforms.swell.value)
-  addJellies(ocean.submerged, ocean.uniforms)
+  const jellies = addJellies(ocean.submerged, ocean.uniforms)
   const tether = createTether(scene, sim)
   const lamp = new THREE.SpotLight(0xe2f7ff, 32, 10, 0.52, 0.85, 2)
   scene.add(lamp, lamp.target)
@@ -70,24 +76,30 @@ function start() {
     airframe,
     mineral,
   )
+  const surveys = createSurveys(ocean.submerged, models, sim.wrecks, ocean.uniforms)
   const mural = wetMaterial(ocean.uniforms, 'mineral')
   mural.map = pigment()
   const crystal = wetMaterial(ocean.uniforms, 'gypsum')
   const trails = createTrails(ocean.submerged, airframe, sim.wrecks, mineral, crystal, mural)
-  const scenery = [...models, ...trails]
+  const destinations = createDestinations(ocean.submerged, sim.wrecks, mineral, airframe,
+    wetMaterial(ocean.uniforms, 'wreck'), crystal, wetMaterial(ocean.uniforms, 'kelp'))
+  const scenery = [...models, ...trails, ...destinations]
   // The tower and life support buoy are visible from the launch camera
   // even while the rest of the seabed is culled above the waves.
   for (const mesh of scenery) {
     mesh.geometry.computeBoundingBox()
     if (mesh.geometry.boundingBox!.max.y > 0) scene.add(mesh)
   }
-  const wildlife = createWildlife(ocean.submerged, id => wetMaterial(ocean.uniforms, id))
+  const wildlife = createWildlife(ocean.submerged, id => wetMaterial(ocean.uniforms, id), scenery, mineral)
   const ink = createInk(wildlife.animals, lamp, scenery)
   ocean.uniforms.ink.value = ink.cloud
+  const silt=createSilt()
+  ocean.uniforms.silt.value=silt.cloud
+  const masks=(eye:THREE.Vector3,target:THREE.Vector3)=>silt.masks(eye,target)||ink.masks(eye,target)
   const feeding = createFeeding(ocean.submerged, wildlife.animals, ocean.sprats.shape, ocean.sprats.material)
-  const detect = createDetector([...ocean.schools, ...feeding.schools], hud.profile, ink.masks)
+  const detect = createDetector([...ocean.schools, ...feeding.schools], hud.profile, masks)
   const found = loadFinds()
-  const journal = createJournal(found)
+  const journal = createJournal(found, sim, canvas, notify)
   const sightings = loadSightings(found)
   const chart = createChart(sim, found, sightings)
   document.getElementById('log')!.onclick = journal.show
@@ -110,7 +122,9 @@ function start() {
     found,
     undefined,
     sightings,
-    ink.masks,
+    masks,
+    journal.sight,
+    id => media.photoPending || journal.needsSight(id),
   )
   const clue = createClue(found, wildlife.animals)
   let initialFinds = found.size
@@ -164,6 +178,16 @@ function start() {
 
   // Only scale the 3D image. Keep the instrument text at native resolution.
   let quality = 1
+  const weather = document.querySelector<HTMLSelectElement>('#weather')!
+  weather.onchange = () => {
+    const [waves, light, warmth] = conditions[weather.value as keyof typeof conditions]
+    waveScale.value=waves
+    ocean.uniforms.sunlight.value=light
+    ocean.uniforms.warmth.value=warmth
+    launch.invalidate()
+  }
+  const sound = document.querySelector<HTMLSelectElement>('#sound')!
+  sound.onchange = () => { music.sound = sound.value === 'on' }
   const graphics = document.querySelector<HTMLSelectElement>('#graphics')!
   graphics.onchange = () => {
     quality = graphics.value === 'speed' ? 0.65 : 1
@@ -239,13 +263,22 @@ function start() {
     lamp.target.position.set(0, -0.26, -1.18).applyQuaternion(vehicle.orientation).add(vehicle.position)
     ocean.update(time, camera, sim.currentSpeed)
     const diveTime = launch.active ? launch.diveTime : sim.time
-    if (launch.active) ink.reset()
-    proximity = wildlife.update(diveTime, camera.position)
-    if (!launch.active) ink.update(sim.time, sim.worldTime, sim.currentSpeed)
+    if (launch.active) {
+      ink.reset()
+      silt.reset()
+    } else {
+      silt.update(sim)
+      surveys(camera.position)
+      ink.update(sim.time, sim.worldTime, sim.currentSpeed)
+    }
+    proximity = wildlife.update(diveTime, camera.position, launch.active ? undefined : sim)
+    ocean.uniforms.whaleShade.value = wildlife.shadow
+    music.whale = wildlife.whale
+    jellies(launch.active ? -1 : diveTime, camera.position)
     feeding.update(diveTime, camera.position)
     for (const mesh of scenery)
-      mesh.visible = mesh.geometry.boundingSphere!.distanceToPoint(camera.position) < (mesh.parent === scene && camera.position.y > -2.6 ? 95 : 30)
-    if (onboard && !launch.active && sim.time >= nextSurvey) {
+      mesh.visible = (mesh.geometry.boundingBox ?? mesh.geometry.boundingSphere!).distanceToPoint(camera.position) < (mesh.parent === scene && camera.position.y > -2.6 ? 95 : 30)
+    if (onboard && !launch.active && (sim.time >= nextSurvey || media.photoPending)) {
       chart.sample(sim.position)
       observe(camera, wildlife.animals, scenery)
       nextSurvey = sim.time + 0.1
@@ -265,6 +298,7 @@ function start() {
   const menu = hud.onPause
   hud.onPause = (paused) => {
     media.pause(paused)
+    if (paused) journal.save()
     still.width = 0
     if (paused) {
       render(scene, view.camera, view.glass, sim.worldTime, true, hud.profile.camera)
@@ -318,6 +352,7 @@ function start() {
       resize()
       canvas.classList.add('pilot')
       chart.begin(sim.position)
+      journal.begin()
       initialFinds = found.size
       powerNotice?.remove()
       hud.telemetry.beginDive()
@@ -335,6 +370,7 @@ function start() {
       const event = hud.telemetry.powerEvent(sim)
       if (event === 'lost') {
         powerNotice?.remove()
+        journal.end()
         launch.endDive(chart.distance, found.size - initialFinds)
         requestAnimationFrame(frame)
         return
@@ -363,7 +399,7 @@ function start() {
     view.update(sim, fit(1), cropFov && width < 1440)
     exterior?.instruments(sim, now)
     draw(view.camera, view.glass, sim.worldTime, true)
-    media.afterRender()
+    journal.frame(media.afterRender(), insideCabin(sim.position) ? 'rorbu' : insideWreck(sim.position))
     dirty = false
     requestAnimationFrame(frame)
   }

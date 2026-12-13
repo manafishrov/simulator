@@ -1,5 +1,8 @@
 import * as T from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { createEncounters } from './encounters.ts'
+import { floorAt } from './terrain.ts'
+import type { Simulation } from './physics.ts'
 import { Yard, type Point } from './yard.ts'
 
 const slate = 0x354958,
@@ -874,7 +877,198 @@ function lureGlow() {
   return new T.SpriteMaterial({ map, blending: T.AdditiveBlending, depthWrite: false, fog: false })
 }
 
+function humpback() {
+  const m = new Yard(),
+    hide = 0x26363e
+  const spine = curved([
+    [-5.93, 0.12, 0.07, 0.13],
+    [-5.52, 0.13, 0.18, 0.14],
+    [-4.94, 0.13, 0.28, 0.19],
+    [-4.12, 0.11, 0.43, 0.31],
+    [-3.41, 0.06, 0.61, 0.48],
+    [-2.8, 0.03, 0.76, 0.63],
+    [-2.13, 0, 0.87, 0.74],
+    [-1.31, -0.01, 0.99, 0.86],
+    [-0.43, -0.047, 1.08, 0.99],
+    [0.53, -0.062, 1.14, 1.06],
+    [1.62, -0.053, 1.12, 1.1],
+    [2.37, -0.063, 1.02, 1.125],
+    [3.08, -0.08, 0.86, 1.08],
+    [3.7, -0.099, 0.68, 0.98],
+    [4.29, -0.13, 0.53, 0.83],
+    [4.72, -0.14, 0.414, 0.65],
+    [5.14, -0.14, 0.318, 0.39],
+    [5.38, -0.147, 0.15, 0.13],
+    [5.42, -0.15, 0.047, 0.044],
+  ])
+  body(m, spine, hide, 0xe1e2d9)
+  fin(
+    m,
+    [
+      [0.53, -2.65, 0.83],
+      [0.79, -2.71, 0.46],
+      [1.09, -2.93, 0.18],
+      [1.21, -3.13, 0.012],
+    ],
+    hide,
+  )
+  for (const s of sides) {
+    fin(
+      m,
+      [
+        [0.03 * s, -5.79, 0.18],
+        [0.52 * s, -5.89, 0.49],
+        [1.26 * s, -6.14, 0.49],
+        [1.97 * s, -6.51, 0.31],
+        [2.49 * s, -6.93, 0.007],
+      ],
+      hide,
+      true,
+      0.13,
+      -0.064,
+    )
+    const flipper = [
+      [0.77 * s, 1.7, 0.43],
+      [1.42 * s, 1.33, 0.49],
+      [2.09 * s, 0.72, 0.46],
+      [2.89 * s, -0.16, 0.42],
+      [3.78 * s, -1.11, 0.29],
+      [4.28 * s, -1.83, 0.018],
+    ]
+    fin(m, flipper, 0xe1e4dc, true, -0.3, -0.21)
+    const lip = new T.CatmullRomCurve3([
+      new T.Vector3(2.62, -0.28, s * 1.109),
+      new T.Vector3(3.38, -0.24, s * 1.05),
+      new T.Vector3(4.12, -0.19, s * 0.886),
+      new T.Vector3(4.85, -0.11, s * 0.597),
+      new T.Vector3(5.36, -0.081, s * 0.102),
+    ])
+    m.part(new T.TubeGeometry(lip, 24, 0.028, 6), ink, [0, 0, 0])
+    // Raised tubercles along the jaw and scalloped pectoral leading edge.
+    for (const [x, y, h, w] of spine.slice(-18, -3)) {
+      m.part(new T.SphereGeometry(0.057 - 0.008 * (x - 3), 8, 5), 0x465257, [x, y + 0.8 * h, s * 0.6 * w])
+    }
+    for (const [z, x, r] of curved(flipper).slice(2, -1)) {
+      m.part(new T.SphereGeometry(0.06, 8, 6), ivory, [x + r, -0.3 - 0.21 * Math.abs(z), z])
+    }
+    m.part(new T.SphereGeometry(1, 12, 6).scale(0.184, 0.024, 0.055).rotateY(s * 0.25), ink, [
+      2.35,
+      0.954,
+      s * 0.093,
+    ])
+  }
+  eyes(m, 2.77, -0.126, 1.09, 0.048)
+  return m
+}
+
+function seal() {
+  const m = new Yard(),
+    hide = 0x877f70
+  body(
+    m,
+    [
+      [-0.67, 0.016, 0.053, 0.057],
+      [-0.53, 0.013, 0.099, 0.115],
+      [-0.27, 0, 0.17, 0.168],
+      [0.04, 0.004, 0.193, 0.201],
+      [0.26, 0.015, 0.178, 0.169],
+      [0.43, 0.056, 0.131, 0.123],
+      [0.54, 0.103, 0.116, 0.127],
+      [0.636, 0.109, 0.125, 0.126],
+      [0.728, 0.088, 0.083, 0.103],
+      [0.795, 0.074, 0.048, 0.067],
+      [0.828, 0.077, 0.013, 0.029],
+    ],
+    hide,
+    0xd7c9ae,
+  )
+  eyes(m, 0.691, 0.145, 0.107, 0.032)
+  for (const s of sides) {
+    fin(
+      m,
+      [
+        [0.014 * s, -0.638, 0.076],
+        [0.088 * s, -0.74, 0.159],
+        [0.171 * s, -0.867, 0.097],
+        [0.203 * s, -0.964, 0.005],
+      ],
+      hide,
+      true,
+      0.014,
+      0.036,
+    )
+    fin(
+      m,
+      [
+        [0.13 * s, 0.216, 0.076],
+        [0.226 * s, 0.157, 0.085],
+        [0.335 * s, 0.044, 0.079],
+        [0.378 * s, -0.033, 0.017],
+      ],
+      hide,
+      true,
+      -0.02,
+      -0.33,
+    )
+    m.part(new T.SphereGeometry(1, 16, 9).scale(0.071, 0.051, 0.053), 0xc6b7a0, [0.757, 0.067, 0.053 * s])
+    m.part(new T.SphereGeometry(1, 9, 5).scale(0.026, 0.022, 0.019), ink, [0.807, 0.103, 0.018 * s])
+    for (let j = 0; j < 8; j++) {
+      const y = 0.042 + 0.009 * j
+      const w = new T.CatmullRomCurve3([
+        new T.Vector3(0.79, y, 0.077 * s),
+        new T.Vector3(0.81, y + 0.007, 0.111 * s),
+        new T.Vector3(0.825 - 0.005 * j, y - 0.028 + j * 0.003, s * (0.172 + 0.036 * Math.sin(j))),
+      ])
+      m.part(new T.TubeGeometry(w, 5, 0.00115, 4), ivory, [0, 0, 0])
+    }
+  }
+  return m
+}
+
+function octopus() {
+  const m = new Yard(),
+    mantle = 0xad5030
+  m.part(new T.SphereGeometry(1, 20, 13).scale(0.238, 0.17, 0.181).rotateZ(-0.4), mantle, [-0.096, 0.25, 0])
+  m.part(new T.SphereGeometry(1, 18, 11).scale(0.148, 0.128, 0.178), 0xc76538, [0.095, 0.18, 0])
+  for (const s of sides) {
+    m.part(new T.SphereGeometry(0.055, 14, 9), 0xdb9a36, [0.138, 0.245, 0.138 * s])
+    m.part(new T.SphereGeometry(1, 12, 7).scale(0.044, 0.009, 0.014), ink, [0.147, 0.25, 0.182 * s])
+    m.part(new T.SphereGeometry(1, 10, 6).scale(0.077, 0.043, 0.068), mantle, [0.123, 0.287, 0.128 * s])
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = ((i + 0.5) * Math.PI) / 4,
+      dir = i % 2 === 0 ? 1 : -1
+    const arm: Point[][] = []
+    let x = 0.077 + 0.104 * Math.cos(a),
+      z = 0.104 * Math.sin(a)
+    for (let j = 0; j <= 24; j++) {
+      const t = j / 24
+      const angle = a + 0.44 * Math.sin(t * 7 + i) + dir * 4.4 * t ** 5
+      const r = 0.066 * (1 - 0.96 * t)
+      if (j) {
+        x += (0.025 + 0.003 * Math.sin(i * 3)) * Math.cos(angle)
+        z += (0.025 + 0.003 * Math.sin(i * 3)) * Math.sin(angle)
+      }
+      const y = 0.028 + 0.112 * (1 - t) ** 4 + 0.018 * Math.cos(11 * t + i) + 0.04 * t ** 3
+      arm.push(
+        Array.from({ length: 8 }, (_, k): Point => {
+          const f = (k * Math.PI) / 4,
+            w = r * Math.sin(f)
+          return [x - w * Math.sin(angle), y + r * Math.cos(f), z + w * Math.cos(angle)]
+        }),
+      )
+      if (j > 4 && !(j % 2))
+        for (const k of [3, 5]) m.part(new T.IcosahedronGeometry(r * 0.32), 0xeec397, arm[j][k])
+    }
+    m.skin(arm, (_, j) => (j === 3 || j === 4 ? 0xf6b17b : mantle))
+  }
+  return m
+}
+
 const species = {
+  humpback,
+  seal,
+  octopus,
   sixgill,
   seadevil,
   shark,
@@ -900,6 +1094,16 @@ type Route = [
 ]
 const routes: Route[] = [
   ['shark', -8, -5.4, -201, 13, 9, 0.084, -0.18, 1.14],
+  ['humpback', -14, -5.5, -158, 26, 19, .077, .61, 1.08],
+  ['humpback', -80, -4.6, 41, 22, 16, .084, 2.05, .86],
+  ['humpback', -306, -5.2, -222, 24, 21, .069, -.81, 1.12],
+  ['humpback', 65, -5.9, 214, 21, 25, .076, 1.42, .98],
+  ['seal', -203, -6, -67, 9.4, 8.6, .187, .56, 1.04],
+  ['seal', -202, -9.6, -66, 8.8, 10.4, .162, 2.31, .81],
+  ['seal', 126, -4.8, -159, 8, 11, .185, -1.3, .92],
+  ['octopus', -136, floorAt(-136,-42), -42, .16, .11, .31, .2, 1],
+  ['octopus', -130, floorAt(-130,104), 104, .16, .11, .27, 2.51, .95],
+  ['octopus', 99, floorAt(99,-91), -91, .16, .11, .29, 1.11, 1.07],
   ['shark', -192, -13, 20, 11, 8, 0.091, 1.4, 0.89],
   ['manta', 17, -5.7, 164, 6, 8, 0.116, -0.91, 1],
   ['manta', 18, -4.2, 162, 6, 8, 0.116, -0.45, 0.76],
@@ -936,8 +1140,10 @@ const routes: Route[] = [
   ['tuna', -119, -6, 22, 14, 8, 0.2, -0.24, 1],
   // Slow passes through the light above the whale fall and along the deep channels.
   ['sixgill', -17, -92, -208, 8, 5, 0.103, -0.42, 1],
+  ['sixgill', -315, -34, -204, 9, 9, .12, -1.56, 1.11],
+  ['sixgill', -303, -54, 93, 13, 9, .088, .79, 1.02],
   ['sixgill', -224, -88, 24, 9, 7, 0.082, 1.2, 0.92],
-  ['sixgill', 57, -76, 192, 10, 8, 0.093, 0.72, 0.95],
+  ['sixgill', 94, -79, 243, 6, 9, 0.093, 0.72, 0.95],
   ['sixgill', -6, -56, -55, 9, 7, 0.099, 1.8, 0.88],
   ['sixgill', -75, -48, 23, 10, 8, 0.094, 0.2, 1],
   ['sixgill', -48, -62, 64, 8, 6, 0.089, 0.6, 0.96],
@@ -945,11 +1151,11 @@ const routes: Route[] = [
   ['seadevil', -17, -92, -205, 1.3, 1, 0.083, 0.6, 1],
   ['seadevil', -224, -91, 28, 1.5, 1, 0.074, 2.3, 0.91],
   ['seadevil', 30, -66, -178, 2, 1.5, 0.066, 1, 1],
-  ['seadevil', 57, -83, 188, 2, 2, 0.055, 1.8, 0.94],
+  ['seadevil', 93, -90, 242, 2, 2, 0.055, 1.8, 0.94],
   ['seadevil', -8, -84, -190, 1.6, 1.2, 0.064, -0.31, 1],
   ['seadevil', -48, -68, 64, 1.8, 1.4, 0.071, 1.5, 0.95],
-  ['squid', -185, -45, -141, 12, 9, 0.075, 0.33, 1.12],
-  ['squid', 57, -66, 192, 14, 10, 0.064, -0.85, 1.08],
+  ['squid', -309, -34, -150, 10, 8, 0.075, 0.33, 1.12],
+  ['squid', 71, -58, 244, 11, 10, 0.064, -0.85, 1.08],
 
   // Pelagic routes cross the open stretches between the shelf and the channels.
   ['tuna', -216, -5.1, -91, 12, 14, 0.21, -1.3, 1.06, 1],
@@ -986,13 +1192,29 @@ const routes: Route[] = [
   ['dolphin', -83, -5.1, -27, 15, 10, 0.183, 0.41, 0.89, -1],
 ]
 
-export function createWildlife(scene: T.Object3D, material: (species: Species) => T.Material) {
+const heaveBySpecies: Partial<Record<Species, number>> = {
+  octopus: 0.015, seadevil: 0.15, dolphin: 0.98, orca: 0.98, turtle: 0.26,
+}
+
+export function routeCount(id: Species) {
+  return routes.filter(([species]) => species === id).length
+}
+
+export function createWildlife(
+  scene: T.Object3D,
+  material: (species: Species) => T.Material,
+  scenery: T.Mesh[] = [],
+  mineral?: T.Material,
+) {
   const shapes = new Map<Species, T.Mesh>()
   const glow = lureGlow()
   const animals = routes.map(([id, x, y, z, rx, rz, speed, phase, scale, feeding]) => {
     let template = shapes.get(id)
     if (!template) {
       const surface = species[id]().meshGeometry()
+      // Centre the subject used for photographs and line-of-sight checks
+      // on the mantle rather than the floor beneath its arms.
+      if (id === 'octopus') surface.translate(0, -0.21, 0)
       surface.deleteAttribute('normal')
       const geometry = mergeVertices(surface)
       geometry.computeVertexNormals()
@@ -1009,21 +1231,44 @@ export function createWildlife(scene: T.Object3D, material: (species: Species) =
       lure.position.set(...bulb)
       mesh.add(lure)
     }
-    const heave = lure ? 0.15 : id === 'dolphin' || id === 'orca' ? 0.98 : id === 'turtle' ? 0.26 : 0.6
+    const heave = heaveBySpecies[id] ?? 0.6
     const frequency = lure ? 0.21 : id === 'oarfish' || id === 'sunfish' ? 0.18 : 0.33
     const bait = feeding && new T.Vector3(x, y, z + feeding * rz)
-    return { id, mesh, x, y, z, rx, rz, speed, phase, heave, frequency, lure, bait, jetAt: -Infinity, jets: 0 }
+    return {
+      id,
+      mesh,
+      x,
+      y,
+      z,
+      rx,
+      rz,
+      speed,
+      phase,
+      heave,
+      frequency,
+      lure,
+      bait,
+      jetAt: -Infinity,
+      jets: 0,
+    }
   })
-  function update(t: number, eye: T.Vector3) {
+  const encounters = createEncounters(scene, animals, scenery, mineral)
+  function update(t: number, eye: T.Vector3, sim?: Simulation) {
     let proximity = 0
     for (const { id, mesh, x, y, z, rx, rz, speed, phase, heave, frequency, lure, jetAt, jets } of animals) {
       // Each jet adds one arc to the accumulated offset, eased in from zero.
       const arc = jets ? (6 / Math.max(rx, rz)) * (jets - Math.exp(-1.2 * (t - jetAt))) : 0
-      const a = t * speed + phase - arc,
+      // Humpbacks alternate slow cruising with surface rest. Integrating
+      // a periodic speed profile keeps the body continuous through a pause.
+      const rest = id === 'humpback' && sim ? (t + phase * 64 + 220) % 220 : 0
+      const slow = rest > 0 ? T.MathUtils.smootherstep(rest, 35, 90) : 0
+      const elapsed = id === 'humpback' && sim ? t - 27 * (Math.floor((t + phase * 64) / 220) + slow) : t
+      const a = elapsed * speed + phase - arc,
         h = t * frequency + phase
       const sin = Math.sin(a),
         cos = Math.cos(a)
-      mesh.position.set(x + rx * sin, y + heave * Math.sin(h), z + rz * cos)
+      mesh.position.set(x + rx * sin, y + heave * Math.sin(h) + (id === 'octopus' ? 0.21 : 0), z + rz * cos)
+      if (id === 'humpback' && sim) mesh.position.y += 2.35 * Math.sin(Math.PI * slow) ** 2
       const distance2 = mesh.position.distanceToSquared(eye)
       mesh.visible = distance2 < (lure ? 16 : 30) ** 2
       if (!mesh.visible) continue
@@ -1033,7 +1278,7 @@ export function createWildlife(scene: T.Object3D, material: (species: Species) =
           (0.095 + 0.047 * d) * (1 + 0.095 * Math.sin(h * 5)) * (1 - T.MathUtils.smoothstep(d, 9, 16)),
         )
       }
-      if (id === 'sixgill' || id === 'squid') {
+      if (id === 'squid' || (!sim && id === 'sixgill')) {
         proximity = Math.max(proximity, 1 - T.MathUtils.smoothstep(Math.sqrt(distance2), 3, 14))
       }
       // Pitch along the vertical velocity and bank into the tighter
@@ -1047,7 +1292,17 @@ export function createWildlife(scene: T.Object3D, material: (species: Species) =
         'YZX',
       )
     }
-    return proximity
+    encounters.update(t, eye, sim)
+    return Math.max(proximity, encounters.proximity)
   }
-  return { animals, update }
+  return {
+    animals,
+    update,
+    get shadow() {
+      return encounters.shadow
+    },
+    get whale() {
+      return encounters.whale
+    },
+  }
 }

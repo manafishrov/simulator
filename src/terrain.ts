@@ -1,3 +1,4 @@
+import { destinationBed, nearDestination } from './destinationSites.ts'
 import { bathymetry, references } from './atlas.ts'
 
 // Metres in the local dive site. The glacial shelf falls away north of the
@@ -11,6 +12,8 @@ function smooth(t: number) {
 // The western arm joins the main valley below the aircraft shelf. Smaller
 // gullies extend out of the limestone and down the flanks of the shelf.
 const valleys = [
+  [[-417,138,77,93],[-298,96,73,85],[-198,58,49,81],[-182,39,39,81]],
+  [[-326,-388,106,79],[-308,-202,93,70],[-289,-69,82,66],[-266,33,65,93]],
   [[-86,-350,94,82],[-42,-251,88,90],[-17,-208,75,96],[-9,-181,79,97.8],[12,-158,59,87],
     [-22,-104,46,71],[-6,-55,54,68],[-55,-24,31,47],[-75,23,46,63],
     [-48,64,54,76],[19,88,40,55],[46,142,34,74],[56,196,57,94],[123,298,93,88]],
@@ -118,10 +121,11 @@ function bed(x: number, z: number) {
     bottom += Math.min(0,(-51-bottom)*pit,(-46-bottom)*fossil,(-39-bottom)*passage)
     bottom += 20*rift(83,-4,5.5,4.8)
   }
-  return Math.min(-6.1, bottom + sand)
+  return destinationBed(x,z,Math.min(-6.1, bottom + sand))
 }
 
 const sites = [
+  { id: 'thunderhawk', x: 185, z: 62, yaw: .72, list: 0, length: 12.4, beam: 8.8, range: 8 },
   { id: 'kystbas', x: -24, z: -20, yaw: -.86, list: -.13, length: 15.21, beam: 5.15, range: 10 },
   { id: 'kraft', x: -99, z: -49, yaw: 1.1, list: .24, length: 14.27, beam: 3.95, range: 9 },
   { id: 'sunderland', x: -6, z: -55, yaw: -.18, list: -.039, length: 26.01, beam: 34.39, range: 20 },
@@ -138,10 +142,10 @@ const sites = [
   { id: 'curon', x: -6, z: 166, yaw: .33, list: 0, length: 10, beam: 10, range: 7 },
   { id: 'alvin', x: -224, z: 24, yaw: .57, list: 0, length: 7, beam: 4, range: 5 },
   { id: 'heracleion', x: -91, z: -127, yaw: .39, list: -.045, length: 8, beam: 11, range: 7 },
-  { id: 'titanic', x: 57, z: 192, yaw: .37, list: -.041, length: 46, beam: 10.4, range: 25 },
+  { id: 'titanic', x: 71, z: 244, y: -95, yaw: .48, list: -.041, length: 129, beam: 28.2, range: 67 },
   { id: 'canoe', x: 87, z: 16, yaw: 1.17, list: -.08, length: 1.6, beam: .8, range: 2 },
-  { id: 'oriskany', x: -185, z: -141, yaw: -.67, list: .035, length: 62, beam: 15.4, range: 33 },
-  { id: 'blucher', x: -159, z: 36, y: -78, grade: .415, yaw: -1.45, list: -.067, length: 60, beam: 7.2, range: 31 },
+  { id: 'oriskany', x: -301, z: -205, y: -69, yaw: .08, list: .035, length: 277.7, beam: 59, range: 143 },
+  { id: 'blucher', x: -295, z: 92, y: -85.4, grade: .051, yaw: -1.22, list: -.067, length: 206, beam: 21.3, range: 105 },
 ] as const
 export const wrecks = sites.map(s => ({
   grade: 0, y: bed(s.x,s.z) - .32, ...s, name: references[s.id][0],
@@ -159,7 +163,7 @@ function sediment(x: number, z: number) {
   const y = bed(x,z)
   for (const s of wrecks) {
     const dx = x-s.x, dz = z-s.z
-    const margin = 5 + s.range*.55
+    const margin = Math.min(34, 5 + s.range*.55)
     if (Math.abs(dx) > s.range+margin || Math.abs(dz) > s.range+margin) continue
     const across = Math.abs(dx*Math.cos(s.yaw)-dz*Math.sin(s.yaw)) - s.beam*.5
     const along = dx*Math.sin(s.yaw)+dz*Math.cos(s.yaw)
@@ -189,6 +193,7 @@ export function floorAt(x: number, z: number) {
 // Research floats are visible from shallow water above the deeper sites.
 // Keep their locations independent of where a dive begins.
 export const surveyLines = [
+  { top: [177,-4,53], base: [180,58] },
   { top: [-13,-3.3,-189], base: [-14,-199] },
   { top: [-18,-5,-14], base: [-21,-17] },
   { top: [-92,-4,-43], base: [-95,-46] },
@@ -196,13 +201,22 @@ export const surveyLines = [
   { top: [34,-6,-169], base: [33,-174] },
   { top: [133,-4,50], base: [137,53] },
   { top: [69,-4,94], base: [70,99] },
-  { top: [44,-4,179], base: [45,177] },
-  { top: [-135,-4,23], base: [-138,26] },
-  { top: [-178,-3.8,-124], base: [-179,-126] },
+  { top: [52,-4,184], base: [55,182] },
+  { top: [-203,-4,43], base: [-206,44] },
+  { top: [-265,-3.8,-202], base: [-268,-201] },
 ] as const
 
+// A long vessel should leave open water along both sides.
+export function inFootprint(s: typeof wrecks[number], x: number, z: number, padding = 0) {
+  const dx = x-s.x, dz = z-s.z
+  if (dx*dx+dz*dz >= (s.range+padding)**2) return false
+  if (s.length < 100) return true
+  return Math.abs(dx*Math.cos(s.yaw)-dz*Math.sin(s.yaw)) < s.beam*.5+padding &&
+    Math.abs(dx*Math.sin(s.yaw)+dz*Math.cos(s.yaw)) < s.length*.5+padding
+}
+
 export function nearWreck(x: number, z: number) {
-  return wrecks.some(s => (s.x - x)**2 + (s.z - z)**2 < s.range**2)
+  return wrecks.some(s => inFootprint(s,x,z)) || nearDestination(x,z)
 }
 
 export function randomSequence(seed: number) {
@@ -399,7 +413,7 @@ function makeReef() {
       const a=x+along*v-down*u, b=z-along*u-down*v
       const r=size*(.72+random()*.53)
       if ((a>6 && a<137 && b>-61 && b<52) || (Math.abs(a)<11 && b>-52 && b<18)) continue
-      if (wrecks.some(s=>(s.x-a)**2+(s.z-b)**2<(s.range+r+4)**2)) continue
+      if (wrecks.some(s=>inFootprint(s,a,b,r+4)) || nearDestination(a,b,r+3)) continue
       const h=Math.min((-floorAt(a,b)-3.5)/1.14,height*(.47+random()*.61))
       if (h<.45) continue
       reef.push(outcrop(a,b,r*(.49+.51*Math.abs(v)),h,r*(.49+.51*Math.abs(u))))

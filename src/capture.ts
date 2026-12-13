@@ -95,11 +95,14 @@ export function createCapture(
     photo() {
       pending = true
     },
+    get photoPending() {
+      return pending
+    },
     afterRender() {
       if (frames && recorder?.state === 'recording') {
         frames.drawImage(canvas, 0, 0, frames.canvas.width, frames.canvas.height)
       }
-      if (!pending) return
+      if (!pending) return false
       pending = false
       const photo = frameBuffer()
       photo.drawImage(canvas, 0, 0, photo.canvas.width, photo.canvas.height)
@@ -107,6 +110,7 @@ export function createCapture(
         if (blob) download(blob, 'png')
         else notify('The camera frame could not be saved.')
       })
+      return true
     },
   }
 }

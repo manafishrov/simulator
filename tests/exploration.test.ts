@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BoxGeometry, DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Vector3 } from 'three'
+import { BoxGeometry, DoubleSide, Euler, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Vector3 } from 'three'
 import { collideHeadland } from '../src/contacts.ts'
 import { randomDrop } from '../src/drop.ts'
 import { references } from '../src/atlas.ts'
@@ -11,6 +11,7 @@ import {
   crown,
   floorAt,
   heightAt,
+  inFootprint,
   randomSequence,
   rocks,
   shelter,
@@ -71,9 +72,9 @@ test('the camera logs each wreck only once when close and pointing at its surfac
     const axis = site.id === 'curon' ? new Vector3(0, 0, 1) : new Vector3(0, 1, 0)
     if (site.id === 'curon') target.y += 6
     // Measure from the deck for the large wrecks, well above their keels.
-    if (site.id === 'blucher') target.y += 6
-    if (site.id === 'titanic') target.y += 4.9
-    if (site.id === 'oriskany') target.y += 5.75
+    if (site.id === 'blucher') target.y += 18.6
+    if (site.id === 'titanic') target.y += 14
+    if (site.id === 'oriskany') target.y += 25.6
     camera.position.copy(target).addScaledVector(axis, 16)
     camera.lookAt(target)
     observe(camera)
@@ -114,9 +115,9 @@ test('a wreck can be framed off centre, but a wall between it and the camera blo
 test('a descent onto each wreck stops at the same surface seen by the camera', () => {
   const { sim } = dive()
   for (const site of wrecks) {
-    const p = new Vector3(site.x, site.y + (site.id === 'curon' ? 26 : 10), site.z)
+    const p = new Vector3(site.x, site.y + (site.id === 'curon' ? 26 : site.length > 100 ? 34 : 10), site.z)
     const velocity = new Vector3(0, -1, 0)
-    for (let i = 0; i < 500 && velocity.y < -0.95; i++) {
+    for (let i = 0; i < 1700 && velocity.y < -0.95; i++) {
       p.y -= 0.02
       sim.wrecks.collide(p, 0.16, velocity)
     }
@@ -264,10 +265,17 @@ test('drops cover open water across the survey, clear of the cave, rocks and rew
 
 test('the open-water sites are spread out independently of the launch', () => {
   const offshore = wrecks.filter((s) => !Number.isFinite(heightAt(crown, s.x, s.z)))
-  assert.equal(offshore.length, 18)
+  assert.equal(offshore.length, 19)
   for (const a of offshore)
     for (const b of offshore) {
-      if (a !== b) assert(Math.hypot(a.x - b.x, a.z - b.z) > a.range + b.range + 6, a.id + ' and ' + b.id)
+      if (a === b || a.length < b.length) continue
+      // For long ships use the actual deck perimeter rather than the
+      // circumcircle, which would reserve 280 m even across the beam.
+      for (const side of [-1,1]) for (let z=-b.length/2; z<=b.length/2; z+=.5) {
+        const x = side*b.beam/2
+        assert(!inFootprint(a, b.x+x*Math.cos(b.yaw)+z*Math.sin(b.yaw),
+          b.z-x*Math.sin(b.yaw)+z*Math.cos(b.yaw),6),a.id+' and '+b.id)
+      }
     }
 })
 
@@ -492,10 +500,15 @@ test('Blücher slopes from the raised stern to the buried bow and has a navigabl
   hull.computeBoundingBox()
   const { min, max } = hull.boundingBox!
   assert(Math.abs(max.y + 60) < 1)
-  assert(Math.abs(min.y + 90) < 1.5)
-  assert(Math.abs(floorAt(-188, 39.5) + 90) < 1)
+  assert(Math.abs(min.y + 92.9) < 1.5)
+  const s=wrecks[index]
+  const at = (x:number,y:number,z:number) => new Vector3(x,y,z)
+    .applyEuler(new Euler(Math.atan(s.grade),s.yaw,s.list,'YXZ')).add(s)
+  const bow=at(0,0,94)
+  assert(Math.abs(floorAt(bow.x,bow.z)+90) < 1)
+  const start=at(-14,3.8,-75)
   driveRoute([
-    [-139, -6, 28], [-139, -24, 28], [-139, -42, 28], [-139, -60, 28],
-    [-139, -67.4, 28], [-138, -67.7, 33.5], [-137, -67.8, 39], [-137, -60, 39],
+    ...[-6,-22,-38,-54,-69].map(y=>[start.x,y,start.z]),
+    start.toArray(), at(0,3.8,-75).toArray(), at(14,3.8,-75).toArray(), at(14,16,-75).toArray(),
   ], sim)
 })

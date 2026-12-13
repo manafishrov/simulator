@@ -1,3 +1,4 @@
+import { destinationHints } from './destinationSites.ts'
 import type { Discovery } from './atlas.ts'
 import { caveIds, caveProgress, landmarks, type Location } from './discoveries.ts'
 import { cover, heightAt, wrecks } from './terrain.ts'
@@ -5,6 +6,11 @@ import { bearing } from './track.ts'
 import type { createWildlife } from './wildlife.ts'
 
 const hints: Record<Discovery, string> = {
+  ...destinationHints,
+  thunderhawk: 'Follow the mooring down to splintered wooden ribs. Look for a bent post between the frames.',
+  humpback: 'Look up for very long white flippers. Keep clear of the tail.',
+  seal: 'Watch the lanes between the kelp blades for a pair of dark eyes.',
+  octopus: 'Approach slowly. Look for arms curling over the rocks at the entrance to a den.',
   kystbas: 'Look for a red hull with a steel frame hanging over the stern.',
   kraft: 'Sweep the bottom for a tall funnel. Look behind it for a towing drum.',
   sunderland: 'Count the engines along a wing wider than the hull is long.',
@@ -56,7 +62,7 @@ const sites: Lead[] = [
   ...landmarks,
   ...wrecks.map((s) => ({
     ...s,
-    y: Math.min(-2, s.y + (['oriskany', 'titanic', 'blucher'].includes(s.id) ? 10 : 3)),
+    y: Math.min(-2, s.y + (s.id === 'oriskany' ? 30 : s.id === 'titanic' ? 19 : s.id === 'blucher' ? 22 : 3)),
   })),
 ]
 

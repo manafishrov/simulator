@@ -1,9 +1,10 @@
+import { animalMotion, animalSkin } from './encounterArt'
 import * as T from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { silverSchool, sparkPassage } from './caveLife'
 import { createGrotto, flowstone } from './grotto'
 import { createSurface, daylight } from './surface'
-import { waveShader } from './waves'
+import { waveScale, waveShader } from './waves'
 import { bottomPatch, crabStep, seabedLife, seaStar, type BottomAnimal } from './seabedLife'
 import { reefGrowth } from './reefLife'
 import { WaterColumn } from './water'
@@ -74,6 +75,8 @@ const water = /* glsl */ `
   uniform float cave, turbidity;
   uniform vec3 extinction, displacement;
   uniform vec4 waterTint;
+  uniform float whaleShade, sunlight;
+  uniform vec4 silt;
   uniform vec4 ink;
   // Clip the cloud to the visible part of the ray. Sample rolling folds
   // inside the chord, so the ink has depth even when the port is inside it.
@@ -101,6 +104,18 @@ const water = /* glsl */ `
     float strength = (1.-smoothstep(1.,12.,age))*smoothstep(0.,.18,age);
     float opacity = (1.-exp(-.62*sum*(farT-nearT)*strength*strength))*exp(-.036*nearT);
     return mix(color,vec3(.0006,.00065,.0016),opacity);
+  }
+  vec3 suspended(vec3 color,vec3 ray,float d) {
+    if(silt.w <= 0.) return color;
+    vec3 delta=silt.xyz-cameraPosition;
+    float t=clamp(dot(delta,ray),0.,d);
+    vec3 q=ray*t-delta;
+    vec2 uv=(q.xy+.7*q.zy)*.43;
+    float curls=texture2D(swell,uv+.048*clock).r;
+    float grains=texture2D(swell,uv*3.1-.03*clock+.28*curls).r;
+    float density=silt.w*(1.-smoothstep(.03,2.8,dot(q,q)))*(.66+.88*curls+.45*grains);
+    vec3 tint=vec3(.128,.097,.052)*(.23+.65*sunlight+.35*grains);
+    return mix(color,tint,1.-exp(-density*min(1.6,d)));
   }
   const vec3 sun = vec3(-.48, .77, -.42);
   const vec3 skylight = vec3(-.385, .544, -.745);
@@ -201,10 +216,11 @@ const water = /* glsl */ `
     // absorption. The deeper cuts in the chart have little direct sunlight.
     haze *= mix(vec3(.18,.35,.53),vec3(1.),smoothstep(-33.,-4.,cameraPosition.y));
     haze *= mix(vec3(.018,.051,.106),vec3(1.),smoothstep(-93.,-26.,cameraPosition.y));
+    haze*=sunlight;
     if (cave < .001) return haze;
     vec3 cavern = mix(vec3(.001,.005,.014), vec3(.003,.067,.104), up);
     cavern *= mix(vec3(.17,.34,.47),vec3(1.),smoothstep(-44.,-16.,cameraPosition.y));
-    return mix(haze, cavern, cave*(1.-.72*daylightAt(cameraPosition)*smoothstep(-34.,-17.,cameraPosition.y)));
+    return mix(haze, cavern*sunlight, cave*(1.-.72*daylightAt(cameraPosition)*smoothstep(-34.,-17.,cameraPosition.y)));
   }
 `
 
@@ -255,9 +271,10 @@ function waterSurface(scene: T.Scene, uniforms: WaterUniforms) {
           surface += vec3(.35,.61,.61) * skylightWindow * (.33 + slope * .84);
           surface += vec3(.82,1.,.92) * pow(facing, 31.) * (.12 + glint * 2.1 + ripples.y);
           surface = mix(surface,waterTint.rgb*(.26+2.4*slope),waterTint.a*.77);
-          color = mix(color, surface, (1.-smoothstep(-2.6,-1.25,cameraPosition.y)) * exp(-max(d,0.) * (.076+.17*turbidity)));
+          color = mix(color, surface*sunlight, (1.-smoothstep(-2.6,-1.25,cameraPosition.y)) * exp(-max(d,0.) * (.076+.17*turbidity)));
         }
-        gl_FragColor = vec4(inkCloud(river(color + shafts(ray,38.),ray,38.),ray,38.), 1.);
+        color=river(color*(1.-.44*whaleShade) + sunlight*shafts(ray,38.),ray,38.);
+        gl_FragColor = vec4(suspended(inkCloud(color,ray,38.),ray,38.), 1.);
         #include <colorspace_fragment>
       }`,
   }))
@@ -271,6 +288,11 @@ function waterSurface(scene: T.Scene, uniforms: WaterUniforms) {
 }
 
 export type WaterUniforms = {
+  waveScale: { value:number }
+  sunlight: { value:number }
+  warmth: { value:number }
+  silt: { value:T.Vector4 }
+  whaleShade: { value: number }
   ink: { value: T.Vector4 }
   waterTint: { value: T.Vector4 }
   extinction: { value: T.Vector3 }
@@ -286,13 +308,13 @@ export type WaterUniforms = {
   grains: { value: T.Texture }
 }
 
-export function wetMaterial(uniforms: WaterUniforms, kind: 'gypsum' | 'turf' | 'coral' | 'mineral' | 'airframe' | 'wreck' | 'sand' | 'rock' | 'kelp' | 'fish' | BottomAnimal | 'fan' | 'sprat' | Species) {
+export function wetMaterial(uniforms: WaterUniforms, kind: 'survey' | 'gypsum' | 'turf' | 'coral' | 'mineral' | 'airframe' | 'wreck' | 'sand' | 'rock' | 'kelp' | 'fish' | BottomAnimal | 'fan' | 'sprat' | Species) {
   const stoneSurface = kind === 'rock' || kind === 'mineral'
   const exposed = kind === 'mineral' || kind === 'airframe'
   const animal = speciesIds.some(id => id === kind)
   const material = new T.MeshLambertMaterial({
-    vertexColors: true,
-    side: kind === 'gypsum' || kind === 'turf' || kind === 'coral' || animal || kind === 'sprat' || exposed || kind === 'wreck' || kind === 'kelp' || kind === 'fish' ? T.DoubleSide : T.FrontSide,
+    vertexColors: kind !== 'survey',
+    side: kind === 'survey' || kind === 'gypsum' || kind === 'turf' || kind === 'coral' || animal || kind === 'sprat' || exposed || kind === 'wreck' || kind === 'kelp' || kind === 'fish' ? T.DoubleSide : T.FrontSide,
   })
   material.customProgramCacheKey = () => kind
   material.onBeforeCompile = (shader) => {
@@ -352,6 +374,7 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'gypsum' | 'turf' | '
       ${animal ? `
         skinPoint = position;
         float swimTime = clock + 8.9*length(modelMatrix[0].xyz);
+        ${animalMotion(kind)}
       ` : ''}
       ${kind === 'orca' || kind === 'dolphin' ? `
         float stroke = sin(swimTime * ${kind === 'orca' ? '2.45' : '4.1'} + position.x * 2.4);
@@ -434,6 +457,7 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'gypsum' | 'turf' | '
           float flecks = texture2D(swell, grainUV*1.83).r;
           float pigment = .78 + .26*grain.r + .18*flecks;
           diffuseColor.rgb *= pigment;
+          ${animalSkin(kind)}
         ` : ''}
         ${kind === 'orca' ? `
           vec2 p = hide.xy-vec2(.653,.081);
@@ -659,6 +683,7 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'gypsum' | 'turf' | '
           diffuseColor.rgb *= 1.-.64*detail*(1.-smoothstep(.001,.006+edge,jaw))*smoothstep(.411,.454,localDetail.x);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.53,.37,.11), detail*(1.-smoothstep(.024, .026 + edge, eye)));
           diffuseColor.rgb *= 1.-detail*(1.-smoothstep(.013, .013 + edge, eye));
+          ${animalSkin(kind)}
         ` : ''}
         ${kind === 'kelp' ? `
           float midrib = 1. - smoothstep(.015,.085,abs(localDetail.x));
@@ -722,7 +747,7 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'gypsum' | 'turf' | '
         float shade = shadeAt(world);
         float nearField = 1.-smoothstep(1.7,7.5,distance(hull,world));
         outgoingLight *= mix(vec3(.24,.49,.63),vec3(1.),max(surfaceLight,nearField));
-        float twilight = smoothstep(27.,93.,-world.y);
+        float twilight = max(max(1.-sunlight,.39*whaleShade),smoothstep(27.,93.,-world.y));
         outgoingLight *= mix(vec3(1.),vec3(.025,.066,.105),twilight);
         #if NUM_SPOT_LIGHTS > 0
           vec3 toLamp = spotLights[0].position + vViewPosition;
@@ -791,7 +816,7 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'gypsum' | 'turf' | '
             dry *= vec3(.66,.69,.73) + vec3(.83,.77,.65)*max(.0,dot(n,sun));
             dry *= .67+.33*smoothstep(.0,1.7,world.y+.36*grit);
             dry = mix(dry,vec3(.56,.74,.81),smoothstep(24.,98.,dist)*.89);
-            outgoingLight = mix(outgoingLight,dry,damp);
+            outgoingLight = mix(outgoingLight,dry*sunlight,damp);
           }
         ` : ''}
         float waterPath = dist;
@@ -805,9 +830,9 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'gypsum' | 'turf' | '
         vec3 transmittance = exp(-waterPath * extinction);
         outgoingLight = outgoingLight * transmittance + (1. - transmittance) * scatter((world - cameraPosition) / max(.001, dist));
         vec3 direction = (world-cameraPosition)/max(.001,dist);
-        outgoingLight += shafts(direction,dist);
+        outgoingLight += sunlight*shafts(direction,dist);
         outgoingLight = river(outgoingLight,direction,dist);
-        outgoingLight = inkCloud(outgoingLight,direction,dist);
+        outgoingLight = suspended(inkCloud(outgoingLight,direction,dist),direction,dist);
         #include <opaque_fragment>
       `).replace('#include <fog_fragment>', '')
   }
@@ -881,7 +906,7 @@ function reef(scene: T.Group, uniforms: WaterUniforms) {
         const dx = x-s.x-.6, dz = z-s.z-.54
         const a = Math.cos(s.yaw)*dx-Math.sin(s.yaw)*dz
         const b = Math.sin(s.yaw)*dx+Math.cos(s.yaw)*dz
-        const plane = s.beam > 30
+        const plane = s.id === 'sunderland'
         let d = (a/(plane ? 2.1 : s.beam*.54))**2 + (b/(s.length*.5))**2
         if (plane) d = Math.min(d,(a/17)**2+((b-2)/3.7)**2)
         shade = Math.min(shade,.11+.89*T.MathUtils.smoothstep(d,.68,2.1))
@@ -1589,6 +1614,11 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
   const column = new WaterColumn()
   const motes = new T.Vector3()
   const uniforms = {
+    waveScale,
+    sunlight:{value:1},
+    warmth:{value:0},
+    silt:{value:new T.Vector4()},
+    whaleShade: { value: 0 },
     ink: { value: new T.Vector4(0,0,0,-1) },
     waterTint: { value: column.tint },
     extinction: { value: column.extinction },
@@ -1620,6 +1650,7 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
   function update(time: number, camera: T.PerspectiveCamera, speed: number) {
     if (time < uniforms.clock.value) motes.setScalar(0)
     const dt = Math.max(0, Math.min(.25, time - uniforms.clock.value))
+    sun.intensity = 2.12*uniforms.sunlight.value
     uniforms.clock.value = time
     const eye = camera.position
     column.sample(eye.x, eye.y, eye.z)

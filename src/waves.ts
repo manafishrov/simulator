@@ -10,15 +10,26 @@ const waves = [
   amplitude, x, z, phase, omega: Math.sqrt(9.81 * Math.hypot(x, z)),
 }))
 
+// All render passes and the pressure model read the same sea state.
+export const waveScale = { value: 1 }
+export const conditions = {
+  daylight: [1, 1, 0],
+  calm: [.32, .86, .32],
+  sunset: [.78, .44, 1],
+  squall: [2.1, .31, -.8],
+  night: [.7, .026, -.22],
+} as const
+
 export function surfaceAt(x: number, z: number, time: number) {
   let height = 0
   for (const w of waves) height += w.amplitude * Math.sin(w.x * x + w.z * z + w.phase - w.omega * time)
-  return height
+  return height*waveScale.value
 }
 
 // The displaced mesh, its normals and the waterline at the lens all
 // use the same wave phases as the buoyancy and pressure calculations.
 export const waveShader = /* glsl */ `
+  uniform float waveScale;
   vec3 waves(vec2 p, float t) {
     vec3 field = vec3(0.);
     ${waves.map(w => `{
@@ -26,6 +37,6 @@ export const waveShader = /* glsl */ `
       float a = dot(k, p) + ${w.phase.toFixed(2)} - ${w.omega} * t;
       field += ${w.amplitude} * vec3(sin(a), k * cos(a));
     }`).join('\n')}
-    return field;
+    return field * waveScale;
   }
 `

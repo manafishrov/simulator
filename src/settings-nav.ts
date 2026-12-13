@@ -48,7 +48,7 @@ const groups: Record<string, Page[]> = {
 }
 const terms: Partial<Record<Page, string>> = {
   'CSV logging': 'blackbox telemetry export record',
-  General: 'simulation current rendering graphics light tether',
+  General: 'simulation current rendering graphics light tether weather dive conditions night squall sound',
   Appearance: 'theme dark light system',
   Calibration: 'thruster allocation spin pin identifier test motor nullspace deadzone avoidance action',
   Regulator: 'kp ki kd pitch yaw roll depth rate direction coefficients surge sway heave fpv pid',

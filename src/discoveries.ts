@@ -1,3 +1,4 @@
+import { destinationSites } from './destinationSites.ts'
 import * as T from 'three'
 import { references, type Discovery } from './atlas.ts'
 import { obscured } from './visibility.ts'
@@ -15,7 +16,7 @@ const chambers = [
   { id: 'angelita', x: 78, z: -5, y: -27, radius: 7 },
   { id: 'bloom', x: 104, z: -9, y: -9, radius: 6 },
 ] as const
-export const landmarks = [...reefSites, ...chambers] as const
+export const landmarks = [...reefSites, ...chambers, ...destinationSites] as const
 export const caveIds = new Set<Discovery>(['canoe', 'fossil', ...chambers.map(({ id }) => id)])
 
 export function caveProgress(found: Set<Discovery>) {
@@ -81,6 +82,8 @@ export function createLog(
   storage?: Pick<Storage, 'setItem'>,
   sightings?: Map<Species, Location>,
   masked?: (eye: T.Vector3, target: T.Vector3) => boolean,
+  sight?: (id: Discovery, distance: number, offset?: number) => void,
+  needsSight?: (id: Discovery) => boolean,
 ) {
   const ray = new T.Raycaster()
   const point = new T.Vector3()
@@ -111,28 +114,30 @@ export function createLog(
     camera.updateMatrixWorld()
     ray.far = 9.5
     for (const [i, site] of wrecks.entries()) {
-      if (found.has(site.id) || (p.y >= 0 && site.id !== 'curon')) continue
+      if ((found.has(site.id) && !needsSight?.(site.id)) || (p.y >= 0 && site.id !== 'curon')) continue
       const model = models[i]
-      if (model.geometry.boundingSphere!.distanceToPoint(p) > ray.far) continue
+      if ((model.geometry.boundingBox ?? model.geometry.boundingSphere!).distanceToPoint(p) > ray.far) continue
       for (const sample of samples) {
         ray.setFromCamera(sample, camera)
-        const hit = ray.intersectObject(model, false)[0]
+        const hit = ray.intersectObject(model, true)[0]
         if (hit && !masked?.(p, hit.point) && !obscured(p, hit.point, scenery, model)) {
-          unlock(site.id)
+          sight?.(site.id, hit.distance, sample.length())
+          if (!found.has(site.id)) unlock(site.id)
           break
         }
       }
     }
     if (p.y >= 0) return
     for (const { id, mesh } of animals) {
-      if (!mesh.visible || (found.has(id) && (!sightings || sightings.has(id)))) continue
+      if (!mesh.visible || (found.has(id) && (!sightings || sightings.has(id)) && !needsSight?.(id))) continue
       const distance = mesh.position.distanceTo(p)
-      const range = id === 'seadevil' ? 3.2 : id === 'sixgill' ? 5 : id === 'turtle' ? 4 : 8
+      const range = id === 'humpback' ? 9.5 : id === 'seadevil' ? 3.2 : id === 'sixgill' ? 5 : id === 'turtle' ? 4 : 8
       if (distance > range) continue
       point.copy(mesh.position).project(camera)
       if (Math.abs(point.x) > 0.83 || Math.abs(point.y) > 0.83 || Math.abs(point.z) > 1) continue
       if (masked?.(p, mesh.position) || obscured(p, mesh.position, scenery)) continue
-      if (sightings) {
+      sight?.(id, distance, Math.hypot(point.x, point.y))
+      if (sightings && !sightings.has(id)) {
         const { x, y, z } = mesh.position
         sightings.set(id, { x, y, z })
         try {
@@ -144,8 +149,13 @@ export function createLog(
       if (!found.has(id)) unlock(id)
     }
     for (const { id, x, y, z, radius } of landmarks) {
-      if (!found.has(id) && p.y < -4 && (x - p.x) ** 2 + (z - p.z) ** 2 + (y - p.y) ** 2 < radius ** 2)
-        unlock(id)
+      if (p.y >= -4 || (found.has(id) && !needsSight?.(id))) continue
+      const distance = point.set(x, y, z).distanceTo(p)
+      if (distance >= radius || masked?.(p, point)) continue
+      point.project(camera)
+      if (Math.abs(point.z) <= 1 && Math.abs(point.x) < 1 && Math.abs(point.y) < 1)
+        sight?.(id, distance, Math.hypot(point.x, point.y))
+      if (!found.has(id)) unlock(id)
     }
   }
 }

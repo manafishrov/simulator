@@ -76,7 +76,7 @@ function layout() {
     </div>
     <nav id="extras">
       ${button('map', 'Dive map', icon(MapPinned), 'Dive map')}
-      ${button('log', 'Achievements', icon(BookOpen), 'Achievements <output id="finds"></output>')}
+      ${button('log', 'Dive log', icon(BookOpen), 'Dive log <output id="finds"></output>')}
       ${button('settings', 'Simulation settings', icon(Settings), 'Settings')}
       ${button('help', 'Controls (H)', icon(Keyboard), 'Controls')}
       ${button('music', 'Mute music (M)', icon(Volume2), 'Music')}
@@ -96,7 +96,7 @@ function layout() {
         <canvas aria-label="North-up chart of your current dive and logged discoveries"></canvas>
         <div class="chart-empty">Your route will appear here when you dive.</div>
       </div>
-      <div class="chart-key"><span>ROV track</span><span>Site</span><span>Sighting</span></div>
+      <div class="chart-key"><span>ROV track</span><span id="line-key" hidden>Tether</span><span>Site</span><span>Sighting</span></div>
       <div class="chart-info">
         <select aria-label="Select a discovery"></select>
         <output></output>
@@ -104,7 +104,7 @@ function layout() {
     )}
     ${sheet(
       'journal',
-      'Achievements',
+      'Dive log',
       `
       <div class="journal-counts">
         <strong>Total <output id="journal-total"></output></strong>
@@ -131,6 +131,10 @@ function layout() {
       <main class="settings-main"><div class="setup-body"><div class="settings-page">
       <h1 tabindex="-1"></h1><p id="page-description"></p><div id="control-tabs"></div>
       <section id="simulation">
+      <label for="weather">Dive conditions</label>
+      <select id="weather"><option value="daylight">Daylight</option><option value="calm">Calm morning</option><option value="sunset">Sunset</option><option value="squall">Passing squall</option><option value="night">Moonlight</option></select>
+      <label for="sound">Underwater sounds</label>
+      <select id="sound"><option value="on">On</option><option value="off">Off</option></select>
       <label for="graphics">Rendering</label>
       <select id="graphics"><option value="auto">Automatic</option><option value="speed">Performance</option><option value="full">Full resolution</option></select>
       <div class="options-row">${button('light', 'Lights (F)', icon(Flashlight), 'Lights')}</div>
@@ -142,6 +146,7 @@ function layout() {
         <div><dt>Tether</dt><dd><span id="payout"></span> m</dd></div>
         <div><dt>Tension</dt><dd><span id="load"></span> N</dd></div>
       </dl>
+      <p id="line-route" hidden></p>
       <p>RPM, power and temperatures are simulated estimates.</p>
       <p>Lights <kbd>F</kbd> Music <kbd>M</kbd> Controls <kbd>H</kbd> Pause <kbd>Esc</kbd></p>
       <p>Relief from <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen Terrain Tiles</a> · NOAA ETOPO1</p>
@@ -578,6 +583,9 @@ export function createHud(sim: Simulation, media: MediaControls, profile: Profil
       readout('flow', sim.current.length().toFixed(2))
       readout('speed', sim.velocity.length().toFixed(2))
       readout('payout', sim.payout.toFixed(1))
+      const route = get('#line-route')
+      route.hidden = sim.routedLine < .1
+      if (!route.hidden) route.textContent = sim.routedLine.toFixed(1) + ' m of line under cover. Retrace your approach to clear the tether.'
       readout('load', sim.tension.toFixed(1))
       const bearing = (Math.atan2(sim.current.x, -sim.current.z) * 180) / Math.PI
       flowArrow.style.transform = `rotate(${bearing - sim.heading}deg)`

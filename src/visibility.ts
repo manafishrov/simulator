@@ -24,7 +24,7 @@ export function obscured(eye: Vector3, target: Vector3, scenery: Mesh[], subject
   return scenery.some(
     (model) =>
       model !== subject &&
-      model.geometry.boundingSphere!.distanceToPoint(eye) < sight.far &&
-      sight.intersectObject(model, false).length,
+      (model.geometry.boundingBox ?? model.geometry.boundingSphere!).distanceToPoint(eye) < sight.far &&
+      sight.intersectObject(model, true).length,
   )
 }

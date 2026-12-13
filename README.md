@@ -2,7 +2,9 @@
 
 Pilot the eight-thruster Manafish on one continuous fictional seabed.
 A surface tender follows the ROV so you can visit every site in a single dive.
-The 42 achievements cover wrecks, archaeology, underwater structures, wildlife, reefs and flooded caves.
+The dive log covers 54 discoveries, including 15 animal species. Four optional
+expeditions and five pilot achievements give you a reason to practise holding
+station, surveying wrecks and recovering the vehicle.
 The simulator runs locally with WebGL 2 and WebAssembly. It has no connection to an ROV or the
 desktop app.
 
@@ -57,17 +59,17 @@ Watch for tight balls of silver fish in open water. Hang back to see
 hunters cut through them, or drive through and watch the shoal part and regroup.
 Most species register within 8 m. Get within 5 m of a sixgill shark,
 4 m of a turtle or 3.2 m of a black seadevil. The first sighting of
-each of the twelve featured species earns a wildlife achievement and counts toward the overall total.
+each of the 15 featured species earns a wildlife achievement and counts toward the overall total.
 Give giant squid room. Hold a bright beam on one from close range and it
 will jet away, leaving a cloud of ink. Back out or wait for the water to clear.
 The two main reefs and hidden chambers unlock as you enter them.
 Your first cave discovery starts a separate count for the ten finds in the
-cave system. These count toward the same 42 achievements. Dive clues
+cave system. These count toward the same 54 discoveries. Dive clues
 focus on the remaining cave finds while you explore inside.
 Closer to the bottom, watch for crabs walking sideways, sea stars, urchins
 and anemones moving in the current. These small animals live across the
 survey. The log tracks reef visits and larger animals.
-**Achievements** lists only your finds,
+**Dive log → Finds** lists only your discoveries,
 with links to the real places that inspired them.
 
 For a lead, pause and choose **Dive clue**. It gives a rough heading,
@@ -84,6 +86,29 @@ was added, the next sighting supplies the pin. Each new dive clears the
 route and launch point while keeping the discoveries.
 If browser storage is blocked, changes last for the current session.
 
+### Wreck inspection
+
+Open **Dive log → Expeditions** and select **Interior inspection**. Pause to
+check the bearing to a nearby structure. Approach a clear window or door
+level and slow. Look back at the opening before turning into a side passage.
+Close to a silty deck, hard thrust can obscure the view. Ease off and let
+the current carry the sediment away.
+
+Stop inside, take a photo with **P** at 0.2 m/s or less and retrace your
+approach. Move at least 1 m from the photo position and clear the tether
+to finish. If you emerge through a different window, the line can remain
+threaded through both frames. Open **Esc → Dive map → Centre on ROV** to
+see the routed section in yellow. The dots show bends as viewed from above.
+**Settings → General** also shows how much line is under cover.
+
+The other expeditions cover an aircraft search and recovery to the surface,
+a two-station hull survey and a wildlife census. **Records** tracks your
+dives, distance, depth and piloting achievements. The log keeps a preview
+of the best view of each find in this browser’s IndexedDB. Select a photo
+to enlarge or download it. The manual shutter still saves the full feed.
+
+### Camera and controls
+
 In open water, hold **Space** to surface. Waves can wash over the lens as the ROV bobs.
 Water drains off the glass and leaves beads that refract the view. Hold
 **Left Shift** to dive again. Photos and recordings include the wet lens.
@@ -94,7 +119,7 @@ Viewing and your saved layouts. It can also hide the instruments.
 The original score, *Sounding*, starts on the first click, tap or keypress.
 The music crossfades between open water, shallow shelves, wrecks, caves and
 deep channels. Its rhythm responds to thruster effort.
-Press **M** to mute it. Music, controls, achievements and settings are on the launch screen.
+Press **M** to mute it. The launch screen also has controls, settings and the dive log.
 
 | Control | Keys |
 | --- | --- |
@@ -137,6 +162,10 @@ local flow, speed, cable length and tension. The arrow shows flow relative to th
 heading. Automatic rendering adjusts the 3D image resolution to the frame
 rate. Performance fixes it at 65% of the full linear resolution. Full resolution
 keeps the camera at its native limit. The instrument text stays sharp in all modes.
+
+**Dive conditions** changes light and swell for the session. Choose Daylight,
+Calm morning, Sunset, Passing squall or Moonlight. **Underwater sounds**
+switches the simulated hydrophone independently of the music.
 
 On touchscreens, use the move and turn sticks and the heave and roll sliders.
 Gamepads are off by default. Press a gamepad button so the browser can detect
@@ -202,7 +231,7 @@ The projection approximates the resulting forces before motor saturation.
 
 The simulation blends three areas of real relief with a hand-shaped shelf,
 branching channels, four cave entrances and local silt beds. Source distances and
-depths are compressed independently. The wrecks are original approximations.
+depths are compressed independently. The wrecks combine custom geometry and survey models.
 Shallow groundings stay on shelves and the deep wrecks sit in channels.
 The fictional survey preserves neither geographic distances nor exact depths.
 
@@ -250,12 +279,16 @@ with the simulator. No map service or API key is needed during a dive.
   The real site is at 57–72 m. The simulated aircraft rests on a shelf
   about 68 m below the surface.
 - [Blücher](https://www.kystverket.no/oljevern-og-miljoberedskap/skipsvrak/blucher/)
-  lies keel up off Askholmene in the Oslofjord. The scaled model follows
+  lies keel up off Askholmene in the Oslofjord. The 206 m model follows
   the [recorded depth profile](https://riksantikvaren.no/fredninger/blucher/),
   from the raised stern near 60 m to the buried bow at 90 m.
 - The [RMS Titanic](https://www.noaa.gov/rms-titanic) bow section and the
   [USS Oriskany](https://floridapanhandledivetrail.com/Ships/Oriskany)
-  artificial reef are scaled to fit the survey and the ROV's depth range.
+  artificial reef measure about 129 × 28 m and 278 × 59 m in the simulator.
+  The Titanic bow rests on a 95 m bed. Two open hatches lead into a common
+  hold. Oriskany has an open hangar and a multi-level island. The interiors,
+  openings and furniture are interpretations for practice. There are no full
+  survey scans of these two ships or Blücher in the simulator.
 - Great Lakes references from NOAA include [Ishpeming](https://thunderbay.noaa.gov/shipwrecks/ishpeming.html),
   [City of Alpena](https://thunderbay.noaa.gov/shipwrecks/city-of-alpena.html)
   and [Marine City](https://thunderbay.noaa.gov/shipwrecks/marine_city.html).
@@ -263,6 +296,29 @@ with the simulator. No map service or API key is needed during a dive.
   and [Uluburun](https://nauticalarch.org/projects/uluburun-late-bronze-age-shipwreck-excavation/)
   excavations inspired the amphoras and copper cargo. The full list of
   location references is in `src/atlas.ts`.
+
+### Third-party models
+
+The files in `public/surveys/` load locally on approach. The models were
+simplified, oriented and resized for the scene. Retained textures were
+converted to WebP. The Sunderland and Thunderhawk also have coarse meshes
+in `src/surveyHulls.json` for collision and display while loading.
+
+| Asset | Source and use | Licence for the asset |
+| --- | --- | --- |
+| `sund` | Blueye Robotics, [Short Sunderland](https://zenodo.org/records/10327701). The surveyed nose and cockpit at Munkholmen join custom wings and tail. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `th` | Scott Sorset, BOEM Archaeology, [Thunderhawk Wreckage 15572, v3.0](https://zenodo.org/records/10267257). Photogrammetry from NOAA Okeanos Explorer, Deep Discoverer, EX1803 dive 02, fitted to the local seabed. | [CC BY-NC-SA 2.0](https://creativecommons.org/licenses/by-nc-sa/2.0/) |
+| `bow` | Marco A via cklein, [Titanic Wreck](https://zenodo.org/records/10346474). Recoloured foredeck fittings from a reconstruction. The hull, bridge, decks and holds are custom geometry. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `star` | Scan-the-World, [Blue Sea Star](https://zenodo.org/records/21693048). Recoloured and instanced on the reef. | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) |
+| `coral` | tyjajack, [Coral](https://zenodo.org/records/10346038). Digitised specimen repeated at different scales. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `amph` | Global Digital Heritage, [Storage Amphora](https://zenodo.org/records/21290819). A laser scan of a reconstructed Sicilian vessel, Museo Archeologico di Aidone 57-3113, used for comparison at Kyrenia. | [CC BY-NC 1.0](https://creativecommons.org/licenses/by-nc/1.0/) |
+| `rock` | Vladimir.Blokhin, [Rocks scan](https://zenodo.org/records/10349594). Stone Tomb, Ukraine, shaped to the seabed near the bronze cargo. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
+The University of Catania and CVAST at the University of South Florida
+collected the amphora data with Fondazione Bruno Kessler. Mariarita Sgarlata
+and Herbert Maschner led the project with support from the Villa Romana
+del Casale and Museo Archeologico di Aidone. Global Digital Heritage
+processed the data. The Hitz Foundation funded the work.
 
 ## Model and assumptions
 
@@ -300,9 +356,14 @@ with the simulator. No map service or API key is needed during a dive.
   cave. A 96-segment line experiences drag and buoyancy and pulls at a
   fitting on the top center rail. The simulated tender holds station within 22 m
   and follows at up to 3 m/s beyond that. It waits while the ROV is under
-  the headland. The 190 m reel keeps slack for bends and limits the pull
-  on the vehicle to 2.5 N during normal travel. These are simulator settings.
+  the headland or inside a structure. The free span has a 190 m limit.
+  At an overhead obstruction, the tender feeds extra line through the
+  approach. The line can bend around frames and pulls toward the last bend.
+  Normal pull is capped at 2.5 N. These are simulator settings.
   Turning toward the tender can bring the cable into the onboard camera view.
+- The collision envelope rotates with the ROV. Its approximate dimensions
+  are 38 cm wide, 11 cm high and 37 cm long, based on the app model.
+  Rolling onto one side changes which gaps the vehicle can pass through.
 - Effective mass (5.8 kg), drag, buoyancy, thrust and tether
   properties are estimates. The hull and line collide with the main wreck
   surfaces, cave walls and simplified reef shapes. Small fittings and rigging
@@ -320,4 +381,7 @@ The survey log is in `src/discoveries.ts`. The dive map and its route samples ar
 
 ## License
 
-AGPL-3.0-or-later. See [LICENSE](LICENSE).
+The simulator code is AGPL-3.0-or-later. See [LICENSE](LICENSE).
+Third-party models, textures and terrain retain their separate terms above.
+Some model licences restrict commercial use or require sharing adaptations
+under the same licence.

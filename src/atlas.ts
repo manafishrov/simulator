@@ -1,3 +1,4 @@
+import { destinationReferences } from './destinationSites.ts'
 import depths from './depths.json' with { type: 'json' }
 
 // Source tiles are compressed horizontally and vertically for ROV scale.
@@ -21,16 +22,21 @@ export function bathymetry(x: number, z: number) {
 }
 
 export const references = {
+  ...destinationReferences,
+  thunderhawk: ['Thunderhawk wreck','Gulf of Mexico','NOAA’s Deep Discoverer photographed these timbers in 2018. The surviving hull is about the size of a lifeboat. Look for the broken frames in the sediment.','https://zenodo.org/records/10267257'],
+  humpback: ['Humpback whale','North Atlantic','Broad flippers and a distinctive tail mark this long-distance migrant. Give it room to surface.','https://www.fisheries.noaa.gov/species/humpback-whale'],
+  seal: ['Harbour seal','Monterey Bay, California','A round head emerges between the kelp blades. Harbour seals use their sensitive whiskers to track prey.','https://www.fisheries.noaa.gov/species/harbor-seal'],
+  octopus: ['Giant Pacific octopus','North Pacific','Look into the crevice after the animal retreats. Shells discarded outside can give a den away.','https://www.montereybayaquarium.org/animals/animals-a-to-z/giant-pacific-octopus'],
   kystbas: ['M/S Kystbas','Askøy, Norway','Fishing boat lost in 2002. Look for the red hull and stern gantry.','https://www.dykking.no/nyheter/2857-m-s-kystbas-ved-askoybroen'],
   kraft: ['D/S Kraft','Karmsundet, Norway','A steam tug with a tall funnel and an aft towing drum.','https://www.dykking.no/nyheter/1210'],
-  sunderland: ['Short Sunderland Mk III','Munkholmen, Trondheim','This four-engine flying boat sank off Trondheim in 1945.','https://dykking.no/nyheter/5264-unikt-flyvrak-ved-munkholmen-2023'],
+  sunderland: ['Short Sunderland Mk III','Munkholmen, Trondheim','Blueye Robotics surveyed the nose of this flying boat near Trondheim. The wings and tail are reconstructed.','https://dykking.no/nyheter/5264-unikt-flyvrak-ved-munkholmen-2023'],
   kyrenia: ['Kyrenia merchantman','Kyrenia, Cyprus','A sponge diver spotted a mound of amphoras above a Greek merchant ship.','https://nauticalarch.org/projects/kyrenia-shipwreck-excavation/'],
   ishpeming: ['Ishpeming','Lake Huron, Michigan','The lower hull, mast steps and centreboard trunk survive from this three-masted schooner.','https://thunderbay.noaa.gov/shipwrecks/ishpeming.html'],
   alpena: ['City of Alpena','Lake Huron, Michigan','This tug burned in 1880. Its overturned hull conceals a four-bladed propeller.','https://thunderbay.noaa.gov/shipwrecks/city-of-alpena.html'],
   marine: ['Marine City','Lake Huron, Michigan','The boiler and machinery mark the remains of a wooden paddle steamer.','https://thunderbay.noaa.gov/shipwrecks/marine_city.html'],
-  uluburun: ['Uluburun cargo','Kaş, Türkiye','Copper ingots shaped like oxhides were stacked aboard a Bronze Age trading vessel.','https://nauticalarch.org/projects/uluburun-late-bronze-age-shipwreck-excavation/'],
+  uluburun: ['Uluburun cargo','Kaş, Türkiye','A Bronze Age cargo of copper and blue glass lies between broken timbers. Look for the holes in the stone anchors.','https://nauticalarch.org/projects/uluburun-late-bronze-age-shipwreck-excavation/'],
   whale: ['Whale fall','Monterey Bay, California','Bones on the seabed support communities of scavengers and bone-eating worms.','https://www.mbari.org/news/fleshing-out-the-life-histories-of-dead-whales/'],
-  vents: ['Lost City chimneys','Atlantis Massif, Atlantic','Pale carbonate spires grow around alkaline vents on the Mid-Atlantic Ridge.','https://www.whoi.edu/press-room/news-release/whoi-scientists-and-engineers-explore-lost-city-in-the-atlantic/'],
+  vents: ['Lost City chimneys','Atlantis Massif, Atlantic','Follow rising bubbles to the pale carbonate spires. Look for orange patches on the lower terraces.','https://www.whoi.edu/press-room/news-release/whoi-scientists-and-engineers-explore-lost-city-in-the-atlantic/'],
   espelho: ['Mirror Reef','Baixa do Espelho, Azores','Schools of silver salema porgies with fine golden stripes pass over the rocky reef off São Miguel.','https://dive.visitazores.com/en/divespots/baixa-do-espelho'],
   molasses: ['The coral garden','Molasses Reef, Florida Keys','Ridges of boulder coral run out from the reef, separated by narrow channels of sand.','https://floridakeys.noaa.gov/zones/spas/molasses.html'],
   cathedral: ['The silver cathedral','El Pit, Quintana Roo, México','A shaft of sunlight cuts through the roof of El Pit. Here a school of silver fish turns in the light above a second, deeper passage.','https://travel.padi.com/es/viaje-buceo/yucatan-peninsula/cenote-the-pit-dos-ojos-grotduiken-17119/'],
@@ -48,7 +54,7 @@ export const references = {
   curon: ['The drowned village','Lake Resia, Italy','The Romanesque tower of old Curon rises above Lake Resia. The bells were removed before the valley flooded.','https://www.italia.it/en/south-tyrol/things-to-do/curon-and-the-sunken-bell-tower'],
   alvin: ['DSV Alvin','Galápagos Rift, Pacific','In 1977, scientists diving in Alvin found communities living around hot springs on the ocean floor.','https://www.whoi.edu/feature/history-hydrothermal-vents/discovery/1977.html'],
   heracleion: ['Guardians of the temple','Thonis-Heracleion, Egypt','Archaeologists recovered colossal statues of a king and queen from this submerged port in the Nile Delta.','https://www.franckgoddio.org/projects/sunken-civilizations/heracleion/interactive-maps/important-objects/'],
-  titanic: ['RMS Titanic','North Atlantic, off Newfoundland','The liner broke apart in 1912. This scaled bow section rests in a channel shallow enough for Manafish to reach.','https://www.noaa.gov/rms-titanic'],
+  titanic: ['RMS Titanic','North Atlantic, off Newfoundland','The liner broke apart in 1912. This reconstruction of the bow rests in a channel shallow enough for Manafish to reach.','https://www.noaa.gov/rms-titanic'],
   blucher: ['Blücher','Drøbaksundet, Oslofjord','The German cruiser sank on 9 April 1940. Its upturned hull lies off Askholmene, with the stern high above the buried bow. The wreck is a protected war grave.','https://www.kystverket.no/oljevern-og-miljoberedskap/skipsvrak/blucher/'],
   oriskany: ['USS Oriskany','Pensacola, Florida','The retired aircraft carrier became an artificial reef in 2006. Its island rises above a long angled flight deck.','https://floridapanhandledivetrail.com/Ships/Oriskany'],
   sixgill: ['Bluntnose sixgill shark','Puget Sound, Washington','Six gill slits on each side of the head give this deep-water shark its name. Researchers have seen it beneath Seattle Aquarium’s pier.','https://www.seattleaquarium.org/stories/the-seattle-aquariums-exciting-research-initiative-focused-on-the-ancient-elusive-sixgill-shark/'],

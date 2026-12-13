@@ -1,3 +1,4 @@
+import { createHydrophone } from './hydrophone.ts'
 import { MathUtils } from 'three'
 import { cover, floorAt, heightAt, wreckBed, wrecks } from './terrain.ts'
 
@@ -17,7 +18,8 @@ export function scoreMix({ x, y, z }: Position) {
     const across = Math.max(0, Math.abs(dx * c - dz * t) - s.beam / 2)
     const along = dx * t + dz * c
     const end = Math.max(0, Math.abs(along) - s.length / 2)
-    const gap = Math.hypot(across, end, Math.max(0, y - wreckBed(s, along) - 5))
+    const height = s.id === 'oriskany' ? 27 : s.id === 'titanic' ? 17 : s.id === 'blucher' ? 19 : 5
+    const gap = Math.hypot(across, end, Math.max(0, y - wreckBed(s, along) - height))
     site = Math.max(site, 1 - smoothstep(gap, 3, 18))
   }
   const wreck = site * (1 - cave)
@@ -267,63 +269,110 @@ export function createMusic() {
   // in the first pointer handler would block the opening camera move.
   let ctx: AudioContext | undefined
   let track: ReturnType<typeof score> | undefined
+  let hydrophone: ReturnType<typeof createHydrophone> | undefined
   try {
     ctx = new AudioContext({ latencyHint: 'playback' })
     if (ctx.state === 'running') void ctx.suspend().catch(() => {})
     track = score(ctx)
+    hydrophone = createHydrophone(ctx)
   } catch {
     // WebGL can still run on devices without an available audio output.
   }
   let unlocked = false
   let playing: boolean | undefined
   let wanted = true
-  let timer = 0, stopTimer = 0
-  let lastMix = -1
+  let submerged = false,
+    listening = false
+  let timer = 0,
+    stopTimer = 0
+  let lastMix = -1,
+    lastSound = -1
 
   function sync() {
     if (!unlocked || !ctx || !track) return
     const active = wanted && !document.hidden
-    if (active === playing) return
-    playing = active
+    const audible = submerged && playback.sound && !document.hidden && !!hydrophone
+    if (active === playing && audible === listening) return
     window.clearTimeout(stopTimer)
-    window.clearInterval(timer)
-    track.master.gain.setTargetAtTime(active ? .82 : 0, ctx.currentTime, active ? .22 : .025)
-    if (active) {
+    if (playing !== active) {
+      playing = active
+      window.clearInterval(timer)
+      track.master.gain.setTargetAtTime(active ? 0.82 : 0, ctx.currentTime, active ? 0.22 : 0.025)
+      if (active) {
+        track.schedule()
+        timer = window.setInterval(track.schedule, 175)
+      }
+    }
+    if (listening !== audible) {
+      listening = audible
+      hydrophone?.gain.setTargetAtTime(audible ? 0.78 : 0, ctx.currentTime, audible ? 0.22 : 0.025)
+    }
+    if (active || audible) {
       void ctx.resume().catch(() => {})
-      track.schedule()
-      timer = window.setInterval(track.schedule, 175)
     } else {
-      stopTimer = window.setTimeout(() => { void ctx?.suspend().catch(() => {}) }, 160)
+      stopTimer = window.setTimeout(() => {
+        void ctx?.suspend().catch(() => {})
+      }, 160)
     }
   }
 
   document.addEventListener('visibilitychange', sync)
-  return {
-    plunge() { if (playing) track?.plunge() },
-    chime(found: number, total: number, cavern = false) { if (playing) track?.chime(found,total,cavern) },
+  const playback = {
+    sound: true,
+    whale: 0,
+    plunge() {
+      if (playing) track?.plunge()
+    },
+    chime(found: number, total: number, cavern = false) {
+      if (playing) track?.chime(found, total, cavern)
+    },
     unlock() {
       if (!unlocked) {
         unlocked = true
         sync()
-      } else if (playing && ctx?.state === 'suspended') {
+      } else if ((playing || listening) && ctx?.state === 'suspended') {
         void ctx.resume().catch(() => {})
       }
     },
-    update(enabled: boolean, paused: boolean, position: Position, effort: number, launch = false, proximity = 0) {
+    update(
+      enabled: boolean,
+      paused: boolean,
+      position: Position,
+      effort: number,
+      launch = false,
+      proximity = 0,
+    ) {
       wanted = enabled && !paused
+      submerged = !paused && !launch && position.y < -0.02
       sync()
-      if (!ctx || !track || !playing || ctx.currentTime - lastMix < .25) return
-      lastMix = ctx.currentTime
+      if (!ctx || !track) return
+      const soundDue = listening && ctx.currentTime - lastSound >= 0.085
+      const mixDue = playing && ctx.currentTime - lastMix >= 0.25
+      if (!soundDue && !mixDue) return
       const mix = launch ? { open: 1, cave: 0, wreck: 0, deep: 0, shelf: 0 } : scoreMix(position)
+      if (soundDue) {
+        lastSound = ctx.currentTime
+        hydrophone?.update(-position.y, effort, playback.whale, mix.shelf, mix.wreck)
+      }
+      if (!mixDue) return
+      lastMix = ctx.currentTime
       for (const name of Object.keys(mix) as (keyof typeof mix)[])
         track.parts[name].gain.setTargetAtTime(mix[name], lastMix, 1.15)
-      const distance = Math.hypot(position.x-37, position.z+5)
-      const chamber = (1-smoothstep(distance,8,19))*smoothstep(-position.y,3,8)*(1-smoothstep(-position.y,19,35))
+      const distance = Math.hypot(position.x - 37, position.z + 5)
+      const chamber =
+        (1 - smoothstep(distance, 8, 19)) *
+        smoothstep(-position.y, 3, 8) *
+        (1 - smoothstep(-position.y, 19, 35))
       track.hall.gain.setTargetAtTime(launch ? 0 : chamber, lastMix, 1.2)
-      track.approach.gain.setTargetAtTime(proximity, lastMix, .85)
+      track.approach.gain.setTargetAtTime(proximity, lastMix, 0.85)
       const depth = Math.max(0, -position.y)
-      track.tone.frequency.setTargetAtTime(3900 - Math.min(10, depth) * 220 - 850 * mix.deep, lastMix, .85)
-      track.rhythm.gain.setTargetAtTime((.45 + .005 * effort) * (1 - .86 * mix.cave - .65 * mix.deep), lastMix, .85)
+      track.tone.frequency.setTargetAtTime(3900 - Math.min(10, depth) * 220 - 850 * mix.deep, lastMix, 0.85)
+      track.rhythm.gain.setTargetAtTime(
+        (0.45 + 0.005 * effort) * (1 - 0.86 * mix.cave - 0.65 * mix.deep),
+        lastMix,
+        0.85,
+      )
     },
   }
+  return playback
 }

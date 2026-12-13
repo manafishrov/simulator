@@ -46,6 +46,7 @@ export function createChart(sim: Simulation, found: Set<Discovery>, sightings: M
   const ctx = canvas.getContext('2d')!
   const select = dialog.querySelector('select')!
   const info = dialog.querySelector('output')!
+  const lineKey = dialog.querySelector<HTMLElement>('#line-key')!
   const empty = dialog.querySelector<HTMLElement>('.chart-empty')!
   const button = (id: string) => dialog.querySelector<HTMLButtonElement>('#' + id)!
   let pins = new Map<Discovery, Location>()
@@ -116,6 +117,20 @@ export function createChart(sim: Simulation, found: Set<Discovery>, sightings: M
       const color = sightings.has(id as Species) ? blue : amber
       if (p === selected()) dot(x, y, 12, '#ffffff65')
       dot(x, y, 6, color)
+    }
+    // A plan view of the led-in line helps a pilot retrace a turn
+    // without revealing any structure beyond the surveyed track.
+    lineKey.hidden = !active() || sim.routedLine < 0.1
+    if (!lineKey.hidden) {
+      const line = sim.tether
+      ctx.strokeStyle = '#ffde47'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.moveTo(X(line[0]), Y(line[0]))
+      for (let i = 1; i <= sim.tetherBends; i++) ctx.lineTo(X(line[i]), Y(line[i]))
+      ctx.stroke()
+      for (let i = 1; i <= sim.tetherBends; i++) dot(X(line[i]), Y(line[i]), 3.5, '#ffde47')
+      lineKey.textContent = 'Tether · ' + sim.routedLine.toFixed(1) + ' m under cover'
     }
     if (active()) {
       ctx.save()
@@ -192,7 +207,7 @@ export function createChart(sim: Simulation, found: Set<Discovery>, sightings: M
       scale = Math.min(
         Math.max(1, w - 72) / Math.max(1, east - west),
         Math.max(1, h - 88) / Math.max(1, south - north),
-        Math.min(w, h) / (view === 'locate' ? 38 : 72),
+        Math.min(w, h) / (view === 'locate' ? (sim.routedLine ? 9 : 38) : 72),
       )
     }
     for (const id of ['route', 'all-finds', 'locate'])

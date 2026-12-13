@@ -6,7 +6,7 @@ import type { Simulation } from './physics'
 export function createTether(scene: THREE.Scene, sim: Simulation) {
   const path = new THREE.CatmullRomCurve3()
   const sides = 8
-  const rings = 144
+  const rings = 256
   const tube = new THREE.BufferGeometry()
   const position = new THREE.BufferAttribute(new Float32Array((rings + 1) * sides * 3), 3)
   const normal = new THREE.BufferAttribute(new Float32Array(position.array.length), 3)
@@ -36,11 +36,12 @@ export function createTether(scene: THREE.Scene, sim: Simulation) {
   // The solver mutates these nodes in place, including on reset.
   let nodes = sim.tether
   path.points = [nodes[0], lead, ...nodes.slice(1)]
+  const freeNodes = nodes.length
   const forward = new THREE.Vector3()
   return (camera: THREE.Camera, vehicle:Pick<Simulation,'tether'|'orientation'>=sim) => {
     if (nodes!==vehicle.tether) {
       nodes=vehicle.tether
-      path.points=[nodes[0],lead,...nodes.slice(1)]
+      path.points = nodes.length > freeNodes ? nodes.slice(-freeNodes) : [nodes[0],lead,...nodes.slice(1)]
     }
     camera.getWorldDirection(forward)
     const plane = camera.position.dot(forward) - 0.05
@@ -48,15 +49,26 @@ export function createTether(scene: THREE.Scene, sim: Simulation) {
     if (!cable.visible) return
     lead.set(0, 0.03, 0).applyQuaternion(vehicle.orientation).add(nodes[0])
     up.set(0, 0, 1).applyQuaternion(vehicle.orientation)
-    path.getPoint(0, point)
+    // Interpolate only the free span. A spline through a door frame can
+    // overshoot the contact by metres when the next bend is far away.
+    const guided = Math.max(0,nodes.length-freeNodes)
+    const count = Math.min(rings,144+guided)
+    tube.setDrawRange(0,count*sides*6)
+    point.copy(nodes[0])
     // Transport each cross-section along the curve, reusing the buffers every frame.
-    for (let i = 0; i <= rings; i++) {
-      if (i < rings) {
+    for (let i = 0; i <= count; i++) {
+      if (i < count) {
         // Concentrate samples where the cable bends around the connector.
-        const t = (i + 1) / rings
-        path.getPoint(t * (0.18 + 0.82 * t), ahead)
+        if (i<guided) ahead.copy(nodes[i+1])
+        else {
+          const t = (i+1-guided)/(count-guided)
+          path.getPoint(t*(.18+.82*t),ahead)
+        }
         tangent.subVectors(ahead, point).normalize()
-        side.crossVectors(up, tangent).normalize()
+        side.crossVectors(up, tangent)
+        if(side.lengthSq()<1e-10) side.set(1,0,0).projectOnPlane(tangent)
+        if(side.lengthSq()<1e-10) side.set(0,1,0).projectOnPlane(tangent)
+        side.normalize()
         up.crossVectors(tangent, side)
       }
       for (let j = 0; j < sides; j++) {

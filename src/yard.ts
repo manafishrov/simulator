@@ -38,12 +38,19 @@ export class Yard {
     tube.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), v.normalize()))
     this.part(tube, tint, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], solid)
   }
+  scale(x: number, y: number, z: number) {
+    for (const data of [this.vertices,this.solid]) for(let i=0;i<data.length;i+=3) {
+      data[i]*=x
+      data[i+1]*=y
+      data[i+2]*=z
+    }
+  }
   // Loft cross-sections perpendicular to the spine, including the end caps.
-  skin(sections: Point[][], color: (section: number, side: number) => number) {
+  skin(sections: Point[][], color: (section: number, side: number) => number, omit?: (section: number, side:number) => boolean) {
     for (const [i, s] of sections.entries()) {
       for (let j = 0; j < s.length; j++) {
         const k = (j + 1) % s.length
-        if (i) this.panel(sections[i - 1][j], sections[i - 1][k], s[k], s[j], color(i, j))
+        if (i && !omit?.(i,j)) this.panel(sections[i - 1][j], sections[i - 1][k], s[k], s[j], color(i, j))
         if ((i === 0 || i === sections.length - 1) && j > 0 && k > 0) this.face(s[0], s[j], s[k], color(i, j))
       }
     }

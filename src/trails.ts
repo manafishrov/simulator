@@ -243,7 +243,9 @@ export function createTrails(
     debris([[-94,-44],[-82,-41],[-70,-26]],false),
     debris([[70,106],[59,115],[45,117]],true),
     debris([[48,170],[44,178],[52,186]],false),
-    debris([[-164,-101],[-171,-113],[-179,-126]],false),
+    debris([[-224,-181],[-238,-190],[-268,-202]],false),
+    debris([[-199,46],[-213,51],[-226,59]],false),
+    debris([[163,69],[174,65],[184,64]],false),
   ].map((yard) => {
     const shape = yard.finish(contacts, yard === buoy ? { ...lab, y: 0 } : undefined)
     const mesh = new T.Mesh(shape, yard === pipes || yard === wood ? mineral : material)

@@ -4,6 +4,7 @@ import { waveShader } from './waves'
 
 export const daylight = /* glsl */ `
   uniform sampler2D sky;
+  uniform float warmth;
   vec3 atmosphere(vec3 dir) {
     float azimuth = atan(dir.x, -dir.z) * .15915494;
     float h = max(.0, dir.y);
@@ -13,7 +14,14 @@ export const daylight = /* glsl */ `
     dx.x -= floor(dx.x + .5);
     dy.x -= floor(dy.x + .5);
     vec3 light = textureGrad(sky, coord, dx, dy).rgb * vec3(1.1, 1.19, 1.26);
-    return light + vec3(.14,.16,.19) * smoothstep(.09, .45, h);
+    light += vec3(.14,.16,.19) * smoothstep(.09, .45, h);
+    float glow=max(0.,dot(dir,normalize(vec3(-.5,.12,-.83))));
+    float warm=max(0.,warmth);
+    light *= mix(vec3(1.),vec3(1.6,.72,.45),warm*exp(-h*2.4));
+    light += warm*vec3(2.5,.86,.23)*(pow(glow,36.)+3.*pow(glow,2600.));
+    light=mix(light,vec3(.54,.62,.68)*dot(light,vec3(.4,.6,.3)),max(0.,-warmth));
+    if(sunlight<.05) light+=vec3(1.4,1.7,2.)*pow(glow,1900.);
+    return light*sunlight;
   }
 `
 
@@ -56,7 +64,7 @@ export function createSurface(scene: T.Scene, water: WaterUniforms) {
         slope = field.yz;
         gl_Position = projectionMatrix * viewMatrix * vec4(point, 1.);
       }`,
-    fragmentShader: daylight + `
+    fragmentShader: 'uniform float sunlight;\n' + daylight + `
       uniform float clock;
       uniform sampler2D swell;
       uniform vec3 hull;
@@ -77,6 +85,12 @@ export function createSurface(scene: T.Scene, water: WaterUniforms) {
         float radius = length(point.xz - hull.xz);
         float wash = exp(-abs(point.y - hull.y)*11. - abs(radius-.19)*5.);
         vec2 s = slope + .23*ripples + .12*chop + fine*(.076 + .31*wash);
+        if (warmth < -.6) {
+          vec2 cell = point.xz*5.;
+          float phase=fract(clock*2.8+fract(sin(dot(floor(cell),vec2(24.3,61.7)))*823.5));
+          vec2 dr=fract(cell)-.5;
+          s += dr*sin(69.*(length(dr)-phase*.5))*exp(-abs(length(dr)-.43*phase)*27.)*(1.-phase);
+        }
         vec3 n = normalize(vec3(-s.x, 1., -s.y));
         float facing = clamp(abs(dot(ray,n)),0.,1.);
         float fresnel = .021 + .979*pow(1.-facing,5.);
@@ -89,7 +103,7 @@ export function createSurface(scene: T.Scene, water: WaterUniforms) {
           float specular = pow(max(0.,dot(mirror,normalize(vec3(-.40,.74,-.55)))),380.);
           vec3 sea = mix(vec3(.004,.044,.057), vec3(.025,.20,.204), .45 + point.y*3.3 + ripples.x*.22);
           sea = mix(sea,waterTint.rgb*(.56+point.y*1.65+.28*ripples.x),waterTint.a);
-          color = mix(sea, reflection, fresnel) + vec3(2.2,2.04,1.76)*specular;
+          color = mix(sea*sunlight, reflection, fresnel) + vec3(2.2,2.04,1.76)*specular*sunlight;
           float froth = wash * smoothstep(.18,.55, fine.y + chop.x*.45);
           color = mix(color, vec3(.63,.82,.81), froth*.54);
           alpha = mix(.48, 1., max(smoothstep(.0, .69, 1. - facing),smoothstep(.32,.78,cameraPosition.y)));
@@ -100,10 +114,10 @@ export function createSurface(scene: T.Scene, water: WaterUniforms) {
           vec3 reflection = mix(vec3(.002,.033,.066),vec3(.006,.202,.236),pow(1.-facing,2.));
           vec3 light = atmosphere(transmitted + vec3(.00001,0.,0.));
           reflection = mix(reflection,waterTint.rgb*(.42+1.-facing),waterTint.a);
-          color = mix(reflection, light * vec3(.76,1.,1.), window * (1.-fresnel));
+          color = mix(reflection*sunlight, light * vec3(.76,1.,1.), window * (1.-fresnel));
           vec3 sea = mix(vec3(.003,.20,.27),waterTint.rgb,waterTint.a);
-          color = mix(sea,color,exp(-.16*distanceToEye));
-          color += vec3(.014,.066,.059)*(ripples.y+chop.x*.7);
+          color = mix(sea*sunlight,color,exp(-.16*distanceToEye));
+          color += sunlight*vec3(.014,.066,.059)*(ripples.y+chop.x*.7);
           alpha = exp(-.075*distanceToEye);
         }
         alpha *= smoothstep(-2.6, -1.25, cameraPosition.y);
