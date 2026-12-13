@@ -45,6 +45,8 @@ export function randomDrop(random = randomSequence(Math.floor(Math.random() * 2 
 
 const approaches: Partial<Record<Discovery, [number, number]>> = {
   cathedral: [36, -8],
+  organ: [36, -8],
+  brine: [76, -8],
   sparks: [36, -8],
   fossil: [76, -8],
   angelita: [76, -8],

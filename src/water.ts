@@ -1,3 +1,4 @@
+import { brineAt } from './lowerCave.ts'
 import { MathUtils, Vector3, Vector4 } from 'three'
 import { floorAt } from './terrain.ts'
 
@@ -56,6 +57,12 @@ export class WaterColumn {
       0.115 + 0.243 * silt + 0.122 * green + 0.009 * mineral - 0.022 * atlantic,
     )
     this.turbidity = silt + 0.45 * green + 0.12 * mineral
+    const brine = brineAt(x, y, z)
+    if (brine) {
+      this.tint.set(0.045, 0.085, 0.071, brine)
+      this.extinction.addScalar(0.57 * brine)
+      this.turbidity = 0.88 * brine
+    }
     return this
   }
 }

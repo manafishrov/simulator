@@ -10,6 +10,9 @@ import {
   Scene,
   Vector3,
 } from 'three'
+import { bottomAt, insideBed, traverse, bypass, lowerSpan } from '../src/lowerCave.ts'
+import { markerLine } from '../src/caveSurvey.ts'
+import { blocked } from '../src/visibility.ts'
 import { collideHeadland } from '../src/contacts.ts'
 import { randomDrop, revisitDrop } from '../src/drop.ts'
 import { createDestinations } from '../src/destinations.ts'
@@ -594,11 +597,31 @@ test('deep animals approach quietly and the lure is visible before it earns a si
   }
 })
 
-test('all ten cave discoveries can be logged in one dive from the western mouth to daylight', () => {
+test('the stone ceiling separates the lower cave from the upper galleries except at the shafts', () => {
+  const p = new Vector3(42, -68, -23)
+  const { low, high } = lowerSpan(p.x, p.z)
+  assert.equal(bottomAt(p.x, p.y, p.z), low)
+  assert(low < p.y && p.y < high)
+  const top = floorAt(p.x, p.z)
+  assert.equal(bottomAt(p.x, top + 1, p.z), top)
+  assert(insideBed(p.x, high + 1, p.z))
+  assert(insideBed(p.x, low - 0.1, p.z))
+  assert(blocked(p, p.clone().setY(top + 1)))
+  for (const x of [37, 76])
+    assert(!blocked(new Vector3(x, -35, -6), new Vector3(x, x === 37 ? -54 : -62, -6)))
+  const lake = bottomAt(65, -92, -23)
+  assert(lake < -97 && lake > -100)
+})
+
+test('all cave discoveries can be logged in one dive through both levels and back to daylight', () => {
   const { sim, models, scenery } = dive()
   const camera = new PerspectiveCamera(71, 4 / 3)
   const found = new Set<string>()
   const observe = createLog(models, (id) => found.add(id))
+  for (const path of [traverse, bypass]) {
+    const line = markerLine(path)
+    for (let i = 1; i < line.length; i++) assert(!sim.wrecks.crosses(line[i - 1], line[i]))
+  }
   assert(floorAt(37, -5) < -40)
   assert(heightAt(ceiling, 48, -5) < -27)
   driveRoute(
@@ -643,6 +666,13 @@ test('all ten cave discoveries can be logged in one dive from the western mouth 
       [57, -36, -4],
       [48, -35, -5],
       [37, -35, -5],
+      ...traverse.slice(0, 9),
+      [65, -97.5, -23],
+      ...traverse.slice(8),
+      [76, -36, -6],
+      [76, -47, -6],
+      ...bypass.toReversed(),
+      [37, -39, -6],
       [37, -23, -5],
       [37, -11, -5],
       [36, -6, -8],

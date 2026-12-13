@@ -1,3 +1,5 @@
+import { deepWater } from './caveSurvey.ts'
+import { cutShafts, inLowerCave } from './lowerCave.ts'
 import { animalMotion, animalSkin } from './encounterArt'
 import * as T from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -168,7 +170,7 @@ const water = `
     return direct*(hi-lo)*exp(.073*y-.069*mid-2.84*edge)*(.25+.27*s*s+.43*caustic);
   }
   vec3 shafts(vec3 ray, float d) {
-    if (cave < .001) return vec3(0.);
+    if (cave < .001 || cameraPosition.y < -55.) return vec3(0.);
     float glow = 0.;
     ${skylights.map(([x, z, r]) => `glow += shaft(ray,d,vec2(${x}.,${z}.),${r});`).join('\n')}
     return (glow/(1.+.095*glow))*vec3(.046,.179,.193)*cave;
@@ -222,6 +224,8 @@ const water = `
     if (cave < .001) return haze;
     vec3 cavern = mix(vec3(.001,.005,.014), vec3(.003,.067,.104), up);
     cavern *= mix(vec3(.17,.34,.47),vec3(1.),smoothstep(-44.,-16.,cameraPosition.y));
+    cavern *= 1.-.85*smoothstep(43.,62.,-cameraPosition.y);
+    cavern+=waterTint.rgb*turbidity*.28*smoothstep(89.,92.,-cameraPosition.y);
     return mix(haze, cavern*sunlight, cave*(1.-.72*daylightAt(cameraPosition)*smoothstep(-34.,-17.,cameraPosition.y)));
   }
 `
@@ -994,7 +998,7 @@ export function wetMaterial(
             * (.15+.85*max(0.,dot(normal,toLamp/dLamp))) / (3.+dLamp*dLamp);
         #endif
         if (shade > .0) {
-          float beam = daylightAt(world)*mix(.12,1.,smoothstep(-44.,-11.,world.y));
+          float beam = daylightAt(world)*smoothstep(-49.,-11.,world.y);
           float lamp = 1.-smoothstep(.7,5.,distance(hull,world));
           outgoingLight *= mix(vec3(1.),vec3(.34,.51,.66),shade*(1.-max(beam,.81*lamp)));
           outgoingLight += shade * (.32+caustic) * (beam*vec3(.12,.44,.36)+vec3(.005,.016,.022)*smoothstep(-48.,-17.,world.y));
@@ -1034,6 +1038,32 @@ export function wetMaterial(
             outgoingLight += vec3(.24,.52,.35)*(1.-smoothstep(.014,.023,eye))*cone*
               min(1.,spotLights[0].color.g/(2.+dLamp*dLamp));
           #endif
+        `
+            : ''
+        }
+        ${
+          kind === 'mineral'
+            ? `
+        if(world.y < -42. && shade > .0) {
+          float deep=smoothstep(42.,58.,-world.y);
+          float band=world.y+.21*world.x+.15*world.z+.31*broad;
+          float vein=pow(.5+.5*cos(6.1*band+2.4*stoneColor.r),8.);
+          vec3 face=normal*mat3(viewMatrix);
+          float indirect=.18+.82*max(0.,dot(face,normalize(vec3(-.46,.32,.49))));
+          vec2 delta=(world.xz-vec2(65.,-23.))/vec2(12.,10.);
+          float basin=1.-smoothstep(.6,1.3,length(delta));
+          float edge=exp(-1.9*abs(world.y+91.65+.53*(broad-.5)))*basin;
+          outgoingLight*=1.+deep*vec3(.56,.43,.27)*vein;
+          #if NUM_SPOT_LIGHTS > 0
+            outgoingLight+=deep*diffuseColor.rgb*spotLights[0].color*cone*(.18+.82*max(0.,dot(normal,toLamp/dLamp)))/(6.+.51*dLamp*dLamp);
+          #endif
+          outgoingLight+=deep*diffuseColor.rgb*indirect*vec3(.04,.13,.19);
+          outgoingLight+=vec3(.23,.45,.31)*edge*(.3+stoneColor.g);
+          float calcite=1.-smoothstep(3.,10.,length(world.xz-vec2(42.,-23.)));
+          outgoingLight+=deep*calcite*vec3(.04,.13,.21)*pow(max(.0,1.-abs(dot(normal,normalize(vViewPosition)))),3.)*(.23+stoneColor.g);
+          outgoingLight+=deep*calcite*vec3(.19,.11,.045)*indirect*diffuseColor.rgb*(.4+vein);
+          outgoingLight+=vec3(.004,.035,.037)*basin*smoothstep(78.,92.,-world.y)*max(.0,-face.y);
+        }
         `
             : ''
         }
@@ -1172,6 +1202,7 @@ function reef(scene: T.Group, uniforms: WaterUniforms) {
       }
       colors.setXYZ(i, 0.52 * shade, 0.47 * shade, 0.36 * shade)
     }
+    if (x0 < 81 && x0 + 32 > 32 && z0 < -1 && z0 + 32 > -11) cutShafts(floor)
     floor.setAttribute('color', colors)
     floor.computeVertexNormals()
     floor.computeBoundingSphere()
@@ -2119,6 +2150,7 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
   const residents = reefSchools(submerged, uniforms)
   const silver = silverSchool(submerged, school.shape, school.material)
   const sparks = sparkPassage(submerged)
+  const deep = deepWater(submerged, uniforms.clock, uniforms.swell)
   const updatePlankton = plankton(submerged, uniforms)
   const localFog = new T.Color()
   const caveFog = new T.Color(0x03181e)
@@ -2145,8 +2177,10 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
     residents.update(time, camera.position)
     silver.update(time, eye)
     sparks(time, eye)
+    deep(eye)
     uniforms.cave.value =
       Math.max(0, heightAt(cover, eye.x, eye.z)) * (1 - T.MathUtils.smoothstep(eye.y, -4, -1))
+    if (inLowerCave(eye.x, eye.y, eye.z)) uniforms.cave.value = 1
     const clear = uniforms.cave.value * (1 - T.MathUtils.smoothstep(eye.x, 43, 58))
     column.extinction.multiplyScalar(1 - 0.46 * clear)
     updatePlankton()

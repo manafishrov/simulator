@@ -130,6 +130,18 @@ export const references = {
     'A shaft of sunlight cuts through the roof of El Pit. Here a school of silver fish turns in the light above a second, deeper passage.',
     'https://travel.padi.com/es/viaje-buceo/yucatan-peninsula/cenote-the-pit-dos-ojos-grotduiken-17119/',
   ],
+  organ: [
+    'The stone organ',
+    'Dan’s Cave, Abaco, Bahamas',
+    'Columns and delicate hanging formations fill the flooded passages of Dan’s Cave. Here the survey line threads a gap in the stone at 68 metres.',
+    'https://www.bahamascaves.com/exploration/dans-cave/',
+  ],
+  brine: [
+    'The black lake',
+    'Hidalgo Basin, Gulf of Mexico',
+    'Dense brine gathers in hollows on the seabed. At Hidalgo Basin, explorers found mussels and bacterial mats around a small pool. This cavern imagines a much larger one.',
+    'https://oceanexplorer.noaa.gov/multimedia/daily-image-media-20211002/',
+  ],
   gypsum: [
     'Forest of glass',
     'Naica, Chihuahua, México',

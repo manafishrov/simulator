@@ -7,6 +7,8 @@ import { reefSites, wrecks } from './terrain.ts'
 
 const key = 'manafish.discoveries.v1'
 const chambers = [
+  { id: 'organ', x: 42, y: -68, z: -23, radius: 5 },
+  { id: 'brine', x: 65, y: -90, z: -23, radius: 6 },
   { id: 'cathedral', x: 37, z: -5, y: -12, radius: 9 },
   { id: 'gypsum', x: 31, z: -29, y: -17, radius: 7 },
   { id: 'ochre', x: 32, z: 21, y: -12, radius: 4.8 },

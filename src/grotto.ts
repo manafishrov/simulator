@@ -10,6 +10,7 @@ import {
   randomSequence,
   rows,
   skylights,
+  shaftDistance,
 } from './terrain.ts'
 
 function cliffs(scene: T.Object3D, material: T.Material) {
@@ -163,7 +164,7 @@ function sponges(scene: T.Object3D, material: T.Material) {
       for (let j = 0; j < 6; j++) {
         const px = x + d * Math.sin(a) + rng() - 0.5,
           pz = z + d * Math.cos(a) + rng() - 0.5
-        if (nearWreck(px, pz)) continue
+        if (nearWreck(px, pz) || shaftDistance(px, pz) < 4.3) continue
         pose.position.set(px, floorAt(px, pz) - 0.08, pz)
         pose.rotation.set(0.7 - rng() * 1.4, rng() * 6.28, 0.58 - rng() * 1.16)
         pose.scale.setScalar((0.33 + rng()) * size)

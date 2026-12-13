@@ -1,9 +1,10 @@
+import { brineAt, bottomAt, inLowerCave } from './lowerCave.ts'
 import { Fairlead } from './fairlead.ts'
 import { MathUtils, Quaternion, Vector3 } from 'three'
 import { Controller } from './controller.ts'
 import { surfaceAt } from './waves.ts'
 import { collideHeadland, nearbyRocks, WreckContacts } from './contacts.ts'
-import { cover, floorAt, heightAt, shelter } from './terrain.ts'
+import { cover, heightAt, shelter } from './terrain.ts'
 
 const { clamp, RAD2DEG } = MathUtils
 
@@ -19,13 +20,23 @@ export function flowAt(x: number, y: number, z: number, time: number, speed: num
   const a = x * 0.36 + time * 0.11
   const b = z * 0.36 - time * 0.07
   const c = x * 0.85 + z * 0.425 + time * 0.34
-  return out
+  out
     .set(
       -shear * (1 + 0.34 * Math.sin(a) * Math.cos(b)) + 0.06 * Math.sin(c),
       0.07 * Math.sin(a + b) * Math.sin(y * 0.37),
       shear * (0.32 + 0.34 * Math.cos(a) * Math.sin(b)) - 0.12 * Math.sin(c),
     )
     .multiplyScalar(speed * (1 - 0.82 * shelter(x, y, z)))
+  if (inLowerCave(x, y, z)) {
+    const mix = MathUtils.smoothstep(-y, 37, 55)
+    const pulse =
+      speed * mix * (0.32 + 0.14 * Math.sin(0.42 * time + 0.25 * x)) * (1 - 0.85 * brineAt(x, y, z))
+    out.multiplyScalar(1 - mix)
+    out.x += pulse
+    out.y += pulse * 0.23 * Math.sin(x * 0.47 + time * 0.35)
+    out.z += pulse * 0.4 * Math.sin(x * 0.23 + z * 0.1)
+  }
+  return out
 }
 
 const normal = new Vector3()
@@ -60,7 +71,7 @@ function collide(
   if (attitude && velocity) wrecks.collideHull(p, attitude, hullRadii, velocity)
   else wrecks.collide(p, radius, velocity)
   if (p.y - radius > -6) return
-  const bottom = floorAt(p.x, p.z) + radius
+  const bottom = bottomAt(p.x, p.y, p.z) + radius
   if (p.y < bottom) {
     p.y = bottom
     if (velocity) velocity.y = Math.max(0, velocity.y)
@@ -378,7 +389,7 @@ export class Simulation {
     force.applyQuaternion(orientation)
     this.surfaceForces()
     force.add(this.cable.pull)
-    force.y += 0.1 - ballast
+    force.y += 0.1 - ballast + 2.4 * brineAt(position.x, position.y, position.z)
     velocity.addScaledVector(force, dt / effectiveMass)
     position.addScaledVector(velocity, dt)
 

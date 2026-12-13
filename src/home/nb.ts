@@ -68,6 +68,13 @@ export const nb: Record<string, string> = {
   '{depth} m deep': '{depth} m dypt',
   '{metres} m travelled · {depth} m deep': '{metres} m tilbakelagt · {depth} m dypt',
   '{metres} m · {degrees}° · {depth} m deep': '{metres} m · {degrees}° · {depth} m dypt',
+  'Descend through the mist. Look for the survey line in a second shaft below it.':
+    'Dykk gjennom tåken. Se etter ledelinen i en ny sjakt under den.',
+  'Dive beneath the silver fish. Look for the survey line going down through the floor.':
+    'Dykk under stimen av sølvblank fisk. Se etter ledelinen som går ned gjennom bunnen.',
+  'Follow the survey line back up to the nearest shaft.': 'Følg ledelinen opp til nærmeste sjakt.',
+  'Follow the green markers to the junction, then take the amber line.':
+    'Følg de grønne merkene til krysset. Ta så linen med oransje merker.',
   'Log complete': 'Loggen er komplett',
   'You’ve found every site and species.': 'Du har funnet alle stedene og artene.',
   'Find a hole in the limestone roof and descend through it toward the mist.':
@@ -111,6 +118,8 @@ export const hintsNb: Record<Discovery, string> = {
   vents: 'Se etter lyse skorsteiner som stiger opp fra mørket.',
   espelho: 'Følg glimtene av gull og sølv over fjellhyllen.',
   molasses: 'Gli inn i sandrennene mellom korallene.',
+  organ: 'Følg de oransje merkene mellom de høye søylene. Gi kabelen god plass.',
+  brine: 'Følg de oransje merkene nedover. Se etter bobler som stiger fra innsjøen.',
   cathedral: 'Gli inn under kalksteinshyllen. Følg sølvglimtene ut over stupet.',
   gypsum:
     'Ta den nordlige veien fra stimen av sølvblank fisk. Se etter skarpe flater som glitrer i lyset.',

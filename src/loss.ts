@@ -1,7 +1,8 @@
+import { insideBed } from './lowerCave.ts'
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
 import type { Simulation } from './physics.ts'
 import { nearbyRocks } from './contacts.ts'
-import { ceiling, crown, floorAt, heightAt } from './terrain.ts'
+import { ceiling, crown, heightAt } from './terrain.ts'
 import { surfaceAt } from './waves.ts'
 
 export type LossCause = 'battery' | 'pressure'
@@ -58,7 +59,7 @@ export function createLossCamera() {
       point.copy(origin).addScaledVector(direction, r)
       const { x, y, z } = point
       if (
-        y < floorAt(x, z) + 0.045 ||
+        insideBed(x, y - 0.045, z) ||
         y > surfaceAt(x, z, sim.worldTime) - 0.04 ||
         (y > heightAt(ceiling, x, z) - 0.035 && y < heightAt(crown, x, z) + 0.035) ||
         nearbyRocks(point).some(

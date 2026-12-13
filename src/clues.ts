@@ -1,3 +1,4 @@
+import { traverse, bypass, inLowerCave } from './lowerCave.ts'
 import { locale, t } from './i18n'
 import { hintsNb } from './home/nb'
 import { destinationHints } from './destinationSites.ts'
@@ -26,6 +27,8 @@ const hints: Record<Discovery, string> = {
   vents: 'Look for pale chimneys rising out of the dark.',
   espelho: 'Follow the flashes of gold and silver above the rocky ledge.',
   molasses: 'Slip into the sandy channels between the coral heads.',
+  organ: 'Follow the amber markers between the tall columns. Leave room for the tether.',
+  brine: 'Follow the amber markers downhill. Look for bubbles breaking through the lake.',
   cathedral: 'Slip under the limestone shelf. Follow the flashes of silver out over the drop.',
   gypsum: 'Take the northern fork from the school of silver fish. Look for blades in the light.',
   ochre: 'Follow the southern fork into the dark. Sweep your lamps across the far wall.',
@@ -112,11 +115,79 @@ function closest(p: Location, found: Set<Discovery>, animals: Animal[]) {
   return best
 }
 
+function lowerCourse(p: Location, id?: Discovery) {
+  const finish = id === 'organ' ? 4 : id === 'brine' ? 8 : undefined
+  let path = traverse,
+    segment = 0,
+    nearest = Infinity
+  for (const route of [traverse, bypass]) {
+    for (let i = 0; i < route.length - 1; i++) {
+      const [x, y, z] = route[i],
+        [a, b, c] = route[i + 1]
+      const u = a - x,
+        v = b - y,
+        w = c - z
+      const t = Math.min(
+        1,
+        Math.max(0, ((p.x - x) * u + (p.y - y) * v + (p.z - z) * w) / (u * u + v * v + w * w)),
+      )
+      const d = (p.x - x - u * t) ** 2 + (p.y - y - v * t) ** 2 + (p.z - z - w * t) ** 2
+      if (d < nearest) {
+        nearest = d
+        path = route
+        segment = i
+      }
+    }
+  }
+  const shortcut = path === bypass
+  const east = finish === undefined ? p.x > 56 : id === 'brine'
+  const goal = shortcut || finish === undefined ? (east ? path.length - 1 : 0) : finish
+  let next = goal > segment ? segment + 1 : segment
+  const [a, b, c] = path[next]
+  if (Math.hypot(p.x - a, p.y - b, p.z - c) < 1.7) {
+    if (next !== goal) next += Math.sign(goal - next)
+    else if (shortcut) {
+      path = traverse
+      next = finish === undefined ? (east ? path.length - 1 : 0) : east ? path.length - 3 : 2
+    }
+  }
+  const [x, y, z] = path[next]
+  const leaving = finish === undefined
+  const text = leaving
+    ? t('Follow the survey line back up to the nearest shaft.')
+    : path === bypass
+      ? t('Follow the green markers to the junction, then take the amber line.')
+      : locale() === 'nb'
+        ? hintsNb[id!]
+        : hints[id!]
+  return {
+    x,
+    y: leaving && path === traverse && (next === 0 || next === path.length - 1) ? -34 : y,
+    z,
+    text,
+  }
+}
+
 export function createClue(found: Set<Discovery>, animals: Animal[]) {
   let lead: Lead | undefined
   function read(p: Location, heading = 0) {
+    if (inLowerCave(p.x, p.y, p.z)) {
+      if (!lead || found.has(lead.id) || (lead.id !== 'organ' && lead.id !== 'brine')) {
+        const first = p.x < 56 ? 'organ' : 'brine'
+        lead =
+          sites.find((site) => site.id === first && !found.has(site.id)) ??
+          sites.find((site) => (site.id === 'organ' || site.id === 'brine') && !found.has(site.id))
+      }
+      const course = lowerCourse(p, lead?.id)
+      return guide(p, heading, course, course.text)
+    }
     if (!lead || found.has(lead.id)) lead = closest(p, found, animals)
-    if (!lead) return { course: t('Log complete'), text: t('You’ve found every site and species.') }
+    if (!lead)
+      return {
+        turn: undefined,
+        course: t('Log complete'),
+        text: t('You’ve found every site and species.'),
+      }
     const { id, animal } = lead
     let target: Location = lead
     let text = locale() === 'nb' ? hintsNb[id] : hints[id]
@@ -160,6 +231,16 @@ export function createClue(found: Set<Discovery>, animals: Animal[]) {
         text = t('Find the ball of silver fish. {hint}', { hint: text })
       }
     }
+    if (id === 'organ' || id === 'brine') {
+      const east = id === 'brine'
+      target = { x: east ? 76 : 37, y: east ? -47 : -39, z: -6 }
+      text = east
+        ? t('Descend through the mist. Look for the survey line in a second shaft below it.')
+        : t('Dive beneath the silver fish. Look for the survey line going down through the floor.')
+    }
+    return guide(p, heading, target, text)
+  }
+  function guide(p: Location, heading: number, target: Location, text: string) {
     const { degrees, metres } = bearing(p, target)
     const direction =
       metres < 2

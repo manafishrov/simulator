@@ -6,7 +6,8 @@ type Position = { x: number; y: number; z: number }
 const { smoothstep } = MathUtils
 
 export function scoreMix({ x, y, z }: Position) {
-  const cave = Math.max(0, heightAt(cover, x, z)) * smoothstep(-y, 1, 5)
+  const cave =
+    Math.max(0, heightAt(cover, x, z)) * smoothstep(-y, 1, 5) * (1 - 0.67 * smoothstep(-y, 45, 78))
   let site = 0
   for (const s of wrecks) {
     const dx = x - s.x,
@@ -17,7 +18,8 @@ export function scoreMix({ x, y, z }: Position) {
     const along = dx * t + dz * c
     const end = Math.max(0, Math.abs(along) - s.length / 2)
     const height = s.id === 'oriskany' ? 27 : s.id === 'titanic' ? 17 : s.id === 'blucher' ? 19 : 5
-    const gap = Math.hypot(across, end, Math.max(0, y - wreckBed(s, along) - height))
+    const level = y - wreckBed(s, along)
+    const gap = Math.hypot(across, end, Math.max(0, level - height, -level))
     site = Math.max(site, 1 - smoothstep(gap, 3, 18))
   }
   const wreck = site * (1 - cave)

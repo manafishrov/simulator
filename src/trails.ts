@@ -1,3 +1,5 @@
+import { caveFormations } from './caveSurvey.ts'
+import { lowerRock } from './lowerCave.ts'
 import * as T from 'three'
 import type { WreckContacts } from './contacts.ts'
 import { caveStructures } from './caverns.ts'
@@ -369,5 +371,10 @@ export function createTrails(
     scene.add(mesh)
     return mesh
   })
-  return [...trails, ...caveStructures(scene, contacts, mineral, crystal, paint)]
+  const lower = new T.Mesh(lowerRock(contacts), mineral)
+  const columns = new T.Mesh(caveFormations(contacts), mineral)
+  lower.geometry.computeBoundingBox()
+  columns.geometry.computeBoundingBox()
+  scene.add(lower, columns)
+  return [...trails, lower, columns, ...caveStructures(scene, contacts, mineral, crystal, paint)]
 }

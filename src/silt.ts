@@ -1,6 +1,6 @@
+import { bottomAt } from './lowerCave.ts'
 import { MathUtils, Vector3, Vector4 } from 'three'
 import type { Simulation } from './physics.ts'
-import { floorAt } from './terrain.ts'
 
 export function createSilt() {
   const cloud = new Vector4(0, 0, 0, 0)
@@ -23,7 +23,7 @@ export function createSilt() {
       cloud.w = Math.max(0, cloud.w - dt * 0.135)
     }
     if (rpm > 0.16) {
-      let gap = p.y - floorAt(p.x, p.z)
+      let gap = p.y - bottomAt(p.x, p.y, p.z)
       if (gap > 0.82 && sim.wrecks.crosses(p, offset.copy(p).setY(p.y - 0.82))) gap = 0.47
       const wash =
         MathUtils.smoothstep(rpm, 0.16, 0.37) * (1 - MathUtils.smoothstep(gap, 0.16, 0.82))

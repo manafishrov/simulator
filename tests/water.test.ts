@@ -51,3 +51,14 @@ test('the water blend stays bounded and continuous across fronts', () => {
     }
   }
 })
+
+test('visibility drops continuously through the brine surface and recovers on ascent', () => {
+  const sea = new WaterColumn()
+  const clear = sea.sample(65, -91, -23).extinction.y
+  const boundary = sea.sample(65, -92, -23).extinction.y
+  sea.sample(65, -93, -23)
+  assert(clear < boundary && boundary < sea.extinction.y)
+  assert(sea.turbidity > 0.8 && Math.exp(-sea.extinction.y * 5) < 0.05)
+  assert.equal(sea.sample(65, -90, -23).extinction.y, clear)
+  assert.equal(sea.sample(-7, -94, -180).turbidity, 0)
+})

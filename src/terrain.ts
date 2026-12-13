@@ -295,8 +295,16 @@ export function wreckBed(s: (typeof wrecks)[number], along: number) {
   return s.y - s.grade * Math.max(-s.length / 2, Math.min(s.length / 2, along))
 }
 
+export function shaftDistance(x: number, z: number) {
+  return Math.hypot(Math.min(Math.abs(x - 37), Math.abs(x - 76)), z + 6)
+}
+
 function sediment(x: number, z: number) {
   const y = bed(x, z)
+  if (z > -12 && z < 0 && x > 31 && x < 82) {
+    const d = shaftDistance(x, z)
+    if (d < 5.5) return y - 3.4 * smooth((5.5 - d) / 3.7)
+  }
   for (const s of wrecks) {
     const dx = x - s.x,
       dz = z - s.z
@@ -683,6 +691,17 @@ function makeReef() {
         rz: size * 0.92,
         flipped: random() < 0.5,
       })
+    }
+  }
+  const lip = randomSequence(839)
+  for (const center of [37, 76]) {
+    for (let i = 0; i < 63; i++) {
+      const a = i * 2.4,
+        d = 3.4 + lip() * 1.7
+      const x = center + d * Math.cos(a),
+        z = -6 + d * Math.sin(a)
+      const size = 0.24 + lip() ** 2 * 1.07
+      reef.push(outcrop(x, z, size, 0.7 * size, size * (0.62 + lip() * 0.55)))
     }
   }
   return reef

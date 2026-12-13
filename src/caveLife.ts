@@ -69,6 +69,11 @@ export function sparkPassage(scene: T.Object3D) {
     const y = -35 + 4.3 * r * Math.cos(t) + 1.16 * Math.sin(x * 0.63)
     xyz.push(x, y, z)
   }
+  for (let i = 0; i < 2400; i++) {
+    const a = 6.28 * rng(),
+      r = 3 + 6 * rng()
+    xyz.push(42 + r * Math.cos(a), -74 + 13 * rng(), -23 + r * Math.sin(a))
+  }
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
   const clock = { value: 0 }
@@ -112,7 +117,7 @@ export function sparkPassage(scene: T.Object3D) {
   scene.add(particles)
   let last = -Infinity
   return (time: number, eye: T.Vector3) => {
-    particles.visible = eye.x > 12 && eye.x < 77 && eye.y < -12 && Math.abs(eye.z + 5) < 25
+    particles.visible = eye.x > 12 && eye.x < 77 && eye.y < -12 && Math.abs(eye.z + 5) < 36
     if (!particles.visible) return
     if (time < last || time - last > 3) {
       for (const sample of wake) sample.w = time - 10

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { floorAt, ledges, randomSequence, rocks, wrecks } from './terrain.ts'
+import { floorAt, shaftDistance, ledges, randomSequence, rocks, wrecks } from './terrain.ts'
 
 export function seaStar() {
   const vertices: number[] = [],
@@ -305,6 +305,7 @@ export function bottomPatch(cx: number, cz: number) {
       const x = u + 2 * random() - 1,
         z = v + 2 * random() - 1,
         y = floorAt(x, z)
+      if (shaftDistance(x, z) < 4.3) continue
       const r = kind === 'crab' ? 0.34 : kind === 'star' ? 0.23 : 0.16
       if (near.some((b) => ((x - b.x) / (b.rx + r)) ** 2 + ((z - b.z) / (b.rz + r)) ** 2 < 1))
         continue
