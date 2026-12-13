@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { BufferGeometry, Matrix4, MeshBasicMaterial, Scene, Vector3 } from 'three'
 import type { Discovery } from '../src/atlas.ts'
 import { createClue } from '../src/clues.ts'
-import { chartPins, targets } from '../src/discoveries.ts'
+import { caveIds, caveProgress, chartPins, targets } from '../src/discoveries.ts'
 import { createFeeding } from '../src/feeding.ts'
 import { floorAt } from '../src/terrain.ts'
 import { createWildlife } from '../src/wildlife.ts'
@@ -94,4 +94,19 @@ test('the fossil clue routes through the open shaft before turning under the sil
   const clue = createClue(found, [])
   assert.match(clue.read({ x: 57, z: -8, y: -6 }).course, /^090°/)
   assert.match(clue.read({ x: 76, z: -5, y: -35 }).course, /^270°/)
+})
+
+test('a first cave find reveals the local survey and keeps the next clue inside', () => {
+  const found = new Set<Discovery>()
+  const clue = createClue(found, [])
+  const p = { x: 32, y: -12, z: 21 }
+  assert.equal(caveProgress(found), 0)
+  assert.doesNotMatch(clue.read(p).text, /far wall/)
+  found.add('cathedral')
+  clue.reset()
+  assert.equal(caveProgress(found), 1)
+  assert.match(clue.read(p).text, /far wall/)
+  for (const id of caveIds) found.add(id)
+  assert.equal(caveProgress(found), 10)
+  assert.doesNotMatch(clue.read(p).text, /far wall|Log complete/)
 })

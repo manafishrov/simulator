@@ -1,6 +1,6 @@
 import type { Discovery } from './atlas.ts'
-import { landmarks, type Location } from './discoveries.ts'
-import { wrecks } from './terrain.ts'
+import { caveIds, caveProgress, landmarks, type Location } from './discoveries.ts'
+import { cover, heightAt, wrecks } from './terrain.ts'
 import { bearing } from './track.ts'
 import type { createWildlife } from './wildlife.ts'
 
@@ -17,6 +17,11 @@ const hints: Record<Discovery, string> = {
   vents: 'Look for pale chimneys rising out of the dark.',
   espelho: 'Follow the flashes of gold and silver above the rocky ledge.',
   molasses: 'Slip into the sandy channels between the coral heads.',
+  cathedral: 'Slip under the limestone shelf. Follow the flashes of silver out over the drop.',
+  gypsum: 'Take the northern fork from the school of silver fish. Look for blades in the light.',
+  ochre: 'Follow the southern fork into the dark. Sweep your lamps across the far wall.',
+  canoe: 'Look down through a small skylight in the southern gallery for a hollowed log.',
+  sparks: 'Dive below the silver fish. Switch off your lamps and follow the blue sparks east.',
   angelita: 'Look for branches sticking out of a river of mist below the limestone.',
   fossil: 'Below the mist, follow the low passage west. Look for tusks on the floor.',
   cenote: 'Slip under the limestone and look up for two shafts of daylight.',
@@ -66,10 +71,14 @@ function compass(degrees: number) {
 }
 
 function closest(p: Location, found: Set<Discovery>, animals: Animal[]) {
+  const progress = caveProgress(found)
+  const exploring = progress > 0 && progress < caveIds.size && p.y < -4 && heightAt(cover, p.x, p.z) > 0.5
   let best: Lead | undefined
   let distance = Infinity
   for (const site of [...sites, ...animals.map((a) => intercept(p, a))]) {
     if (found.has(site.id)) continue
+    if (exploring && !caveIds.has(site.id)) continue
+    if (!progress && caveIds.has(site.id) && site.id !== 'cathedral') continue
     // At roughly a metre per second, a nearby wreck can be quicker to
     // reach than waiting half an orbit for a slow swimmer to return.
     const a = site.animal
@@ -98,6 +107,14 @@ export function createClue(found: Set<Discovery>, animals: Animal[]) {
       target = { x: 76, y: id === 'fossil' ? -35 : -27, z: -8 }
       if (p.y > -16) text = 'Find a hole in the limestone roof and descend through it toward the mist.'
       else if (id === 'fossil') text = 'Descend through the mist and look west for a low passage.'
+    }
+    if (id === 'fossil' && p.x < 57 && p.y < -32 && Math.abs(p.z + 5) < 6) {
+      target = lead
+      text = 'Follow the blue sparks east under the rock. Look for tusks on the floor beyond.'
+    }
+    if ((id === 'sparks' && p.y > -29) || (id === 'ochre' && p.y > -4)) {
+      target = { x: 36, y: id === 'sparks' ? -35 : -10, z: -8 }
+      text = 'Look for a wide opening in the limestone above a school of silver fish. Descend through it.'
     }
     if (animal) {
       const nearby = Math.hypot(p.x - lead.x, p.z - lead.z, p.y - lead.y) < 6

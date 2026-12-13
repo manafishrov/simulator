@@ -1,0 +1,134 @@
+import * as T from 'three'
+import { randomSequence } from './terrain.ts'
+
+// Two ribbons of silversides weave in and out of the column of sunlight.
+// A turn passes down the shoal as its leading edge banks under the roof.
+export function silverSchool(
+  scene: T.Object3D,
+  shape: { near: T.BufferGeometry; far: T.BufferGeometry },
+  material: T.Material,
+) {
+  const rng = randomSequence(1733)
+  const fish = new T.InstancedMesh(shape.far, material, 820)
+  fish.position.set(38, -14, -6)
+  fish.boundingSphere = new T.Sphere(new T.Vector3(), 11)
+  fish.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  const school = Array.from({ length: fish.count }, (_, i) => {
+    const height = rng() * 2 - 1
+    const side = rng() * 2 - 1
+    const angle = height * 5.7 + (i % 3 === 0 ? 3.4 : 0) + (rng() - 0.5) * 2.3
+    return { height, side, angle, length: 0.19 + 0.21 * rng(), phase: rng() * 6.28 }
+  })
+  scene.add(fish)
+  const pose = new T.Object3D()
+  const offset = new T.Vector3(),
+    local = new T.Vector3()
+  function update(t: number, eye: T.Vector3) {
+    local.subVectors(eye, fish.position)
+    fish.visible = local.lengthSq() < 29 ** 2
+    if (!fish.visible) return
+    fish.geometry = local.lengthSq() < 9 ** 2 ? shape.near : shape.far
+    for (let i = 0; i < school.length; i++) {
+      const f = school[i]
+      const a = f.angle + t * 0.31 + 0.24 * Math.sin(f.height * 3 + t * 0.57)
+      const r = 3.22 + 0.79 * f.side + 0.86 * Math.sin(4 * f.height + 0.47 * t)
+      const bank = 2 * a + 0.36 * t
+      pose.position.set(
+        r * Math.sin(a) - f.height,
+        7 * f.height + 0.52 * Math.sin(bank) + 0.38 * Math.cos(f.phase),
+        0.86 * r * Math.cos(a) - 0.7 * f.height,
+      )
+      offset.subVectors(pose.position, local)
+      const d = offset.length()
+      if (d < 2.7)
+        pose.position.addScaledVector(
+          offset,
+          (1.64 * (1 - T.MathUtils.smoothstep(d, 0.07, 2.7))) / Math.max(0.01, d),
+        )
+      pose.rotation.set(
+        0.31 + 0.47 * Math.sin(bank) + 0.08 * Math.sin(t + f.phase),
+        Math.atan2(0.86 * Math.sin(a), Math.cos(a)),
+        0.35 * Math.cos(bank),
+        'YZX',
+      )
+      pose.scale.setScalar(f.length)
+      pose.updateMatrix()
+      fish.setMatrixAt(i, pose.matrix)
+    }
+    fish.instanceMatrix.needsUpdate = true
+  }
+  return { fish, update }
+}
+
+// Disturbed plankton light up in place. Short-lived samples of the
+// vehicle's track leave the glow behind when the pilot turns around.
+export function sparkPassage(scene: T.Object3D) {
+  const rng = randomSequence(1345)
+  const xyz: number[] = []
+  for (let i = 0; i < 17500; i++) {
+    const x = 32 + 22 * rng(),
+      t = rng() * 6.28,
+      r = Math.sqrt(rng())
+    const z = -5 + 4 * r * Math.sin(t) + 0.72 * Math.cos(1.3 * x)
+    const y = -35 + 4.3 * r * Math.cos(t) + 1.16 * Math.sin(x * 0.63)
+    xyz.push(x, y, z)
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
+  const clock = { value: 0 }
+  const wake = Array.from({ length: 8 }, () => new T.Vector4(0, 0, 0, -10))
+  const particles = new T.Points(
+    geo,
+    new T.ShaderMaterial({
+      uniforms: { clock, wake: { value: wake } },
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      vertexShader: `
+    uniform float clock;
+    uniform vec4 wake[8];
+    varying float glow;
+    void main() {
+      float seed=float(gl_VertexID)*2.41;
+      vec3 p=position+.13*vec3(sin(clock*.48+seed), cos(clock*.39+seed),sin(seed+clock*.27));
+      float d=distance(cameraPosition,p);
+      float pulse=0.;
+      for(int i=0;i<8;i++){
+        vec3 delta=wake[i].xyz-p;
+        float age=clock-wake[i].w;
+        pulse=max(pulse,(1.-smoothstep(.32,3.,age))*(1.-smoothstep(.0,4.8,dot(delta,delta))));
+      }
+      // Spontaneous scintillation traces the bend before the ROV reaches it.
+      float flicker=.5+.5*sin(clock*(1.6+.5*cos(seed))+seed);
+      float ripple=.5+.5*cos(1.5*p.x+.7*p.y+clock*.9);
+      glow=(.82*pulse*(.3+.7*flicker)+.96*pow(flicker,9.)*(.14+.86*ripple))*exp(-.116*d)*smoothstep(.14,.6,d);
+      gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+      gl_PointSize=clamp((17.+12.*sin(seed)+17.*pulse)/max(.1,d),2.,40.);
+    }`,
+      fragmentShader: `
+    varying float glow;
+    void main(){
+      vec2 d=gl_PointCoord-.5;
+      float r=dot(d,d);
+      gl_FragColor=vec4(vec3(.015,.42,1.)*exp(-17.*r)+vec3(.3,1.,.84)*exp(-141.*r),glow);
+    }`,
+    }),
+  )
+  scene.add(particles)
+  let last = -Infinity
+  return (time: number, eye: T.Vector3) => {
+    particles.visible = eye.x > 12 && eye.x < 77 && eye.y < -12 && Math.abs(eye.z + 5) < 25
+    if (!particles.visible) return
+    if (time < last || time - last > 3) {
+      for (const sample of wake) sample.w = time - 10
+      last = -Infinity
+    }
+    clock.value = time
+    if (time - last < 0.34) return
+    const prev = wake[0]
+    if ((eye.x - prev.x) ** 2 + (eye.y - prev.y) ** 2 + (eye.z - prev.z) ** 2 < 0.012) return
+    const sample = wake.pop()!
+    wake.unshift(sample.set(eye.x, eye.y, eye.z, time))
+    last = time
+  }
+}

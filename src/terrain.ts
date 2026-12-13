@@ -89,6 +89,24 @@ function bed(x: number, z: number) {
     bankAt(-174,-31,24,43,-6.2)
     bankAt(-91,-126,27,34,-7.8)
   }
+  // The entrance shelf ends abruptly at a submerged collapse shaft. A
+  // low breach in its east wall joins the bottom of the fossil chamber.
+  if (x>16 && x<58 && z>-47 && z<36) {
+    const hollow = (a:number,b:number,w:number,d:number,depth:number) => {
+      const rim = 1.27-((x-a)/w)**2-((z-b)/d)**2+.11*relief(x*.22,z*.18)
+      bottom += Math.min(0,-depth-bottom)*smooth(rim*1.45)
+    }
+    hollow(37,-5,15,14,43)
+    hollow(46,-5,10,5,40)
+    hollow(31,-29,12,12,29)
+    // A bank of fallen limestone separates the crystal bed from the
+    // much deeper open channel on the far side of the north wall.
+    const bank = smooth(2.1-((x-31)/10)**2-((z+30)/9)**2)
+    bottom += Math.max(0,-29+6*smooth((-z-29)/8)-bottom)*bank
+    hollow(32,-18,6,14,22)
+    hollow(32,19,11,12,18)
+    hollow(35,9,6,11,16)
+  }
   // The two sinkholes share a drowned lower gallery. A pile of roof
   // collapse rises from the floor of the larger shaft.
   if (x>27 && x<107 && z>-32 && z<22) {
@@ -121,6 +139,7 @@ const sites = [
   { id: 'alvin', x: -224, z: 24, yaw: .57, list: 0, length: 7, beam: 4, range: 5 },
   { id: 'heracleion', x: -91, z: -127, yaw: .39, list: -.045, length: 8, beam: 11, range: 7 },
   { id: 'titanic', x: 57, z: 192, yaw: .37, list: -.041, length: 46, beam: 10.4, range: 25 },
+  { id: 'canoe', x: 87, z: 16, yaw: 1.17, list: -.08, length: 1.6, beam: .8, range: 2 },
   { id: 'oriskany', x: -185, z: -141, yaw: -.67, list: .035, length: 62, beam: 15.4, range: 33 },
 ] as const
 export const wrecks = sites.map(s => ({ ...s, name: references[s.id][0], y: bed(s.x,s.z) - .32 }))
@@ -201,7 +220,9 @@ function outcrop(x: number, z: number, rx: number, ry: number, rz: number) {
 // The roof is a pair of triangulated height fields. Positive distances are
 // inside a passage. A widening passage lifts the ceiling away from the bed.
 const passages = [
-  [12,-5, 38,-5, 4.4], [37,-5, 39,-5, 13],
+  [12,-5, 38,-5, 4.4], [36,-5, 39,-5, 15],
+  [36,-9, 30,-23, 5.1], [29,-29, 33,-30, 11.6], [34,-29, 55,-23, 4.6],
+  [37,1, 33,15, 5.1], [32,17, 32,21, 10.5], [33,20, 54,16, 4.5],
   [39,-5, 55,-23, 5.6], [56,-24, 69,-25, 12],
   [39,-4, 53,16, 5.4], [53,16, 63,18, 12],
   [65,17, 82,-5, 5.8], [68,-24, 81,-5, 6.4],
@@ -213,7 +234,7 @@ const passages = [
   [105,-9, 115,-6, 5.3], [115,-6, 126,1, 4.6],
   [62,-26, 80,-36, 4.7], [80,-36, 94,-34, 8.5], [94,-34, 105,-10, 4.6],
 ]
-export const skylights = [[25,-6,1.7],[49,-10,2.2],[58,-27,2.8],[76,-8,3.9],[87,16,2.4],[86,-35,2.1],[38,-8,2.6], [56,17,3.8], [64,14,1.6], [104,-10,3.2]]
+export const skylights = [[25,-6,1.7],[49,-10,2.2],[58,-27,2.8],[76,-8,3.9],[87,16,2.4],[86,-35,2.1],[36,-8,3.9], [56,17,3.8], [64,14,1.6], [104,-10,3.2],[31,-31,1.9]]
 export const headland = { x: 14, z: -50, width: 110, depth: 90, step: .5 }
 const { x: west, z: north, width, depth, step } = headland
 export const columns = width / step + 1, rows = depth / step + 1
@@ -230,6 +251,7 @@ for (let j = 0; j < rows; j++) {
       const t = Math.max(0, Math.min(1, ((x-a)*u + (z-b)*v) / (u*u + v*v)))
       span = Math.max(span, r - Math.hypot(x-a-u*t, z-b-v*t))
     }
+    if (z < -18 && x < 43) span = Math.min(span, x-23, z+39)
     const rough = .52*Math.sin(.81*x+.4*z) + .49*Math.cos(.64*z-.35*x)
       + .21*Math.sin(2.1*x+1.32*z) + .12*Math.cos(4*z-x)
     const edge = Math.min(x-west, west+width-x, z-north, north+depth-z)
@@ -241,7 +263,8 @@ for (let j = 0; j < rows; j++) {
     // A hanging stone sill conceals the fossil chamber until the pilot
     // descends through the mist and looks back under the limestone.
     const sill = smooth((x-58)/6)*smooth((73-x)/6)*smooth((8-Math.abs(z+5))/3)
-    const arch = -4.35 + rough*.82 + flare*1.4 - 28*sill
+    const partition = smooth((x-43)/4)*smooth((54-x)/4)*smooth((7-Math.abs(z+5))/3)
+    const arch = -4.35 + rough*.82 + flare*1.4 - 28*sill - 24*partition
     const roof = floor - 2 + wall * (arch - floor + 2)
     // Taper the solid limestone into scalloped spurs around the passages.
     // The four mouths run out into open gullies through this same field.
@@ -265,7 +288,7 @@ for (let j = 0; j < rows; j++) {
 // into the collision field so the tether and the light see the same shape.
 export const folds: number[][] = []
 const calcite = randomSequence(1597)
-for (const [x,z,spread,length] of [[86,-35,9,7],[57,16,10,3.4],[84,15,9,4],[39,-6,10,2.6],[102,-10,10,3.7],[82,-5,12,10],[57,-4,8,8],[63,-24,11,9]]) {
+for (const [x,z,spread,length] of [[86,-35,9,7],[57,16,10,3.4],[84,15,9,4],[37,-6,13,5.8],[102,-10,10,3.7],[82,-5,12,10],[57,-4,8,8],[63,-24,11,9]]) {
   for (let cluster=0;cluster<38;cluster++) {
     const angle=calcite()*6.28, d=spread*(.46+.54*calcite())
     const u=Math.round((x-west+Math.cos(angle)*d)/step)
@@ -318,7 +341,7 @@ function makeReef() {
       }
     }
   }
-  const random = randomSequence(4607)
+  const scree = randomSequence(4607)
   // Columns, scree, and broken spurs divide the galleries.
   for (const [x,z,h,r] of [[34,1,12,2.4],[44,-12,13,1.9],[60,-29,21,2.6],
     [67,-20,20,2.4],[59,22,15,1.7],[54,10,11,1.8],[85,-12,24,2.5],
@@ -326,11 +349,11 @@ function makeReef() {
     reef.push(outcrop(x,z,r,Math.min(h,(-floorAt(x,z)-1.45)/1.14),r*1.2))
   }
   for (let i=0; i<180; i++) {
-    const x = 24 + random()*92, z = -38 + random()*68
+    const x = 24 + scree()*92, z = -38 + scree()*68
     const gap = heightAt(ceiling,x,z) - floorAt(x,z)
     if (gap < 1 || gap > 9 || nearWreck(x,z)) continue
-    const r = .45 + random()*1.8
-    reef.push(outcrop(x,z,r,r*(.5+random()),r*1.3))
+    const r = .45 + scree()*1.8
+    reef.push(outcrop(x,z,r,r*(.5+scree()),r*1.3))
   }
   // Broken calcite lies along both edges of the low crossing. It catches
   // the vehicle lights before the far side of the arch comes into view.
@@ -347,6 +370,8 @@ function makeReef() {
     [-84,-125,1.6,2.2],[-88,-135,2.1,2.33],[-10,-190,1.7,2.2],[-7,-201,2.15,3.8]]) {
     reef.push(outcrop(x,z,r,h,1.13*r))
   }
+  // Keep the open-water rock fields independent of the cave layout.
+  const random = randomSequence(2927183775)
   // Fractured strata run along the contours. Nest a few broad overlapping
   // slabs into the slope and let broken pieces collect on the downhill side.
   for (let i=0;i<276;i++) {

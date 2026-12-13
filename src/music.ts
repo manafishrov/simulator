@@ -1,5 +1,5 @@
 import { MathUtils } from 'three'
-import { floorAt, shelter, wrecks } from './terrain.ts'
+import { cover, floorAt, heightAt, wrecks } from './terrain.ts'
 
 type Position = { x: number; y: number; z: number }
 const { smoothstep } = MathUtils
@@ -7,7 +7,9 @@ const { smoothstep } = MathUtils
 // Continuous weights let the shelf fall away under the ROV before the
 // bass takes over at depth. A wreck far below the camera stays silent.
 export function scoreMix({ x, y, z }: Position) {
-  const cave = shelter(x, y, z)
+  // A shaft of daylight is still part of the chamber. Keep the score
+  // continuous while piloting under a skylight or surfacing through it.
+  const cave = Math.max(0, heightAt(cover, x, z)) * smoothstep(-y, 1, 5)
   let site = 0
   for (const s of wrecks) {
     const dx = x - s.x, dz = z - s.z
@@ -115,6 +117,7 @@ function score(ctx: AudioContext) {
   }
   const parts = { open: layer(1), shelf: layer(), wreck: layer(), cave: layer(), deep: layer() }
   const approach = layer()
+  const hall = layer()
   const echo = ctx.createDelay()
   echo.delayTime.value = beat * 0.75
   const repeat = ctx.createGain()
@@ -187,6 +190,12 @@ function score(ctx: AudioContext) {
       voice(at(offset), harmony[run[i]] + 12, piano, .087, .014, 1.15, i * .17 - .34, parts.shelf)
     voice(at(.5), harmony[2], bell, .098, .012, 3.5, -.62, parts.cave)
     voice(at(index % 2 ? 2.75 : 2), harmony[index % 2 ? 0 : 3], bell, .078, .04, 3.9, .52, parts.cave, -6)
+    // A rising string chord blooms as the passage opens out over the
+    // drop. Its upper notes linger while the bass falls away below it.
+    voice(start, harmony[0], strings, .15, 1.48, 5.6, -.52, hall, -5)
+    voice(at(.5), harmony[2], strings, .12, 1.36, 5, .46, hall, 5)
+    voice(at(1.25), harmony[3]+12, strings, .052, 1.15, 4.4, .18, hall)
+    voice(at(2.5), harmony[1]+12, bell, .043, .06, 3.7, -.38, hall)
     // A slow, bowed duet over the wrecks and a pair of muffled pulses
     // under a rising low fifth in the trenches.
     voice(start, harmony[3] - 12, strings, .15, .63, 4, -.35, parts.wreck, -4)
@@ -245,11 +254,11 @@ function score(ctx: AudioContext) {
       voice(start+.16+Math.random()*1.26, 54+Math.random()*31, bell, .013, .004, .1, Math.sin(i), keys)
     }
   }
-  function chime(found: number, total: number) {
-    const notes = found === total ? [62,69,76,77,81,88] : [62,69,74+(found%5)*2]
+  function chime(found: number, total: number, cavern: boolean) {
+    const notes = found === total ? [62,69,76,77,81,88] : cavern ? [50,57,65,69,76] : [62,69,74+(found%5)*2]
     notes.forEach((n,i) => voice(ctx.currentTime+i*.16, n, bell, .13, .012, 2.1, 0, keys))
   }
-  return { master, tone, rhythm, parts, approach, schedule, plunge, chime }
+  return { master, tone, rhythm, parts, hall, approach, schedule, plunge, chime }
 }
 
 export function createMusic() {
@@ -290,7 +299,7 @@ export function createMusic() {
   document.addEventListener('visibilitychange', sync)
   return {
     plunge() { if (playing) track?.plunge() },
-    chime(found: number, total: number) { if (playing) track?.chime(found,total) },
+    chime(found: number, total: number, cavern = false) { if (playing) track?.chime(found,total,cavern) },
     unlock() {
       if (!unlocked) {
         unlocked = true
@@ -307,6 +316,9 @@ export function createMusic() {
       const mix = launch ? { open: 1, cave: 0, wreck: 0, deep: 0, shelf: 0 } : scoreMix(position)
       for (const name of Object.keys(mix) as (keyof typeof mix)[])
         track.parts[name].gain.setTargetAtTime(mix[name], lastMix, 1.15)
+      const distance = Math.hypot(position.x-37, position.z+5)
+      const chamber = (1-smoothstep(distance,8,19))*smoothstep(-position.y,3,8)*(1-smoothstep(-position.y,19,35))
+      track.hall.gain.setTargetAtTime(launch ? 0 : chamber, lastMix, 1.2)
       track.approach.gain.setTargetAtTime(proximity, lastMix, .85)
       const depth = Math.max(0, -position.y)
       track.tone.frequency.setTargetAtTime(3900 - Math.min(10, depth) * 220 - 850 * mix.deep, lastMix, .85)

@@ -8,7 +8,8 @@ import { references } from './atlas'
 import { createJournal } from './journal'
 import { createClue } from './clues'
 import { createChart } from './chart'
-import { createLog, loadFinds, loadSightings, placeLink, total } from './discoveries'
+import { caveIds, caveProgress, createLog, loadFinds, loadSightings, placeLink, total } from './discoveries'
+import { pigment } from './caverns'
 import { createTrails } from './trails'
 import { createWildlife, speciesIds } from './wildlife'
 import { createWrecks } from './wrecks'
@@ -67,7 +68,10 @@ function start() {
     airframe,
     mineral,
   )
-  const trails = createTrails(ocean.submerged, airframe, sim.wrecks, mineral)
+  const mural = wetMaterial(ocean.uniforms, 'mineral')
+  mural.map = pigment()
+  const crystal = wetMaterial(ocean.uniforms, 'gypsum')
+  const trails = createTrails(ocean.submerged, airframe, sim.wrecks, mineral, crystal, mural)
   const scenery = [...models, ...trails]
   // The tower and life support buoy are visible from the launch camera
   // even while the rest of the seabed is culled above the waves.
@@ -86,10 +90,15 @@ function start() {
   const observe = createLog(
     models,
     (id, count) => {
-      music.chime(count, total)
+      const caves = caveIds.has(id) ? caveProgress(found) : 0
+      music.chime(count, total, caves === 1 || caves === caveIds.size)
       const toast = notify(references[id][0] + ' · ' + count + ' / ' + total)
       toast.classList.add('achievement')
-      const label = speciesIds.some((species) => species === id) ? 'Wildlife achievement unlocked' : 'Achievement unlocked'
+      let label = speciesIds.some((species) => species === id) ? 'Wildlife achievement unlocked' : 'Achievement unlocked'
+      if (caves) {
+        const title = caves === 1 ? 'Cave system discovered' : caves === caveIds.size ? 'Cave survey complete' : 'Cave discovery'
+        label = title + ' · ' + caves + ' / ' + caveIds.size
+      }
       toast.insertAdjacentHTML('afterbegin', `<small>${label}</small>`)
       toast.insertAdjacentHTML('beforeend', '<br>' + placeLink(id))
       journal.refresh()

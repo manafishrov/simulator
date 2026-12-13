@@ -5,13 +5,25 @@ import { speciesIds, type Species } from './wildlife.ts'
 import { reefSites, wrecks } from './terrain.ts'
 
 const key = 'manafish.discoveries.v1'
-export const landmarks = [
-  ...reefSites,
+const chambers = [
+  { id: 'cathedral', x: 37, z: -5, y: -12, radius: 9 },
+  { id: 'gypsum', x: 31, z: -29, y: -17, radius: 7 },
+  { id: 'ochre', x: 32, z: 21, y: -12, radius: 4.8 },
+  { id: 'sparks', x: 47, z: -5, y: -35, radius: 6 },
   { id: 'limestone', x: 86, z: -35, y: -10, radius: 6 },
   { id: 'cenote', x: 58, z: 17, y: -9, radius: 6 },
   { id: 'angelita', x: 78, z: -5, y: -27, radius: 7 },
   { id: 'bloom', x: 104, z: -9, y: -9, radius: 6 },
 ] as const
+export const landmarks = [...reefSites, ...chambers] as const
+export const caveIds = new Set<Discovery>(['canoe', 'fossil', ...chambers.map(({ id }) => id)])
+
+export function caveProgress(found: Set<Discovery>) {
+  let count = 0
+  for (const id of caveIds) if (found.has(id)) count++
+  return count
+}
+
 export const targets = [...wrecks, ...landmarks, ...speciesIds.map((id) => ({ id }))]
 export const total = targets.length
 

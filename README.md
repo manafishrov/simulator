@@ -2,7 +2,7 @@
 
 Pilot the eight-thruster Manafish on one continuous fictional seabed.
 A surface tender follows the ROV so you can visit every site in a single dive.
-The 36 achievements cover wrecks, archaeology, underwater structures, wildlife, reefs and flooded caves.
+The 41 achievements cover wrecks, archaeology, underwater structures, wildlife, reefs and flooded caves.
 The simulator runs locally with WebGL 2 and WebAssembly. It has no connection to an ROV or the
 desktop app.
 
@@ -47,6 +47,9 @@ Most species register within 8 m. Get within 5 m of a sixgill shark,
 4 m of a turtle or 3.2 m of a black seadevil. The first sighting of
 each of the twelve featured species earns a wildlife achievement and counts toward the overall total.
 The two main reefs and hidden chambers unlock as you enter them.
+Your first cave discovery starts a separate count for the ten finds in the
+cave system. These count toward the same 41 achievements. Dive clues
+focus on the remaining cave finds while you explore inside.
 Closer to the bottom, watch for crabs walking sideways, sea stars, urchins
 and anemones moving in the current. These small animals live across the
 survey. The log tracks reef visits and larger animals.
@@ -205,6 +208,13 @@ The fictional survey preserves neither geographic distances nor exact depths.
   [Cenote Angelita](https://www.cenoteangelita.com/cenote_maps.htm) and the
   Ice Age animal remains at [Hoyo Negro](https://hoyonegro.ucsd.edu/).
   A low passage connects the two shafts beneath the limestone.
+  The western hall opens onto two more loops. Its skylight draws on
+  [El Pit](https://travel.padi.com/es/viaje-buceo/yucatan-peninsula/cenote-the-pit-dos-ojos-grotduiken-17119/).
+  Other galleries draw on the [gypsum crystals at Naica](https://boletinsgm.igeolcu.unam.mx/bsgm/index.php/component/content/article/313-sitio/articulos/cuarta-epoca/5901/1535-5901-5-garcia)
+  and the painted walls of [Cosquer Cave](https://archeologie.culture.gouv.fr/archeo-sous-marine/en/cosquer-cave).
+  The [San Andrés canoe](https://www.gob.mx/cultura/prensa/arqueologos-localizan-canoa-prehispanica-en-un-cenote-durante-proyecto-del-tren-maya?idiom=es-MX)
+  inspired the dugout. The lower passage borrows the glow of disturbed
+  plankton from [Mosquito Bay](https://www.discoverpuertorico.com/article/virtual-tour-through-puerto-ricos-natural-wonders).
 
 Elevation data comes from [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)
 on AWS, accessed 12 December 2026. Global ETOPO1 terrain data by the U.S.
@@ -284,7 +294,7 @@ with the simulator. No map service or API key is needed during a dive.
 The simulation and controls are independent of the scene. The seafloor and rock
 positions live in `src/terrain.ts`, shared by contact detection and rendering.
 Water and marine life are in `src/ocean.ts`, `src/water.ts`, `src/reefLife.ts`,
-`src/seabedLife.ts`, `src/jellies.ts`, `src/wildlife.ts` and `src/grotto.ts`.
+`src/seabedLife.ts`, `src/jellies.ts`, `src/wildlife.ts`, `src/grotto.ts`, `src/caverns.ts` and `src/caveLife.ts`.
 The launch is in `src/launch.ts`. The wrecks, underwater
 structures and debris are in `src/wrecks.ts`, `src/sites.ts` and `src/trails.ts`.
 The survey log is in `src/discoveries.ts`. The dive map and its route samples are in

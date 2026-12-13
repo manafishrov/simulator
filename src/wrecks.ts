@@ -284,6 +284,27 @@ function chimneys() {
   return m
 }
 
+// The San Andrés canoe is short and broad, hollowed from one log.
+function dugout() {
+  const m = new Yard()
+  const sections: Point[][] = []
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 12 - 1, z = t * .8
+    const w = .4 * (1 - .45 * t ** 4)
+    const rim = .66 + .078 * t ** 4 + .014 * Math.sin(13*t)
+    const h = .28 + .21 * t ** 6
+    const bed = Math.min(rim - .006, h + .087 + .3 * t ** 10)
+    sections.push([[-w,rim,z],[-w*.94,h+.13,z],[-w*.61,h,z],[w*.61,h,z],[w*.94,h+.13,z],
+      [w,rim,z],[w-.06,rim-.019,z],[w*.61,bed,z],[-w*.61,bed,z],[-w+.06,rim-.019,z]])
+  }
+  m.skin(sections,(i,j) => j===5 || j===9 ? 0xa57246 : j===7 ? 0x50341f : i%3 ? 0x77462a : 0x70462b)
+  for (const side of [-1,1]) for (let i=0;i<5;i++) {
+    const x = side*(.131+.015*i)
+    m.rod(0x382719,[x,.38,-.32],[x+.011,.385,.26+i*.05],.005)
+  }
+  return m
+}
+
 function build(site: typeof wrecks[number]) {
   switch(site.id) {
     case 'titanic': return titanic()
@@ -298,6 +319,7 @@ function build(site: typeof wrecks[number]) {
     case 'locomotives': return locomotives()
     case 'aquarius': return reefBase()
     case 'curon': return campanile()
+    case 'canoe': return dugout()
     case 'fossil': return gomphothere()
     case 'alvin': return submersible()
     case 'heracleion': return temple()
@@ -310,7 +332,7 @@ export function createWrecks(scene: T.Object3D, material: T.Material, contacts: 
     const yard = build(site)
     // Small encrustations follow the skin, clustered along seams and rails.
     const count = yard.solid.length/3
-    for (let j=0; j<(site.length > 10 ? 165 : 18); j++) {
+    for (let j=0; j<(site.id === 'canoe' ? 0 : site.length > 10 ? 165 : 18); j++) {
       const k = 3*Math.floor(rng()*count)
       const r = .025+rng()*.078
       if (yard.solid[k+1]+site.y > 0) continue
@@ -318,7 +340,7 @@ export function createWrecks(scene: T.Object3D, material: T.Material, contacts: 
         [yard.solid[k]+rng()*.18-.09,yard.solid[k+1]+rng()*.18-.09,yard.solid[k+2]+rng()*.18-.09])
     }
     const finish = ['vents','whale','fossil','curon','heracleion'].includes(site.id) ? mineral
-      : ['sunderland','alvin','aquarius','kyrenia','uluburun'].includes(site.id) ? airframe : material
+      : ['sunderland','alvin','aquarius','canoe','kyrenia','uluburun'].includes(site.id) ? airframe : material
     const mesh = new T.Mesh(yard.finish(contacts,site),finish)
     mesh.geometry.computeBoundingSphere()
     mesh.name = site.name

@@ -8,6 +8,7 @@ test('the score follows the local habitat and ignores sites far below the ROV', 
   assert.equal(scoreMix({ ...vessel, y: -5 }).wreck, 0)
   assert.equal(scoreMix({ ...vessel, y: vessel.y + 6 }).wreck, 1)
   assert.equal(scoreMix({ x: 32, y: -8, z: -5 }).cave, 1)
+  assert.equal(scoreMix({ x: 36, y: -15, z: -8 }).cave, 1)
   assert.equal(scoreMix({ x: -7, y: -63, z: -180 }).deep, 1)
   assert.equal(scoreMix({ x: -7, y: -6, z: -180 }).open, 1)
   assert(scoreMix({ x: -38, y: -5, z: 148 }).shelf > 0.9)

@@ -44,7 +44,7 @@ function cliffs(scene: T.Object3D, material: T.Material) {
 
 // Fluted calcite fringes on the larger ridges of the collision surface.
 // The ribs follow the taper of the underlying rock and stop above its tip.
-function flowstone(scene: T.Object3D, material: T.Material) {
+export function flowstone(scene: T.Object3D, material: T.Material) {
   const shape = new T.LatheGeometry([[.012,0],[.054,.12],[.074,.46],[.125,.71],[.23,.92],[.36,1]]
     .map(([r,h])=>new T.Vector2(r,h)),8)
   const p = shape.getAttribute('position')
@@ -70,7 +70,7 @@ function flowstone(scene: T.Object3D, material: T.Material) {
   }
   fringe.count=count
   scene.add(fringe)
-  return (eye:T.Vector3) => { fringe.visible=eye.x>13 && eye.x<132 && eye.z>-58 && eye.z<46 && eye.y<0 }
+  return fringe
 }
 
 // Cold-water sponge beds in the sheltered reaches. Each colony has its own
@@ -178,12 +178,10 @@ function plumes(scene: T.Object3D) {
 
 export function createGrotto(scene: T.Object3D, material: T.Material, spongeMaterial:T.Material) {
   const rocks = cliffs(scene,material)
-  const ribs = flowstone(scene,material)
   const bubbles = plumes(scene)
   const colonies = sponges(scene,spongeMaterial)
   return (time: number, eye: T.Vector3) => {
     rocks(eye)
-    ribs(eye)
     bubbles(time,eye)
     colonies(eye)
   }

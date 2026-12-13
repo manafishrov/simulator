@@ -4,7 +4,7 @@ import { BoxGeometry, DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, Sc
 import { collideHeadland } from '../src/contacts.ts'
 import { randomDrop } from '../src/drop.ts'
 import { references } from '../src/atlas.ts'
-import { createLog, landmarks, loadFinds, targets, total } from '../src/discoveries.ts'
+import { caveIds, createLog, landmarks, loadFinds, targets, total } from '../src/discoveries.ts'
 import { Simulation } from '../src/physics.ts'
 import {
   ceiling,
@@ -166,8 +166,7 @@ test('the outer gullies lead into the cave from three sides', () => {
   driveRoute([[130, -6, 2], [124, -9, 0], [115, -10, -6], [104, -10, -9]])
 })
 
-function driveRoute([[startX, , startZ], ...route]: number[][]) {
-  const { sim } = dive()
+function driveRoute([[startX, , startZ], ...route]: number[][], sim = dive().sim, onArrival?: () => void) {
   sim.reset(0, startX, startZ)
   sim.stabilized = sim.depthHold = true
   const limit = (v: number) => Math.max(-1, Math.min(1, v))
@@ -184,6 +183,7 @@ function driveRoute([[startX, , startZ], ...route]: number[][]) {
       assert(sim.tension < 20)
     }
     assert(distance() <= 0.36, 'blocked near ' + p.toArray())
+    onArrival?.()
   }
 }
 
@@ -452,4 +452,34 @@ test('deep animals approach quietly and the lure is visible before it earns a si
     observe(camera, [animal])
     assert(logged.includes(animal.id))
   }
+})
+
+test('all ten cave discoveries can be logged in one dive from the western mouth to daylight', () => {
+  const { sim, models, scenery } = dive()
+  const camera = new PerspectiveCamera(71, 4 / 3)
+  const found = new Set<string>()
+  const observe = createLog(models, (id) => found.add(id))
+  assert(floorAt(37, -5) < -40)
+  assert(heightAt(ceiling, 48, -5) < -27)
+  driveRoute([
+    [5, -6, -5], [20, -7, -5], [37, -10, -5],
+    // North loop through the crystal chamber.
+    [36, -11, -11], [31, -12, -21], [31, -16, -29], [36, -12, -28], [46, -10, -25],
+    [55, -10, -23], [39, -9, -5], [37, -10, -5],
+    // South loop past the painted wall and the dugout.
+    [37, -11, 4], [33, -11, 14], [32, -12, 21], [42, -11, 19], [53, -10, 16],
+    [63, -10, 18], [70, -10, 14], [84, -10, 15], [87, -11, 16], [89, -10, 15],
+    // Cross the eastern chambers and descend through the cloud.
+    [104, -10, -9], [103, -10, -15], [100, -11, -21], [97, -12, -27], [94, -12, -34],
+    [86, -12, -35], [80, -12, -36], [64, -12, -26], [67, -12, -24], [81, -9, -5],
+    [76, -15, -8], [76, -26, -6], [76, -35, -5], [66, -35, -5], [57, -36, -4],
+    // Return through the lower breach and ascend the western shaft.
+    [57, -43, -4], [57, -36, -4], [48, -35, -5], [37, -35, -5], [37, -23, -5],
+    [37, -11, -5], [36, -6, -8], [36, -1, -8],
+  ], sim, () => {
+    camera.position.copy(sim.position)
+    camera.lookAt(sim.position.x, sim.position.y - 1, sim.position.z)
+    observe(camera, [], scenery)
+  })
+  assert.deepEqual(found, caveIds)
 })

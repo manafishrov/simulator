@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { WreckContacts } from './contacts.ts'
+import { caveStructures } from './caverns.ts'
 import { ceiling, heightAt, floorAt, randomSequence, surveyLines, wrecks } from './terrain.ts'
 import { lifeSupport } from './sites.ts'
 import { Yard, type Point } from './yard.ts'
@@ -213,12 +214,14 @@ export function createTrails(
   material: T.Material,
   contacts: WreckContacts,
   mineral = material,
+  crystal = mineral,
+  paint = mineral,
 ) {
   const lab = wrecks.find((s) => s.id === 'aquarius')!
   const buoy = lifeSupport(lab.y),
     pipes = organPipes(),
     wood = drownedWood()
-  return [
+  const trails = [
     buoy,
     ...surveyLines.map((line) => {
       const [x, z] = line.base
@@ -248,4 +251,5 @@ export function createTrails(
     scene.add(mesh)
     return mesh
   })
+  return [...trails, ...caveStructures(scene, contacts, mineral, crystal, paint)]
 }

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
-import { createGrotto } from './grotto'
+import { silverSchool, sparkPassage } from './caveLife'
+import { createGrotto, flowstone } from './grotto'
 import { createSurface, daylight } from './surface'
 import { waveShader } from './waves'
 import { bottomPatch, crabStep, seabedLife, seaStar, type BottomAnimal } from './seabedLife'
@@ -108,7 +109,10 @@ const water = /* glsl */ `
     float s = texture2D(swell,stria,2.).r + texture2D(swell,stria.yx*1.7-clock*.009,2.).r;
     float y = cameraPosition.y + mid*ray.y;
     float caustic = texture2D(swell,stria*1.71+clock*.007,1.).b;
-    return (hi-lo)*exp(.073*y-.069*mid-2.84*edge)*(.25+.27*s*s+.43*caustic);
+    // Only the upper water column carries distinct rays. Looking back
+    // up from below still sees the illuminated portion of the shaft.
+    float direct = smoothstep(-34.,-17.,y);
+    return direct*(hi-lo)*exp(.073*y-.069*mid-2.84*edge)*(.25+.27*s*s+.43*caustic);
   }
   vec3 shafts(vec3 ray, float d) {
     if (cave < .001) return vec3(0.);
@@ -172,7 +176,7 @@ const water = /* glsl */ `
     if (cave < .001) return haze;
     vec3 cavern = mix(vec3(.001,.005,.014), vec3(.003,.067,.104), up);
     cavern *= mix(vec3(.17,.34,.47),vec3(1.),smoothstep(-44.,-16.,cameraPosition.y));
-    return mix(haze, cavern, cave*(1.-.72*daylightAt(cameraPosition)));
+    return mix(haze, cavern, cave*(1.-.72*daylightAt(cameraPosition)*smoothstep(-34.,-17.,cameraPosition.y)));
   }
 `
 
@@ -253,13 +257,13 @@ export type WaterUniforms = {
   grains: { value: T.Texture }
 }
 
-export function wetMaterial(uniforms: WaterUniforms, kind: 'turf' | 'coral' | 'mineral' | 'airframe' | 'wreck' | 'sand' | 'rock' | 'kelp' | 'fish' | BottomAnimal | 'fan' | 'sprat' | Species) {
+export function wetMaterial(uniforms: WaterUniforms, kind: 'gypsum' | 'turf' | 'coral' | 'mineral' | 'airframe' | 'wreck' | 'sand' | 'rock' | 'kelp' | 'fish' | BottomAnimal | 'fan' | 'sprat' | Species) {
   const stoneSurface = kind === 'rock' || kind === 'mineral'
   const exposed = kind === 'mineral' || kind === 'airframe'
   const animal = speciesIds.some(id => id === kind)
   const material = new T.MeshLambertMaterial({
     vertexColors: true,
-    side: kind === 'turf' || kind === 'coral' || animal || kind === 'sprat' || exposed || kind === 'wreck' || kind === 'kelp' || kind === 'fish' ? T.DoubleSide : T.FrontSide,
+    side: kind === 'gypsum' || kind === 'turf' || kind === 'coral' || animal || kind === 'sprat' || exposed || kind === 'wreck' || kind === 'kelp' || kind === 'fish' ? T.DoubleSide : T.FrontSide,
   })
   material.customProgramCacheKey = () => kind
   material.onBeforeCompile = (shader) => {
@@ -704,6 +708,22 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'turf' | 'coral' | 'm
           outgoingLight *= mix(vec3(1.),vec3(.34,.51,.66),shade*(1.-max(beam,.81*lamp)));
           outgoingLight += shade * (.32+caustic) * (beam*vec3(.12,.44,.36)+vec3(.005,.016,.022)*smoothstep(-48.,-17.,world.y));
         }
+        ${kind === 'gypsum' ? `
+          // Alternating cleavage planes and fine inclusions inside the
+          // crystal. Pick up a long grazing reflection along each face.
+          vec3 eyeDir = normalize(vViewPosition);
+          vec3 facet = normal * mat3(viewMatrix);
+          float rim = pow(1.-abs(dot(eyeDir,normal)), 3.);
+          vec3 reflected = reflect(-eyeDir,normal) * mat3(viewMatrix);
+          vec2 grainUV = vec2(dot(world,vec3(.35,-.18,.44)),world.y+.31*world.z);
+          float inclusion = texture2D(swell,grainUV*.43+.019*reflected.xy).r;
+          float striae = texture2D(swell,grainUV*vec2(.83,5.4)).g;
+          float glint = pow(max(0.,dot(reflected,normalize(vec3(.46,.82,.39)))),12.);
+          float bounce = .5+.5*dot(facet,normalize(vec3(.35,.5,-.73)));
+          vec3 face = mix(vec3(.07,.29,.54),vec3(.81,.91,1.),bounce*bounce)*(.49+.31*abs(facet.x)+.22*rim);
+          outgoingLight = outgoingLight*(.27+.56*inclusion) + face*(.22+.12*striae+.27*inclusion)
+            + vec3(.6,.85,1.)*(.38*rim+.62*glint);
+        ` : ''}
         ${kind === 'seadevil' ? `
           float d = length(hide-vec3(.116,.088,0.));
           outgoingLight += vec3(.28,.92,1.)*(1.-smoothstep(.0057,.0061,d));
@@ -920,7 +940,7 @@ function reef(scene: T.Group, uniforms: WaterUniforms) {
   }
   scene.add(gravel)
   const growth = reefGrowth(scene,wetMaterial(uniforms,'coral'),wetMaterial(uniforms,'turf'),boulder)
-  const updateDetails = [nearby(crags, 32), nearby(gravel, 11), ...invertebrates,
+  const updateDetails = [nearby(flowstone(scene, material), 27), nearby(crags, 32), nearby(gravel, 11), ...invertebrates,
     ...growth.map((mesh,i)=>nearby(mesh,i===3?12:19))]
   const bottom = seabedLife(scene,kind => wetMaterial(uniforms,kind),uniforms.clock)
   const origin = new T.Vector3(Infinity, Infinity, Infinity)
@@ -1561,6 +1581,8 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
   const swim = shoals(submerged, uniforms)
   const school = sprats(submerged, uniforms)
   const residents = reefSchools(submerged, uniforms)
+  const silver = silverSchool(submerged, school.shape, school.material)
+  const sparks = sparkPassage(submerged)
   const updatePlankton = plankton(submerged, uniforms)
   const localFog = new T.Color()
   const caveFog = new T.Color(0x03181e)
@@ -1584,7 +1606,12 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
     swim(time,camera.position)
     school.update(time, camera.position)
     residents.update(time,camera.position)
+    silver.update(time,eye)
+    sparks(time,eye)
     uniforms.cave.value = Math.max(0,heightAt(cover,eye.x,eye.z)) * (1-T.MathUtils.smoothstep(eye.y,-4,-1))
+    // Clear water in the sink gives the pilot a view across the whole hall.
+    const clear = uniforms.cave.value * (1-T.MathUtils.smoothstep(eye.x,43,58))
+    column.extinction.multiplyScalar(1-.46*clear)
     updatePlankton()
     updateReef(camera)
     grotto(time,eye)
@@ -1593,5 +1620,5 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
     motes.addScaledVector(flow, dt)
     motes.y -= .014 * dt
   }
-  return { uniforms, update, submerged, sprats: school, schools: [...school.schools, ...residents.schools] }
+  return { uniforms, update, submerged, sprats: school, schools: [...school.schools, ...residents.schools, silver.fish] }
 }
