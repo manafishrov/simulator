@@ -8,6 +8,10 @@ import {
   Flashlight,
   Keyboard,
   Layers,
+  MapPinned,
+  LocateFixed,
+  Plus,
+  Minus,
   Pause,
   Search,
   Square,
@@ -71,11 +75,33 @@ function layout() {
       </div>
     </div>
     <nav id="extras">
+      ${button('map', 'Dive map', icon(MapPinned), 'Dive map')}
       ${button('log', 'Achievements', icon(BookOpen), 'Achievements <output id="finds"></output>')}
       ${button('settings', 'Simulation settings', icon(Settings), 'Settings')}
       ${button('help', 'Controls (H)', icon(Keyboard), 'Controls')}
       ${button('music', 'Mute music (M)', icon(Volume2), 'Music')}
     </nav>
+    ${sheet(
+      'chart',
+      'Dive map',
+      `
+      <div class="chart-controls">
+        <button id="route">This dive</button><button id="all-finds">All finds</button>
+        <span></span>
+        ${button('locate', 'Centre on ROV', icon(LocateFixed))}
+        ${button('zoom-out', 'Zoom out', icon(Minus))}
+        ${button('zoom-in', 'Zoom in', icon(Plus))}
+      </div>
+      <div class="chart-plot">
+        <canvas aria-label="North-up chart of your current dive and logged discoveries"></canvas>
+        <div class="chart-empty">Your route will appear here when you dive.</div>
+      </div>
+      <div class="chart-key"><span>ROV track</span><span>Site</span><span>Sighting</span></div>
+      <div class="chart-info">
+        <select aria-label="Select a discovery"></select>
+        <output></output>
+      </div>`,
+    )}
     ${sheet(
       'journal',
       'Achievements',
@@ -310,7 +336,7 @@ export function createHud(sim: Simulation, media: MediaControls, profile: Profil
     input.clear()
     dialog.showModal()
   }
-  for (const dialog of [options, editor, layouts, journal]) {
+  for (const dialog of [options, editor, layouts, journal, get<HTMLDialogElement>('#chart')]) {
     get('#' + dialog.id + '-close').onclick = () => dialog.close()
     dialog.onclick = (e) => {
       if (e.target !== dialog) return

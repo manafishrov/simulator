@@ -1,0 +1,58 @@
+#hud #chart[open] {
+  visibility: visible;
+  width: min(810px, 100vw - 24px);
+  padding: clamp(12px, 3vw, 22px);
+  background: #071f2bfa;
+  border-color: #a9eaff35;
+  border-radius: 12px;
+  --instrument-engaged: #ffc16c;
+  font-variant-numeric: tabular-nums;
+}
+#chart::backdrop { background: #00111da6; }
+#hud #chart header { margin: 0 0 10px; }
+#chart .chart-controls, #chart .chart-info, #chart .chart-key {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#chart .chart-controls span { flex: 1; }
+#chart .chart-controls button { background: #a9eaff0d; border: 1px solid #a9eaff29; }
+#chart .chart-controls button:hover { background: #a9eaff24; }
+#chart .chart-controls button[aria-pressed=true]:enabled { color: #7decda; border-color: #7decda82; }
+#chart .chart-controls button:disabled { opacity: .42; cursor: default; }
+#chart #route, #chart #all-finds { padding-inline: 12px; }
+.chart-plot {
+  position: relative;
+  margin: 12px 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, #0a273a, #041522);
+  border: 1px solid #a9eaff29;
+}
+.chart-plot canvas { display: block; width: 100%; height: clamp(175px, 100dvh - 300px, 472px); touch-action: none; cursor: grab; }
+.chart-plot canvas:active { cursor: grabbing; }
+.chart-empty { position: absolute; inset: 0; display: grid; place-content: center; padding: 20px; text-align: center; color: #c4dbe5; }
+#chart .chart-key { justify-content: center; gap: 18px; font-size: 12px; color: #d5e7ef; }
+.chart-key span::before { content: ''; display: inline-block; margin-right: 6px; height: 9px; width: 9px; border-radius: 50%; background: #ffc16c; }
+.chart-key span:first-child::before { height: 3px; width: 16px; vertical-align: 3px; background: #76f3dc; border-radius: 2px; }
+.chart-key span:last-child::before { background: #98c8ff; }
+#chart .chart-info { justify-content: space-between; margin-top: 14px; }
+#hud #chart select { width: min(300px, 50%); min-width: 0; margin: 0; border-color: #a9eaff35; background: #0c2b39; padding: 8px; }
+#chart output { color: #d7f4f6; font-size: 13px; }
+@media (max-width: 540px) {
+  #chart .chart-info { flex-direction: column; gap: 10px; }
+  #hud #chart select { width: 100%; }
+  #chart .chart-controls { gap: 3px; }
+  #chart .chart-controls button { min-width: 36px; font-size: 12px; }
+  #chart #route, #chart #all-finds { padding-inline: 6px; }
+  #chart .chart-key { gap: 12px; }
+}
+@media (max-height: 480px) {
+  #hud #chart[open] { padding: 8px 12px; }
+  #hud #chart header { position: absolute; right: 10px; }
+  #chart header strong { display: none; }
+  #chart .chart-controls { margin-right: 48px; }
+  #chart .chart-plot { margin: 6px 0; }
+  #chart .chart-info { margin-top: 6px; }
+  .chart-plot canvas { height: max(125px, 100dvh - 175px); }
+}

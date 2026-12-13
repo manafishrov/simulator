@@ -13,8 +13,7 @@ export const landmarks = [
 export const targets = [...wrecks, ...landmarks, ...speciesIds.map((id) => ({ id }))]
 export const total = targets.length
 
-// Only discovery keys survive a reload. A disabled or full storage area
-// still allows the pilot to complete the survey for this session.
+// A disabled or full storage area still allows discoveries during this session.
 export function loadFinds(storage?: Pick<Storage, 'getItem'>) {
   const found = new Set<Discovery>()
   try {
@@ -26,11 +25,47 @@ export function loadFinds(storage?: Pick<Storage, 'getItem'>) {
   return found
 }
 
+export type Location = { x: number; y: number; z: number }
+const sightingKey = 'manafish.sightings.v1'
+
+// A wildlife pin is a snapshot of a real encounter, never a route centre.
+// Older logs only have IDs. Fill in missing coordinates on the next sighting.
+export function loadSightings(found: Set<Discovery>, storage?: Pick<Storage, 'getItem'>) {
+  const sightings = new Map<Species, Location>()
+  try {
+    const saved = JSON.parse((storage ?? localStorage).getItem(sightingKey) ?? '{}')
+    for (const id of speciesIds) {
+      const p = saved?.[id]
+      if (
+        found.has(id) &&
+        p &&
+        [p.x, p.y, p.z].every(Number.isFinite) &&
+        Math.abs(p.x) < 1000 &&
+        Math.abs(p.z) < 1000 &&
+        p.y <= 0 &&
+        p.y >= -100
+      )
+        sightings.set(id, { x: p.x, y: p.y, z: p.z })
+    }
+  } catch {
+    /* The log can still be used without map data. */
+  }
+  return sightings
+}
+
+export function chartPins(found: Set<Discovery>, sightings: Map<Species, Location>) {
+  const pins = new Map<Discovery, Location>()
+  for (const site of [...wrecks, ...landmarks]) if (found.has(site.id)) pins.set(site.id, site)
+  for (const [id, point] of sightings) if (found.has(id)) pins.set(id, point)
+  return pins
+}
+
 export function createLog(
   models: T.Mesh[],
   discover: (id: Discovery, count: number) => void,
   found = new Set<Discovery>(),
   storage?: Pick<Storage, 'setItem'>,
+  sightings?: Map<Species, Location>,
 ) {
   const ray = new T.Raycaster()
   const sight = new T.Raycaster()
@@ -87,12 +122,22 @@ export function createLog(
       }
     }
     for (const { id, mesh } of animals) {
-      if (found.has(id) || !mesh.visible) continue
+      if (!mesh.visible || (found.has(id) && (!sightings || sightings.has(id)))) continue
       const distance = mesh.position.distanceTo(p)
       if (distance > (id === 'turtle' ? 4 : 8)) continue
       point.copy(mesh.position).project(camera)
       if (Math.abs(point.x) > 0.83 || Math.abs(point.y) > 0.83 || Math.abs(point.z) > 1) continue
-      if (!obscured(p, mesh.position, scenery)) unlock(id)
+      if (obscured(p, mesh.position, scenery)) continue
+      if (sightings) {
+        const { x, y, z } = mesh.position
+        sightings.set(id, { x, y, z })
+        try {
+          ;(storage ?? localStorage).setItem(sightingKey, JSON.stringify(Object.fromEntries(sightings)))
+        } catch {
+          /* Session only. */
+        }
+      }
+      if (!found.has(id)) unlock(id)
     }
     for (const { id, x, y, z, radius } of landmarks) {
       if (!found.has(id) && p.y < -4 && (x - p.x) ** 2 + (z - p.z) ** 2 + (y - p.y) ** 2 < radius ** 2)

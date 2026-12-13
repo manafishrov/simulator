@@ -5,7 +5,8 @@ import { cameraFrame, createCamera } from './camera'
 import { createCapture } from './capture'
 import { references } from './atlas'
 import { createJournal } from './journal'
-import { createLog, loadFinds, placeLink, total } from './discoveries'
+import { createChart } from './chart'
+import { createLog, loadFinds, loadSightings, placeLink, total } from './discoveries'
 import { createTrails } from './trails'
 import { createWildlife, speciesIds } from './wildlife'
 import { createWrecks } from './wrecks'
@@ -67,6 +68,8 @@ function start() {
   const wildlife = createWildlife(ocean.submerged, id => wetMaterial(ocean.uniforms, id))
   const found = loadFinds()
   const journal = createJournal(found)
+  const sightings = loadSightings(found)
+  const chart = createChart(sim, found, sightings)
   document.getElementById('log')!.onclick = journal.show
   const observe = createLog(
     models,
@@ -80,6 +83,8 @@ function start() {
       journal.refresh()
     },
     found,
+    undefined,
+    sightings,
   )
   const launch = createLaunch(scene, sim, ocean.uniforms.swell.value, music.plunge, hud)
   let exterior: Awaited<ReturnType<typeof import('./vehicle').loadVehicle>> | undefined
@@ -202,6 +207,7 @@ function start() {
     for (const mesh of scenery)
       mesh.visible = mesh.geometry.boundingSphere!.distanceToPoint(camera.position) < 30
     if (onboard && !launch.active && sim.time >= nextSurvey) {
+      chart.sample(sim.position)
       observe(camera, wildlife.animals, scenery)
       nextSurvey = sim.time + 0.1
     }
@@ -272,6 +278,7 @@ function start() {
       }
       resize()
       canvas.classList.add('pilot')
+      chart.begin(sim.position)
       hud.telemetry.beginDive()
       hud.telemetry.update(sim, profile)
       remainder = 0

@@ -2,7 +2,7 @@
 
 Pilot the eight-thruster Manafish on one continuous fictional seabed.
 A surface tender follows the ROV so you can visit every site in a single dive.
-The 24 achievements cover wrecks, archaeology, underwater structures, wildlife and flooded caves.
+The 30 achievements cover wrecks, archaeology, underwater structures, wildlife and flooded caves.
 The simulator runs locally with WebGL 2 and WebAssembly. It has no connection to an ROV or the
 desktop app.
 
@@ -21,9 +21,9 @@ Open the local URL printed by Vite. Run `npm test` for control, physics and layo
 ## First dive
 
 Select **Launch ROV** or press **Enter** to release Manafish into the swell.
-The scripted drop follows the vehicle through the surface and moves into its
-camera. Control passes to you at 6 m with both holds off. The launch always
-plays through. Press **Esc** or tap pause to return to the launch screen.
+The scripted drop follows the vehicle through the surface, passes through a cutaway of the
+electronics housing and lines up with the camera port. Control passes to you at 6 m
+with both holds off. The launch always plays through. Press **Esc** or tap pause to return to the launch screen.
 **Resume dive** keeps the vehicle and cable where you left them. **New dive**
 plays the drop again. Each launch samples a fresh open-water position across the survey.
 The wrecks, caves and animal routes stay in place between dives.
@@ -39,9 +39,17 @@ A depth target below the bottom cannot move the hull through the seabed.
 Follow the debris, shoals and mooring lines. Frame part of a wreck or structure
 within 9.5 m of the camera to log it. Wildlife passes return on a loop.
 Frame a large animal within 8 m or a turtle within 4 m. The first sighting of
-each featured species earns a wildlife achievement and counts toward the overall total.
+each of the ten featured species earns a wildlife achievement and counts toward the overall total.
 Hidden chambers unlock as you enter them. **Achievements** lists only your finds,
-with links to the real places that inspired them. There is no site map.
+with links to the real places that inspired them.
+
+Open **Dive map** from the pause menu to see your track, heading and the
+seabed around your route. Drag to pan, zoom with the buttons or mouse wheel,
+and select a pin for distance, compass bearing and depth. **All finds**
+includes previously discovered sites and first sightings of wildlife.
+An animal can move away from its pin. For wildlife logged before the map
+was added, the next sighting supplies the pin. Each new dive clears the
+route and launch point while keeping the discoveries.
 If browser storage is blocked, changes last for the current session.
 
 In open water, hold **Space** to surface. Waves can wash over the lens as the ROV bobs.
@@ -52,7 +60,8 @@ All driving uses the onboard camera. **View** switches between Piloting,
 Viewing and your saved layouts. It can also hide the instruments.
 
 The original score, *Sounding*, starts on the first click, tap or keypress.
-Its tone changes with depth and its rhythm responds to thruster effort.
+The music crossfades between open water, shallow shelves, wrecks, caves and
+deep channels. Its rhythm responds to thruster effort.
 Press **M** to mute it. Music, controls, achievements and settings are on the launch screen.
 
 | Control | Keys |
@@ -244,7 +253,8 @@ positions live in `src/terrain.ts`, shared by contact detection and rendering.
 The water and marine life are in `src/ocean.ts`, `src/jellies.ts`, `src/wildlife.ts`
 and `src/grotto.ts`. The launch is in `src/launch.ts`. The wrecks, underwater
 structures and debris are in `src/wrecks.ts`, `src/sites.ts` and `src/trails.ts`.
-The survey log is in `src/discoveries.ts`.
+The survey log is in `src/discoveries.ts`. The dive map and its route samples are in
+`src/chart.ts` and `src/track.ts`.
 
 ## License
 
