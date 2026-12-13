@@ -3,10 +3,12 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createGrotto } from './grotto'
 import { createSurface, daylight } from './surface'
 import { waveShader } from './waves'
+import { bottomPatch, crabStep, seabedLife, seaStar, type BottomAnimal } from './seabedLife'
+import { reefGrowth } from './reefLife'
 import { WaterColumn } from './water'
 import { flowAt } from './physics'
 import { speciesIds, type Species } from './wildlife'
-import { columns, cover, floorAt, headland, heightAt, nearWreck, rows, randomSequence, rockRadius, rocks, shelter, skylights, wrecks } from './terrain'
+import { columns, cover, floorAt, headland, heightAt, ledges, nearWreck, rows, randomSequence, rockRadius, rocks, shelter, skylights, wrecks } from './terrain'
 
 // One tile supplies smooth swell, fine sediment and the focusing pattern of
 // sunlight. Splat a regular grid of light rays displaced by a sum of waves.
@@ -251,13 +253,13 @@ export type WaterUniforms = {
   grains: { value: T.Texture }
 }
 
-export function wetMaterial(uniforms: WaterUniforms, kind: 'mineral' | 'airframe' | 'wreck' | 'sand' | 'rock' | 'kelp' | 'fish' | 'star' | 'fan' | 'sprat' | Species) {
+export function wetMaterial(uniforms: WaterUniforms, kind: 'turf' | 'coral' | 'mineral' | 'airframe' | 'wreck' | 'sand' | 'rock' | 'kelp' | 'fish' | BottomAnimal | 'fan' | 'sprat' | Species) {
   const stoneSurface = kind === 'rock' || kind === 'mineral'
   const exposed = kind === 'mineral' || kind === 'airframe'
   const animal = speciesIds.some(id => id === kind)
   const material = new T.MeshLambertMaterial({
     vertexColors: true,
-    side: animal || kind === 'sprat' || exposed || kind === 'wreck' || kind === 'kelp' || kind === 'fish' ? T.DoubleSide : T.FrontSide,
+    side: kind === 'turf' || kind === 'coral' || animal || kind === 'sprat' || exposed || kind === 'wreck' || kind === 'kelp' || kind === 'fish' ? T.DoubleSide : T.FrontSide,
   })
   material.customProgramCacheKey = () => kind
   material.onBeforeCompile = (shader) => {
@@ -269,6 +271,36 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'mineral' | 'airframe
       varying vec2 localDetail;
       varying vec3 skinPoint;
     ` + shader.vertexShader.replace('#include <project_vertex>', `
+      ${kind === 'star' ? 'skinPoint = position;' : ''}
+      ${kind === 'coral' ? `
+        localDetail = uv;
+        skinPoint = position;
+      ` : ''}
+      ${kind === 'crab' ? `
+        // Short sideways scuttles separated by rests. Opposing legs
+        // alternate stance while the pincers flex independently.
+        ${crabStep}
+        float stride = 1.-smoothstep(.0,.49,abs(run));
+        transformed.x += sideways;
+        skinPoint = position;
+        if (abs(uv.x)>4.5) {
+          transformed.y += uv.y*(.011+.012*sin(2.6*clock+seed+uv.x));
+        } else {
+          float stepTime = 16.*clock+seed+3.14159*abs(uv.x);
+          transformed.x += .016*uv.y*stride*sin(stepTime)*sign(uv.x);
+          transformed.y += .018*uv.y*stride*max(0.,cos(stepTime)*sign(uv.x));
+        }
+      ` : ''}
+      ${kind === 'anemone' ? `
+        float pulse = 1.9*clock + dot(instanceMatrix[3].xz,vec2(.67,1.5));
+        float flex = smoothstep(.042,.17,position.y);
+        transformed.xz += flex*(.093*drift.xz+vec2(.019*sin(pulse+position.z*16.),.012*cos(1.3*pulse+position.x*14.)));
+      ` : ''}
+      ${kind === 'turf' ? `
+        vec2 anchor = instanceMatrix[3].xz;
+        float phase = dot(anchor,vec2(1.3,.72)) + clock*1.45;
+        transformed.xz += position.y*position.y*(vec2(.46*sin(phase),.28*cos(1.13*phase)) + 1.84*drift.xz);
+      ` : ''}
       ${kind === 'kelp' ? `
         float phase = position.x * .7 + position.z * .46 + clock * .83;
         transformed.xz += uv.y * (vec2(.115 * sin(phase), .075 * cos(phase * 1.4)) + drift.xz * .49);
@@ -509,8 +541,42 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'mineral' | 'airframe
           float silt = w.y*smoothstep(.34,.83,broad)*smoothstep(-24.,-6.,world.y);
           diffuseColor.rgb *= (.13+4.15*stoneColor*stoneColor)*(1.-.29*seam);
           diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.26,.23,.16),silt*.42);
+          ${kind === 'rock' ? `
+            // Coralline crust, orange encrusting sponges and dark algae
+            // break up the bare stone on sunlit faces.
+            float growth = smoothstep(-25.,-9.,world.y)*(1.-shadeAt(world));
+            float colony = .43*broad+.36*stoneColor.g+.21*texture2D(swell,(world.xy+.83*world.zy)*.43).r;
+            vec3 crust = mix(vec3(.047,.081,.024),vec3(.51,.15,.19),smoothstep(.46,.57,colony));
+            crust = mix(crust,vec3(.99,.45,.096),smoothstep(.65,.75,colony));
+            crust = mix(crust,vec3(.76,.59,.54),smoothstep(.54,.73,stoneColor.r));
+            diffuseColor.rgb = mix(diffuseColor.rgb,crust*(.24+1.42*stoneColor.g)*(.43+caustic),
+              .78*growth*smoothstep(.26,.45,colony));
+          ` : ''}
         ` : ''}
-        ${kind === 'star' || kind === 'fan' ? `
+        ${kind === 'coral' ? `
+          vec2 skin = world.xy+world.z*vec2(.67,-.81);
+          float folds = texture2D(swell,skin*.41).r;
+          vec2 cup = skin*52.+folds*1.4;
+          cup.x += .5*mod(floor(cup.y),2.);
+          float polyp = length(fract(cup)-.5);
+          float close = 1.-smoothstep(1.6,5.8,length(vViewPosition));
+          float rim = smoothstep(.18,.31,polyp)*(1.-smoothstep(.33,.47,polyp));
+          diffuseColor.rgb *= .71+.67*folds+close*(.43*rim-.28);
+          diffuseColor.rgb += .28*vColor.rgb*smoothstep(.65,1.12,vColor.r);
+          if (localDetail.x>.5) {
+            vec3 p = skinPoint*19.;
+            float ridges = sin(p.x+1.8*sin(p.y))+sin(p.y+2.*cos(p.z))+cos(p.z+1.6*sin(p.x));
+            diffuseColor.rgb *= .58+.65*smoothstep(.09,.58,abs(ridges));
+          }
+        ` : ''}
+        ${kind === 'star' || kind === 'crab' ? `
+          vec2 hide = (skinPoint.xz+vec2(.52,.8)*skinPoint.y)*${kind==='star'?'1.4':'8.'};
+          float mottling = texture2D(swell,hide*.54).g;
+          float granules = texture2D(swell,hide*2.1).r;
+          diffuseColor.rgb *= .48+.67*mottling+.35*granules;
+          diffuseColor.rgb += vec3(.46,.31,.15)*smoothstep(.65,.9,granules)*smoothstep(.4,.6,mottling);
+        ` : ''}
+        ${kind === 'fan' ? `
           float pores = texture2D(swell,(world.xy+.62*world.zy)*2.7).r;
           diffuseColor.rgb *= .61+.81*pores;
           diffuseColor.rgb += vec3(.35,.23,.16)*smoothstep(.77,.93,pores);
@@ -529,7 +595,16 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'mineral' | 'airframe
           else if (pattern < 1.5) diffuseColor.rgb *= 1.-.71*smoothstep(.24,.66,bands)*smoothstep(-.02,.04,localDetail.y);
           else if (pattern < 2.5) diffuseColor.rgb *= 1.-.86*smoothstep(.25,.55,bands);
           else if (pattern < 3.5) diffuseColor.rgb += vec3(.21,.39,.48)*smoothstep(.3,.8,sin(localDetail.y*89.));
-          else diffuseColor.rgb += vec3(.56,.35,.025)*stripe;
+          else if (pattern < 4.5) diffuseColor.rgb += vec3(.56,.35,.025)*stripe;
+          else if (pattern < 5.5) {
+            float line = localDetail.y*193. + 1.4*cos(localDetail.x*5.);
+            float bar = smoothstep(.28,.89,sin(line))*detail*(1.-smoothstep(.27,.37,abs(localDetail.x)));
+            diffuseColor.rgb = mix(diffuseColor.rgb,vec3(1.,.75,.119),bar*.87);
+            diffuseColor.rgb += vec3(.37,.29,.018)*smoothstep(.29,.39,abs(localDetail.x));
+          } else {
+            diffuseColor.rgb += vec3(.42,.19,.11)*stripe;
+            diffuseColor.rgb *= 1.-.19*smoothstep(.34,.86,bands);
+          }
 
           float operculum = abs(localDetail.x-.278+2.3*localDetail.y*localDetail.y);
           diffuseColor.rgb *= 1.-.56*(1.-smoothstep(.002,.008+edge,operculum))*(1.-smoothstep(.047,.105,abs(localDetail.y)));
@@ -571,7 +646,14 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'mineral' | 'airframe
           float rim = pow(1.-clamp(dot(normal,sight),0.,1.),3.);
           vec3 halfLight = normalize(sight + mat3(viewMatrix)*sun);
           float sheen = pow(max(0.,dot(normal,halfLight)), ${kind==='tuna'||kind==='fish'||kind==='oarfish'?'49.':'23.'});
-          outgoingLight += vec3(.49,.81,.94) * (.058*rim+${kind==='turtle' ? '.038' : '.126'}*sheen) * (.38+.62*surfaceLight);
+          outgoingLight += vec3(.49,.81,.94) * (.058*rim+${kind==='turtle' ? '.038' : kind==='fish' ? '.91' : '.126'}*sheen) * (.38+.62*surfaceLight);
+        ` : ''}
+        ${kind === 'fish' ? `
+          // A shoal turning broadside reflects a wide patch of skylight.
+          if (pattern>4.5 && pattern<5.5) {
+            float broadside = pow(max(0.,dot(normal,sight)),2.);
+            outgoingLight += diffuseColor.rgb*vec3(.43,.56,.69)*(.23+.77*broadside)*(.49+surfaceLight);
+          }
         ` : ''}
         ${kind === 'sprat' ? `
           // The silver flanks flash together as the school banks.
@@ -582,6 +664,9 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'mineral' | 'airframe
         float gap = max(0., hull.y - world.y);
         vec2 offset = projectSun(world - hull) / (.19 + .18 * gap);
         outgoingLight *= 1. - .62 * exp(-dot(offset, offset) - 1.6 * gap);
+        ${kind === 'coral' || kind === 'turf' || kind === 'anemone' || kind === 'star' || kind === 'crab' ? `
+          outgoingLight += diffuseColor.rgb * vec3(.51,.39,.32);
+        ` : ''}
         ${kind === 'wreck' || kind === 'airframe' ? `
           outgoingLight += diffuseColor.rgb*vec3(.38,.36,.28);
         ` : ''}
@@ -652,20 +737,26 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'mineral' | 'airframe
   return material
 }
 
-// Repack static instances only after travelling two metres. Keeping the
-// original transform table lets us leave distant seabed detail off the GPU.
+// Keep the original transforms and submit only instances in front of the
+// camera. Allow for motion and rotation between visibility checks.
 function nearby(mesh: T.InstancedMesh, radius: number) {
-  const origin = new T.Vector3(Infinity, Infinity, Infinity)
+  const sphere = new T.Sphere()
+  mesh.geometry.computeBoundingSphere()
+  const bound = mesh.geometry.boundingSphere!
   const source = mesh.instanceMatrix.array.slice(0, mesh.count * 16)
   const colors = mesh.instanceColor?.array.slice()
   mesh.frustumCulled = false
-  return (eye: T.Vector3) => {
-    if (eye.distanceToSquared(origin) < 4) return
-    origin.copy(eye)
+  const matrix = new T.Matrix4()
+  return (eye: T.Vector3, view: T.Frustum) => {
     let count = 0
     for (let i = 0; i < source.length; i += 16) {
       const dx = source[i + 12] - eye.x, dz = source[i + 14] - eye.z
       if (dx * dx + dz * dz > radius * radius) continue
+      sphere.copy(bound).applyMatrix4(matrix.fromArray(source, i))
+      const distance = eye.distanceTo(sphere.center)
+      if (distance > radius + sphere.radius) continue
+      sphere.radius += 1.1 + distance*.14
+      if (!view.intersectsSphere(sphere)) continue
       mesh.instanceMatrix.array.set(source.subarray(i, i + 16), count * 16)
       if (colors && mesh.instanceColor) {
         const j = i / 16 * 3
@@ -785,20 +876,42 @@ function reef(scene: T.Group, uniforms: WaterUniforms) {
   const pebble = new T.IcosahedronGeometry(1, 0)
   const base = new T.Float32BufferAttribute(new Float32Array(pebble.getAttribute('position').count * 3).fill(1), 3)
   pebble.setAttribute('color', base)
+  // Leave room for the animals on the gravel bed, including the full
+  // sideways reach of the crabs.
+  const clearings:T.Vector3[] = []
+  for(let i=-3;i<=2;i++)for(let j=-3;j<=2;j++) {
+    for(const {matrix} of bottomPatch(i,j)) clearings.push(new T.Vector3().setFromMatrixPosition(matrix))
+  }
   const gravel = new T.InstancedMesh(pebble, material, 3400)
   for (let i = 0; i < gravel.count; i++) {
     const x = (random() - .5) * 52, z = (random() - .5) * 52
-    const size = .018 + Math.pow(random(), 6) * .28
+    let size = .018 + Math.pow(random(), 6) * .28
+    if (size>.025 && clearings.some(p=>(p.x-x)**2+(p.z-z)**2<(.4+1.4*size)**2)) size=.009
     matrix.makeScale(size, size * (.29 + random() * .5), size * (.66 + random() * .67))
     gravel.setMatrixAt(i, matrix.setPosition(x, floorAt(x, z), z))
     gravel.setColorAt(i, color.set(0x534e42).multiplyScalar(.55 + 2 * random()))
   }
   scene.add(gravel)
-  const updateDetails = [nearby(crags, 32), nearby(gravel, 11), ...invertebrates]
-  return (eye: T.Vector3) => {
+  const growth = reefGrowth(scene,wetMaterial(uniforms,'coral'),wetMaterial(uniforms,'turf'),boulder)
+  const updateDetails = [nearby(crags, 32), nearby(gravel, 11), ...invertebrates,
+    ...growth.map((mesh,i)=>nearby(mesh,i===3?12:19))]
+  const bottom = seabedLife(scene,kind => wetMaterial(uniforms,kind),uniforms.clock)
+  const origin = new T.Vector3(Infinity, Infinity, Infinity)
+  const orientation = new T.Quaternion()
+  const view = new T.Frustum(), clip = new T.Matrix4(), projection = new T.Matrix4()
+  return (camera: T.PerspectiveCamera) => {
+    const eye = camera.position
     stream(eye)
+    bottom(eye)
     for (const tile of tiles.values()) tile.visible = tile.geometry.boundingSphere!.distanceToPoint(eye) < 35
-    updateDetails.forEach(update => update(eye))
+    if (eye.distanceToSquared(origin)<1 && Math.abs(orientation.dot(camera.quaternion))>.998 &&
+        projection.equals(camera.projectionMatrix)) return
+    origin.copy(eye)
+    orientation.copy(camera.quaternion)
+    projection.copy(camera.projectionMatrix)
+    camera.updateMatrixWorld()
+    view.setFromProjectionMatrix(clip.multiplyMatrices(projection,camera.matrixWorldInverse))
+    updateDetails.forEach(update => update(eye,view))
   }
 }
 
@@ -845,37 +958,12 @@ function seaFan() {
   return fan
 }
 
+const ledgeRocks = new Set(ledges.flatMap(site => site.spurs))
+
 // Seat each colony on the visible surface, using the same deformed rock
 // geometry that gets drawn.
 function rockLife(scene: T.Group, uniforms: WaterUniforms, boulder: T.BufferGeometry) {
-  // Rounded, tapering arms with a raised central ridge. The last couple
-  // of rings curve down to meet the rock rather than ending in flat spikes.
-  const vertices: number[] = [], shades: number[] = [], indices: number[] = []
-  for (let i = 0; i < 5; i++) {
-    const angle = i*Math.PI*.4
-    const x = Math.cos(angle), z = Math.sin(angle)
-    for (let j=0;j<=8;j++) {
-      const t=j/8
-      const r=t*(.94+.06*Math.sin(4*i))
-      const radius=.188*Math.sqrt(1-t)*(.97-.39*t)+.008
-      const bend=.052*t*t*Math.cos(5*t+i)
-      for(let k=0;k<9;k++) {
-        const a=k*Math.PI/8
-        const w=radius*Math.cos(a)+bend
-        const h=.012 + radius*Math.sin(a)*(.83+.19*Math.cos(8*a))-.037*t*t
-        const v=vertices.length/3
-        vertices.push(r*x-w*z,h,r*z+w*x)
-        const ridge=.61+.39*Math.sin(a)
-        shades.push(ridge,ridge*.84,ridge*.68)
-        if(j && k) indices.push(v-10,v,v-9,v-10,v-1,v)
-      }
-    }
-  }
-  const shape = new T.BufferGeometry()
-  shape.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
-  shape.setAttribute('color', new T.Float32BufferAttribute(shades, 3))
-  shape.setIndex(indices)
-  shape.computeVertexNormals()
+  const shape = seaStar()
   const random = randomSequence(701)
   const material = wetMaterial(uniforms, 'star')
   material.emissive.set(0x310f04)
@@ -896,8 +984,10 @@ function rockLife(scene: T.Group, uniforms: WaterUniforms, boulder: T.BufferGeom
     stone.updateMatrixWorld()
     if (rock.y > -3 || (rock.ry<5 && Math.hypot(rock.x,rock.z)>128 && scatter()>.18 &&
       !wrecks.some(s=>Math.hypot(s.x-rock.x,s.z-rock.z)<30))) continue
+    const ledge = ledgeRocks.has(rock)
+    if (ledge && scatter() > .45) continue
     const side = Math.sign(-rock.x)
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < (ledge ? 1 : 3); i++) {
       const across = .38 + random() * .41
       const along = random() * .84 - .42
       // Place a few specimens on the near faces at the head of the channel.
@@ -916,7 +1006,7 @@ function rockLife(scene: T.Group, uniforms: WaterUniforms, boulder: T.BufferGeom
       stars.setMatrixAt(count, placement.matrix)
       stars.setColorAt(count++, new T.Color(i === 0 ? 0xff5921 : 0xff993a))
     }
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < (ledge ? 1 : 2); i++) {
       probe.ray.origin.set(rock.x + side * rock.rx * (.18 + i * .48 + .1 * scatter()),
         rock.y + rock.ry * 1.5, rock.z + rock.rz * (.56 - scatter() * .7))
       const hit = probe.intersectObject(stone)[0]
@@ -1001,7 +1091,7 @@ function kelp(scene: T.Group, uniforms: WaterUniforms) {
 
   for (const r of rocks) {
     if (r.y > -3 || r.x > 16 || r.y < -19 || Math.hypot(r.x,r.z)>135) continue
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < (ledgeRocks.has(r) ? 1 : 6); i++) {
       const a = random() * 6.28
       const radius = .25 + random() * .69
       const x = r.x + r.rx * Math.cos(a) * radius
@@ -1123,6 +1213,99 @@ function shoalShape(marking: number, height: number, tail: number, fork: number,
   for (const [name, attribute] of Object.entries(body.attributes)) distant.setAttribute(name, attribute)
   distant.setIndex(coarse)
   return { near:body, far:distant }
+}
+
+// A turn travels from the front of a shoal to its tail. The school
+// compresses through the channel, spreading across the crest on each pass.
+function reefSchools(scene: T.Group, uniforms: WaterUniforms) {
+  const salema = shoalShape(5, 0.17, 0.135, 0.095, 0.044, 0x637c75, 0xc4d3cd, 0xf0efdd, 0xdfbd38)
+  const perch = shoalShape(6, 0.188, 0.134, 0.071, 0.08, 0x8b3b35, 0xf9814a, 0xfeb877, 0xd75538)
+  const striped = shoalShape(2, 0.2, 0.12, 0.066, 0.077, 0xe3b242, 0xffda68, 0xeae4c9, 0xd78b27)
+  const blue = shoalShape(4, 0.118, 0.132, 0.12, 0.047, 0x1867ab, 0x41beff, 0xc1e0d9, 0xf8d044)
+  const material = wetMaterial(uniforms, 'fish'),
+    pose = new T.Object3D()
+  const random = randomSequence(719)
+  const groups = ledges.flatMap((site) => {
+    const coral = site.id === 'molasses',
+      featured = site.id !== 'shelf'
+    const crest = Math.max(...site.spurs.map((r) => r.y + r.ry))
+    const schools = featured
+      ? [coral ? striped : salema, coral ? blue : perch, perch]
+      : [random() < 0.53 ? perch : salema]
+    return schools.map((shape, j) => {
+      const dense = shape === salema && featured
+      const n = dense ? 182 : featured && !j ? 54 : 19 + Math.floor(random() * 19)
+      const mesh = new T.InstancedMesh(shape.near, material, n)
+      // Resident groups have separate lanes. The smaller fish shelter
+      // lower in the sandy cut while the silvery school banks above it.
+      const level = coral
+        ? [-12.4, -14, -15.63][j]
+        : featured
+          ? [-9.45, -11.65, -13.55][j]
+          : Math.min(-2.4, crest + 0.7)
+      mesh.position.set(site.x, level, site.z)
+      mesh.rotation.y = coral ? Math.PI / 2 : 0
+      mesh.boundingSphere = new T.Sphere(new T.Vector3(), 7.8)
+      scene.add(mesh)
+      const members = Array.from({ length: n }, () => {
+        const lag = random() * 2 - 1,
+          radius = Math.sqrt(random() * (1 - lag * lag)),
+          a = random() * Math.PI * 2
+        return {
+          lag,
+          side: radius * Math.sin(a),
+          rise: radius * Math.cos(a),
+          beat: random() * 6.28,
+          size: (shape === salema ? 0.335 : 0.211) * (0.8 + 0.53 * random()),
+        }
+      })
+      return {
+        mesh,
+        shape,
+        members,
+        dense,
+        channel: featured && j > 0,
+        coral,
+        phase: random() * 6.28,
+        pace: (j === 1 ? -0.19 : 0.193) * (0.85 + 0.31 * random()),
+      }
+    })
+  })
+  const update = (time: number, eye: T.Vector3) => {
+    for (const { mesh, shape, members, dense, channel, coral, pace, phase } of groups) {
+      const distance = eye.distanceToSquared(mesh.position)
+      mesh.visible = distance < 29 ** 2
+      if (!mesh.visible) continue
+      mesh.geometry = distance < 13 ** 2 ? shape.near : shape.far
+      const turn = phase + time * pace
+      const spread = dense ? 0.64 + 0.14 * Math.sin(time * 0.61) : 2.32
+      for (let i = 0; i < members.length; i++) {
+        const { lag, side, rise, size, beat } = members[i]
+        const a = turn - lag * spread + 0.046 * Math.sin(beat + time * 0.72)
+        const sin = Math.sin(a),
+          cos = Math.cos(a)
+        const x = 4.76 + 0.68 * side,
+          z = channel ? 0.83 + 0.44 * side : 1.47 + side * (0.79 + 0.19 * cos)
+        const flutter = Math.sin(time * 1.23 + beat)
+        const wave = dense ? 0.76 : 0.44
+        const lift = wave * Math.sin(2 * a + phase) + rise * (dense ? 0.91 : 0.47) + 0.12 * flutter
+        pose.position.set(x * sin, lift, (channel && !coral ? 1.57 : 0) - z * cos)
+        const yaw = -Math.atan2(z * sin, x * cos) + (pace < 0 ? Math.PI : 0)
+        const slope = (2 * wave * Math.cos(2 * a + phase)) / Math.hypot(x * cos, z * sin)
+        pose.rotation.set(
+          0.23 * cos + 0.11 * flutter,
+          yaw + 0.06 * flutter,
+          Math.sign(pace) * Math.atan(slope) + 0.083 * Math.cos(beat + time),
+          'YZX',
+        )
+        pose.scale.setScalar(size)
+        pose.updateMatrix()
+        mesh.setMatrixAt(i, pose.matrix)
+      }
+      mesh.instanceMatrix.needsUpdate = true
+    }
+  }
+  return { update, schools: groups.map((g) => g.mesh) }
 }
 
 function shoals(scene: T.Group, uniforms: WaterUniforms) {
@@ -1350,6 +1533,7 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
   const updateKelp = kelp(submerged, uniforms)
   const swim = shoals(submerged, uniforms)
   const school = sprats(submerged, uniforms)
+  const residents = reefSchools(submerged, uniforms)
   const updatePlankton = plankton(submerged, uniforms)
   const localFog = new T.Color()
   const caveFog = new T.Color(0x03181e)
@@ -1372,14 +1556,15 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
     if (!submerged.visible) return
     swim(time,camera.position)
     school.update(time, camera.position)
+    residents.update(time,camera.position)
     uniforms.cave.value = Math.max(0,heightAt(cover,eye.x,eye.z)) * (1-T.MathUtils.smoothstep(eye.y,-4,-1))
     updatePlankton()
-    updateReef(eye)
+    updateReef(camera)
     grotto(time,eye)
     updateKelp(eye)
     const flow = flowAt(eye.x, eye.y, eye.z, time, speed, uniforms.drift.value)
     motes.addScaledVector(flow, dt)
     motes.y -= .014 * dt
   }
-  return { uniforms, update, submerged, schools:school.schools }
+  return { uniforms, update, submerged, schools:[...school.schools,...residents.schools] }
 }

@@ -31,6 +31,8 @@ export const references = {
   uluburun: ['Uluburun cargo','Kaş, Türkiye','Copper ingots shaped like oxhides were stacked aboard a Bronze Age trading vessel.','https://nauticalarch.org/projects/uluburun-late-bronze-age-shipwreck-excavation/'],
   whale: ['Whale fall','Monterey Bay, California','Bones on the seabed support communities of scavengers and bone-eating worms.','https://www.mbari.org/news/fleshing-out-the-life-histories-of-dead-whales/'],
   vents: ['Lost City chimneys','Atlantis Massif, Atlantic','Pale carbonate spires grow around alkaline vents on the Mid-Atlantic Ridge.','https://www.whoi.edu/press-room/news-release/whoi-scientists-and-engineers-explore-lost-city-in-the-atlantic/'],
+  espelho: ['Mirror Reef','Baixa do Espelho, Azores','Schools of silver salema porgies with fine golden stripes pass over the rocky reef off São Miguel.','https://dive.visitazores.com/en/divespots/baixa-do-espelho'],
+  molasses: ['The coral garden','Molasses Reef, Florida Keys','Ridges of boulder coral run out from the reef, separated by narrow channels of sand.','https://floridakeys.noaa.gov/zones/spas/molasses.html'],
   angelita: ['The underwater river','Cenote Angelita, México','Fallen branches break the surface of a sulphide cloud about 30 metres down. The cloud marks the boundary between layers of water.','https://www.cenoteangelita.com/cenote_maps.htm'],
   fossil: ['The lost gomphothere','Hoyo Negro, México','Divers found the bones of an extinct relative of elephants in a pit that flooded after the last ice age.','https://hoyonegro.ucsd.edu/'],
   cenote: ['Twin windows','Dos Ojos, México','Sunlight pours through gaps in the limestone over flooded stalactite galleries.','https://www.padi.com/dive-site/mexico/cenote-dos-ojos-4/'],

@@ -2,7 +2,7 @@
 
 Pilot the eight-thruster Manafish on one continuous fictional seabed.
 A surface tender follows the ROV so you can visit every site in a single dive.
-The 32 achievements cover wrecks, archaeology, underwater structures, wildlife and flooded caves.
+The 34 achievements cover wrecks, archaeology, underwater structures, wildlife, reefs and flooded caves.
 The simulator runs locally with WebGL 2 and WebAssembly. It has no connection to an ROV or the
 desktop app.
 
@@ -43,7 +43,11 @@ Follow the debris, shoals and mooring lines. Frame part of a wreck or structure
 within 9.5 m of the camera to log it. Wildlife passes return on a loop.
 Frame a large animal within 8 m or a turtle within 4 m. The first sighting of
 each of the ten featured species earns a wildlife achievement and counts toward the overall total.
-Hidden chambers unlock as you enter them. **Achievements** lists only your finds,
+The two main reefs and hidden chambers unlock as you enter them.
+Closer to the bottom, watch for crabs walking sideways, sea stars, urchins
+and anemones moving in the current. These small animals live across the
+survey. The log tracks reef visits and larger animals.
+**Achievements** lists only your finds,
 with links to the real places that inspired them.
 
 Open **Dive map** from the pause menu to see your track, heading and the
@@ -181,6 +185,10 @@ The fictional survey preserves neither geographic distances nor exact depths.
   stand above the water. The ruins and steps are below.
 - The [Aquarius life support buoy](https://environment.fiu.edu/aquarius/working-with-aquarius/facilities-vessels/_assets/lsb-specifications.pdf)
   has a 10 m hull and an umbilical to the underwater lab.
+- The volcanic ledge and schools of striped fish draw on
+  [Baixa do Espelho](https://dive.visitazores.com/en/divespots/baixa-do-espelho) in the Azores.
+  [Molasses Reef](https://floridakeys.noaa.gov/zones/spas/molasses.html) in the Florida Keys
+  inspired the sandy channel between the coral ridges.
 - The cave draws on the sulphide cloud and fallen trees of
   [Cenote Angelita](https://www.cenoteangelita.com/cenote_maps.htm) and the
   Ice Age animal remains at [Hoyo Negro](https://hoyonegro.ucsd.edu/).
@@ -263,8 +271,9 @@ with the simulator. No map service or API key is needed during a dive.
 
 The simulation and controls are independent of the scene. The seafloor and rock
 positions live in `src/terrain.ts`, shared by contact detection and rendering.
-The water and marine life are in `src/ocean.ts`, `src/jellies.ts`, `src/wildlife.ts`
-and `src/grotto.ts`. The launch is in `src/launch.ts`. The wrecks, underwater
+Water and marine life are in `src/ocean.ts`, `src/water.ts`, `src/reefLife.ts`,
+`src/seabedLife.ts`, `src/jellies.ts`, `src/wildlife.ts` and `src/grotto.ts`.
+The launch is in `src/launch.ts`. The wrecks, underwater
 structures and debris are in `src/wrecks.ts`, `src/sites.ts` and `src/trails.ts`.
 The survey log is in `src/discoveries.ts`. The dive map and its route samples are in
 `src/chart.ts` and `src/track.ts`.

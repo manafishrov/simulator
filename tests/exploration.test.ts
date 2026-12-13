@@ -417,3 +417,8 @@ test('the cloud shaft leads below the stone sill to the fossils and back up to d
     [76, -1, -8],
   ])
 })
+
+test('the pilot can follow the sandy lanes through both reef discoveries', () => {
+  driveRoute([[-89, -6, -76], [-87, -10, -76], [-81, -10, -76], [-74, -10, -76]])
+  driveRoute([[98, -6, -67], [98, -14, -69], [98, -15, -76], [98, -15, -84]])
+})

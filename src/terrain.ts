@@ -387,4 +387,57 @@ function makeReef() {
   }
   return reef
 }
-export const rocks = makeReef()
+// A volcanic ledge and two coral spurs divided by a sandy swim-through.
+// The smaller outcrops are feeding grounds along the shelf, not discoveries.
+export const reefSites = [
+  { id: 'espelho', x: -81, y: -9, z: -76, radius: 6 },
+  { id: 'molasses', x: 98, y: -12, z: -76, radius: 6 },
+] as const
+
+export const ledges = [
+  ...reefSites,
+  ...[
+    [-205, 116],
+    [-141, -55],
+    [4, 30],
+    [-34, 132],
+    [54, -77],
+    [-135, -185],
+    [-115, 174],
+    [82, 61],
+    [-120, 63],
+  ].map(([x, z]) => ({ id: 'shelf', x, y: floorAt(x, z) + 4, z })),
+].map((site) => {
+  const random = randomSequence(7541 + site.x * 531 + site.z)
+  const coral = site.id === 'molasses',
+    lava = site.id === 'espelho'
+  const spurs = []
+  const n = coral ? 6 : lava ? 7 : 4
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1)
+      const along = (t - 0.5) * (coral ? 15 : lava ? 19 : 10)
+      const across = side * (4.5 + random() * 1.3) + 1.3 * Math.sin(5 * t + site.z)
+      const x = site.x + (coral ? across : along),
+        z = site.z + (coral ? along : across)
+      const depth = -floorAt(x, z)
+      const size = 1.5 + random() * 1.4
+      const height = Math.min(
+        depth - 3.1,
+        (coral ? 8.4 : lava ? 7 : 3.3) * (0.41 + 0.59 * Math.sin(Math.PI * t)) * (0.7 + 0.34 * random()),
+      )
+      spurs.push(outcrop(x, z, size, height / 1.14, size * (0.8 + 0.57 * random())))
+      for (let j = 0; j < 3; j++) {
+        const a = random() * 6.28,
+          r = 0.56 + random() * 1.45
+        const u = x + Math.cos(a) * size,
+          v = z + Math.sin(a) * size
+        const h = Math.min((-floorAt(u, v) - 2.4) / 1.14, height * (0.23 + random() * 0.49))
+        spurs.push(outcrop(u, v, r, h, r * 1.2))
+      }
+    }
+  }
+  return { ...site, spurs }
+})
+
+export const rocks = [...makeReef(), ...ledges.flatMap((ledge) => ledge.spurs)]

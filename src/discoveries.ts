@@ -2,10 +2,11 @@ import * as T from 'three'
 import { references, type Discovery } from './atlas.ts'
 import { blocked } from './visibility.ts'
 import { speciesIds, type Species } from './wildlife.ts'
-import { wrecks } from './terrain.ts'
+import { reefSites, wrecks } from './terrain.ts'
 
 const key = 'manafish.discoveries.v1'
 export const landmarks = [
+  ...reefSites,
   { id: 'limestone', x: 86, z: -35, y: -10, radius: 6 },
   { id: 'cenote', x: 58, z: 17, y: -9, radius: 6 },
   { id: 'angelita', x: 78, z: -5, y: -27, radius: 7 },
