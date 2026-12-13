@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { folds, nearWreck, ceiling, columns, crown, floorAt, headland, heightAt, randomSequence, rows, skylights } from './terrain.ts'
+import { folds, nearWreck, ceiling, columns, crown, floorAt, headland, randomSequence, rows, skylights } from './terrain.ts'
 
 // Split the headland into tiles so only nearby rock faces reach the GPU.
 function cliffs(scene: T.Object3D, material: T.Material) {
@@ -127,9 +127,9 @@ function plumes(scene: T.Object3D) {
   const rng = randomSequence(917)
   const positions: number[] = [], data: number[] = []
   const time = { value: 0 }
-  for (const [x,z,r] of [...skylights,[58,-26,-.26],[63,-24,-.36],[67,-22,-.19],[80,-5,-.32]]) {
+  for (const [x,z,r] of [...skylights,[29,-179,-.26],[30,-178,-.36],[31,-177,-.19]]) {
     const bottom = floorAt(x,z)
-    const top = r > 0 ? -.5 : heightAt(ceiling,x,z)
+    const top = r > 0 ? -.5 : bottom + 14
     for (let i=0; i<490; i++) {
       const a = rng()*6.28, d = Math.sqrt(rng()) * Math.abs(r)
       positions.push(x+Math.sin(a)*d,bottom,z+Math.cos(a)*d)

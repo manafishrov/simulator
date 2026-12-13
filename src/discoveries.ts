@@ -8,6 +8,7 @@ const key = 'manafish.discoveries.v1'
 export const landmarks = [
   { id: 'limestone', x: 86, z: -35, y: -10, radius: 6 },
   { id: 'cenote', x: 58, z: 17, y: -9, radius: 6 },
+  { id: 'angelita', x: 78, z: -5, y: -27, radius: 7 },
   { id: 'bloom', x: 104, z: -9, y: -9, radius: 6 },
 ] as const
 export const targets = [...wrecks, ...landmarks, ...speciesIds.map((id) => ({ id }))]
@@ -105,11 +106,10 @@ export function createLog(
   }
   return (camera: T.Camera, animals: { id: Species; mesh: T.Mesh }[] = [], scenery = models) => {
     const p = camera.position
-    if (p.y >= 0) return
     camera.updateMatrixWorld()
     ray.far = 9.5
     for (const [i, site] of wrecks.entries()) {
-      if (found.has(site.id)) continue
+      if (found.has(site.id) || (p.y >= 0 && site.id !== 'curon')) continue
       const model = models[i]
       if (model.geometry.boundingSphere!.distanceToPoint(p) > ray.far) continue
       for (const sample of samples) {
@@ -121,6 +121,7 @@ export function createLog(
         }
       }
     }
+    if (p.y >= 0) return
     for (const { id, mesh } of animals) {
       if (!mesh.visible || (found.has(id) && (!sightings || sightings.has(id)))) continue
       const distance = mesh.position.distanceTo(p)

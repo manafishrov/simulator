@@ -67,9 +67,9 @@ test('the camera logs each wreck only once when close and pointing at its surfac
   const observe = createLog(models, (name, count) => assert.equal(names.push(name), count))
   for (const [i, site] of wrecks.entries()) {
     const target = new Vector3(site.x, site.y, site.z)
-    // Approach the 21 m tower horizontally at the level of the bell.
+    // Approach the submerged masonry beneath the clock faces.
     const axis = site.id === 'curon' ? new Vector3(0, 0, 1) : new Vector3(0, 1, 0)
-    if (site.id === 'curon') target.y += 14
+    if (site.id === 'curon') target.y += 6
     // Measure from the deck for the large wrecks, well above their keels.
     if (site.id === 'titanic') target.y += 4.9
     if (site.id === 'oriskany') target.y += 5.75
@@ -78,6 +78,7 @@ test('the camera logs each wreck only once when close and pointing at its surfac
     observe(camera)
     assert.equal(names.length, i, site.id + ' out of range')
     camera.position.addScaledVector(axis, -9)
+    camera.position.y = Math.min(-1, camera.position.y)
     camera.rotateY(Math.PI)
     observe(camera)
     assert.equal(names.length, i)
@@ -112,14 +113,16 @@ test('a wreck can be framed off centre, but a wall between it and the camera blo
 test('a descent onto each wreck stops at the same surface seen by the camera', () => {
   const { sim } = dive()
   for (const site of wrecks) {
-    const p = new Vector3(site.x, site.y + (site.id === 'curon' ? 22 : 10), site.z)
+    const p = new Vector3(site.x, site.y + (site.id === 'curon' ? 26 : 10), site.z)
     const velocity = new Vector3(0, -1, 0)
     for (let i = 0; i < 500 && velocity.y < -0.95; i++) {
       p.y -= 0.02
       sim.wrecks.collide(p, 0.16, velocity)
     }
-    const tall = ['kystbas', 'kraft', 'sunderland', 'ishpeming', 'alpena', 'marine', 'vents'].includes(site.id)
-    if (site.id === 'curon') assert(p.y > site.y + 20, 'the descent must stop at the spire')
+    const tall = ['kystbas', 'kraft', 'sunderland', 'ishpeming', 'alpena', 'marine', 'vents'].includes(
+      site.id,
+    )
+    if (site.id === 'curon') assert(p.y > site.y + 25, 'the descent must stop at the spire')
     else assert(p.y > site.y + (tall ? 2 : 0.4), site.name)
     assert(velocity.y > -0.95)
   }
@@ -144,7 +147,7 @@ for (const [name, fork] of Object.entries({
     [86, -12, -35],
     [94, -12, -34],
   ],
-  whale: [
+  southernGallery: [
     [53, -10, 16],
     [63, -10, 18],
     [70, -10, 14],
@@ -260,7 +263,7 @@ test('drops cover open water across the survey, clear of the cave, rocks and rew
 
 test('the open-water sites are spread out independently of the launch', () => {
   const offshore = wrecks.filter((s) => !Number.isFinite(heightAt(crown, s.x, s.z)))
-  assert.equal(offshore.length, 14)
+  assert.equal(offshore.length, 17)
   for (const a of offshore)
     for (const b of offshore) {
       if (a !== b) assert(Math.hypot(a.x - b.x, a.z - b.z) > a.range + b.range + 6, a.id + ' and ' + b.id)
@@ -299,14 +302,19 @@ test('wildlife has to be visible, close and in front of the camera, and only cou
     assert.equal(logged.filter((s) => s === id).length, 1, id)
   }
   assert.deepEqual(loadFinds(storage), new Set(['kraft', ...speciesIds]))
-  const restored = createLog(models, () => assert.fail('duplicate achievement after reload'), loadFinds(storage), storage)
+  const restored = createLog(
+    models,
+    () => assert.fail('duplicate achievement after reload'),
+    loadFinds(storage),
+    storage,
+  )
   restored(camera, life.animals)
   const hidden = createLog(models, (id) => assert.notEqual(id, 'shark'))
   const shark = life.animals[0]
   shark.mesh.visible = true
   for (const [x, y, z, d] of [
     [-4.6, -7.4, -3.3, 3.6],
-    [-6, -14, 166, 3.5],
+    [-6, -6, 166, 3.5],
     [32, -4, -5, 2],
   ]) {
     camera.position.set(x, y, z + d)
@@ -322,7 +330,9 @@ test('wildlife has to be visible, close and in front of the camera, and only cou
 
 test('animals face along their routes and share a finite mesh per species', () => {
   const life = createWildlife(new Scene(), () => new MeshBasicMaterial())
-  const heading = new Vector3(), delta = new Vector3(), centre = new Vector3()
+  const heading = new Vector3(),
+    delta = new Vector3(),
+    centre = new Vector3()
   for (const id of speciesIds) {
     const group = life.animals.filter((a) => a.id === id)
     const geometry = group[0].mesh.geometry
@@ -342,4 +352,68 @@ test('animals face along their routes and share a finite mesh per species', () =
       }
     }
   }
+})
+
+test('the tower and the Aquarius buoy cross the waterline, with their foundations below', () => {
+  const { models, scenery, sim } = dive()
+  const tower = models[wrecks.findIndex((s) => s.id === 'curon')]
+  const lab = models[wrecks.findIndex((s) => s.id === 'aquarius')]
+  const bounds = (model: Mesh) => {
+    model.geometry.computeBoundingBox()
+    return model.geometry.boundingBox!
+  }
+  const surface = scenery.filter((mesh) => bounds(mesh).max.y > 0)
+  assert.equal(surface.length, 2)
+  assert(surface.includes(tower))
+  const buoy = surface.find((mesh) => mesh !== tower)!
+  assert(bounds(tower).min.y < -9 && bounds(tower).max.y > 10)
+  assert(bounds(lab).max.y < -10 && bounds(buoy).min.y <= bounds(lab).max.y)
+  assert(bounds(buoy).max.y > 9)
+  const camera = new PerspectiveCamera(71, 4 / 3)
+  const found = new Set<keyof typeof references>()
+  const observe = createLog(models, () => {}, found)
+  const village = wrecks.find((s) => s.id === 'curon')!
+  camera.position.set(village.x, 0.08, village.z + 8)
+  camera.lookAt(village.x, 3, village.z)
+  observe(camera, [], scenery)
+  assert.deepEqual([...found], ['curon'])
+  for (const mesh of surface) {
+    const p = mesh.geometry.boundingSphere!.center.clone().setY(-0.08)
+    const v = new Vector3(0, 0, -1)
+    p.z += 7
+    for (let i = 0; i < 350 && v.z < -0.95; i++) {
+      p.z -= 0.02
+      sim.wrecks.collide(p, 0.16, v)
+    }
+    assert(v.z > -0.95, 'a surfaced vehicle must stop at the waterline structure')
+  }
+})
+
+test('the shelf wrecks sit in the shallows, the deep sites in open water and the fossil under rock', () => {
+  for (const s of wrecks) {
+    assert(Math.abs(floorAt(s.x, s.z) - s.y - 0.32) < 0.01, s.id)
+    if (['ishpeming', 'alpena', 'marine', 'heracleion'].includes(s.id)) assert(s.y > -9, s.id)
+    if (['whale', 'vents', 'alvin', 'titanic'].includes(s.id))
+      assert(s.y < -70 && !shelter(s.x, s.y, s.z), s.id)
+    if (s.id === 'fossil') assert(s.y < -40 && shelter(s.x, s.y, s.z) > 0.9)
+  }
+})
+
+test('the cloud shaft leads below the stone sill to the fossils and back up to daylight', () => {
+  assert(heightAt(ceiling, 65, -5) < -30)
+  assert(floorAt(76, -8) < -48)
+  driveRoute([
+    [76, -6, -8],
+    [76, -15, -8],
+    [76, -26, -6],
+    [76, -35, -5],
+    [66, -35, -5],
+    [57, -36, -4],
+    [57, -43, -4],
+    [57, -36, -4],
+    [66, -35, -5],
+    [76, -35, -5],
+    [76, -20, -8],
+    [76, -1, -8],
+  ])
 })

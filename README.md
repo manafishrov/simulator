@@ -2,7 +2,7 @@
 
 Pilot the eight-thruster Manafish on one continuous fictional seabed.
 A surface tender follows the ROV so you can visit every site in a single dive.
-The 30 achievements cover wrecks, archaeology, underwater structures, wildlife and flooded caves.
+The 32 achievements cover wrecks, archaeology, underwater structures, wildlife and flooded caves.
 The simulator runs locally with WebGL 2 and WebAssembly. It has no connection to an ROV or the
 desktop app.
 
@@ -170,8 +170,18 @@ The projection approximates the resulting forces before motor saturation.
 
 The simulation blends three areas of real relief with a hand-shaped shelf,
 branching channels, four cave entrances and local silt beds. Source distances and
-depths are compressed independently. All wrecks are original approximations. Their locations,
-depths, fittings and state of preservation are fictional.
+depths are compressed independently. The wrecks are original approximations.
+Shallow groundings stay on shelves and the deep wrecks sit in channels.
+The fictional survey preserves neither geographic distances nor exact depths.
+
+- The clocks and empty belfry of [old Curon](https://www.italia.it/en/south-tyrol/things-to-do/curon-and-the-sunken-bell-tower)
+  stand above the water. The ruins and steps are below.
+- The [Aquarius life support buoy](https://environment.fiu.edu/aquarius/working-with-aquarius/facilities-vessels/_assets/lsb-specifications.pdf)
+  has a 10 m hull and an umbilical to the underwater lab.
+- The cave draws on the sulphide cloud and fallen trees of
+  [Cenote Angelita](https://www.cenoteangelita.com/cenote_maps.htm) and the
+  Ice Age animal remains at [Hoyo Negro](https://hoyonegro.ucsd.edu/).
+  A low passage connects the two shafts beneath the limestone.
 
 Elevation data comes from [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)
 on AWS, accessed 12 December 2026. Global ETOPO1 terrain data by the U.S.

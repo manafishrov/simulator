@@ -59,7 +59,9 @@ export function addJellies(scene: T.Object3D, water: WaterUniforms) {
       uniform vec3 drift;
       varying vec2 local;
       varying vec3 eye;
+      varying float golden;
       void main() {
+        golden = step(90.,instanceMatrix[3].x);
         local = uv;
         vec3 p = position;
         float phase = float(gl_InstanceID) * 2.37;
@@ -79,6 +81,7 @@ export function addJellies(scene: T.Object3D, water: WaterUniforms) {
     fragmentShader: `
       varying vec2 local;
       varying vec3 eye;
+      varying float golden;
       void main() {
         float d = length(eye);
         float t = local.y;
@@ -98,6 +101,8 @@ export function addJellies(scene: T.Object3D, water: WaterUniforms) {
             + .17 * smoothstep(.88, .99, t) + .07*branches*smoothstep(.48,.89,t);
         }
         vec3 pearl = mix(vec3(.78,.56,.68), vec3(.54,.84,.89), smoothstep(-.7,1.,t));
+        vec3 honey = mix(vec3(1.,.42,.14),vec3(1.,.78,.4),smoothstep(-.6,.99,t));
+        pearl = mix(pearl,honey,golden);
         gl_FragColor = vec4(pearl, alpha * smoothstep(.1,.65,d) * exp(-.09*d));
       }`,
   })
@@ -106,7 +111,7 @@ export function addJellies(scene: T.Object3D, water: WaterUniforms) {
     [-1.38, -4.93, -8.8, .18], [-1.25, -4.22, -9.5, .14], [-2.12, -5.02, -10, .102],
   ]
   // A bloom collects in the still water in the last chamber.
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 44; i++) {
     animals.push([104+4.6*Math.sin(i*5.41),-6.1-i%7, -9+5.4*Math.cos(i*3.72),.13+.035*(i%6)])
   }
   // A single bounding volume spanning both blooms used to submit the

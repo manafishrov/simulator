@@ -115,13 +115,15 @@ export function reefBase() {
   return m
 }
 
-// The belfry is open on all four sides. Each arch is a row of wedge stones.
+// Old Curon has painted dials and empty arched openings. The bells were
+// taken out before the valley was flooded.
 export function campanile() {
   const m = new Yard(),
-    stone = 0xbba584,
-    rim = 0xe6d7b3
-  m.box(stone, 0, 6.1, 0, 4, 12.2, 4, true)
-  for (const h of [1, 6, 10.8, 12.25, 15.72, 16]) m.box(rim, 0, h, 0, 4.45, 0.24, 4.45, true)
+    stone = 0xb4997c,
+    rim = 0xd7be97,
+    slate = 0x524945
+  m.box(stone, 0, 7.14, 0, 4, 14.28, 4, true)
+  for (const h of [1, 14.28, 17.26]) m.box(0x756252, 0, h, 0, 4.2, 0.13, 4.2, true)
   for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 2
     const point = (x: number, y: number, z: number): Point => [
@@ -129,56 +131,60 @@ export function campanile() {
       y,
       z * Math.cos(a) - x * Math.sin(a),
     ]
-    m.box(stone, ...point(1.61, 14, 1.61), 0.85, 3.6, 0.85, true)
-    for (const h of [4.4, 8.8])
-      m.box(soot, ...point(0, h, 2.01), i % 2 ? 0.04 : 0.44, 1.48, i % 2 ? 0.44 : 0.04)
-    for (let j = 0; j < 15; j++) {
-      const block = (k: number, r: number, d: number) =>
-        point(r * Math.cos((k * Math.PI) / 15), 14 + r * Math.sin((k * Math.PI) / 15), d)
-      for (const d of [1.5, 2.05])
-        m.panel(
-          block(j, 1.15, d),
-          block(j + 1, 1.15, d),
-          block(j + 1, 1.59, d),
-          block(j, 1.59, d),
-          j % 2 ? stone : rim,
-        )
-      m.panel(
-        block(j, 1.15, 1.5),
-        block(j + 1, 1.15, 1.5),
-        block(j + 1, 1.15, 2.05),
-        block(j, 1.15, 2.05),
-        stone,
-      )
+    const block = (color: number, x: number, y: number, z: number, w: number, h: number, d: number) =>
+      m.box(color, ...point(x, y, z), i % 2 ? d : w, h, i % 2 ? w : d)
+    for (const h of [4.4, 8.8, 11.2]) block(soot, 0, h, 2.01, 0.19, 0.63, 0.04)
+    // Faded ochre surrounds and hour divisions, with no working hands.
+    block(0x8d7771, 0, 13, 2.015, 2.37, 2.37, 0.04)
+    const dial = (r: number, angle: number, d: number) =>
+      point(r * Math.sin(angle), 13 + r * Math.cos(angle), d)
+    for (const [n, r, c] of [
+      [0, 1.17, rim],
+      [1, 1.11, 0x965633],
+      [2, 1.06, 0xe9cfa4],
+      [3, 0.79, 0xab7752],
+      [4, 0.75, rim],
+    ]) {
+      m.rod(c, point(0, 13, 2.036 + n * 0.01), point(0, 13, 2.046 + n * 0.01), r)
     }
-    m.rod(rim, point(2.28, 16, 2.28), [0, 20.4, 0], 0.075)
+    for (let j = 0; j < 12; j++) {
+      const angle = (j * Math.PI) / 6
+      m.rod(0x65463b, dial(0.85, angle, 2.07), dial(1.01, angle, 2.07), 0.032)
+      m.rod(0xb07646, dial(0.11, angle, 2.09), dial(0.73, angle, 2.09), 0.014)
+    }
+    m.box(stone, ...point(1.49, 15.76, 1.49), 1.02, 2.94, 1.02, true)
+    block(stone, 0, 16.95, 1.72, 2, 0.55, 0.56)
+    const bays = i % 2 ? 2 : 3,
+      pitch = 1.96 / bays
+    for (let j = 0; j < bays; j++) {
+      const x = -0.98 + (j + 0.5) * pitch,
+        r = pitch * 0.5 - 0.068
+      if (j) {
+        m.rod(rim, point(x - pitch * 0.5, 14.34, 1.78), point(x - pitch * 0.5, 16.25, 1.78), 0.086, true)
+        block(stone, x - pitch * 0.5, 16.21, 1.78, 0.25, 0.17, 0.43)
+      }
+      for (let k = 0; k < 9; k++) {
+        const edge = (t: number, d: number) =>
+          point(x + r * Math.cos((t * Math.PI) / 9), 16.25 + r * Math.sin((t * Math.PI) / 9), d)
+        const lintel = (t: number) => point(x + pitch * 0.5 * Math.cos((t * Math.PI) / 9), 16.79, 2)
+        m.panel(edge(k, 2), edge(k + 1, 2), lintel(k + 1), lintel(k), stone)
+        m.panel(edge(k, 1.44), edge(k + 1, 1.44), edge(k + 1, 2), edge(k, 2), 0x776047)
+      }
+    }
+    m.rod(slate, point(2.16, 17.31, 2.16), [0, 23.6, 0], 0.042)
   }
-  m.rod(steel, [0, 14.9, 0], [0, 16, 0], 0.11, true)
-  m.part(
-    lathe([
-      [0.01, 0.02],
-      [0.81, 0],
-      [0.85, 0.1],
-      [0.58, 0.31],
-      [0.45, 1],
-      [0.3, 1.16],
-      [0, 1.2],
-    ]),
-    brass,
-    [0, 13.72, 0],
-    true,
-  )
-  m.rod(brass, [0, 13.38, 0], [0, 14, 0], 0.09)
-  m.part(new T.ConeGeometry(3.23, 4.4, 4).rotateY(Math.PI / 4), 0x9d4430, [0, 18.2, 0], true)
-  m.rod(steel, [0, 20.3, 0], [0, 21.25, 0], 0.046)
-  m.rod(steel, [-0.32, 20.93, 0], [0.32, 20.93, 0], 0.046)
+  m.part(new T.ConeGeometry(3.06, 6.3, 4).rotateY(Math.PI / 4), slate, [0, 20.45, 0], true)
+  m.rod(steel, [0, 23.5, 0], [0, 25.34, 0], 0.044, true)
+  m.part(new T.SphereGeometry(0.128), brass, [0, 24.35, 0])
+  m.rod(steel, [-0.32, 25, 0], [0.32, 25, 0], 0.038)
   // Remains of the nave and a flight of steps leading up from the silt.
   for (const s of sides)
     for (let i = 0; i < 6; i++) {
       const h = 1.4 + 0.83 * Math.sin(i * 2 + s) + 0.68 * (i % 3)
       m.box(stone, s * 3.9, h / 2, i * 1.44 - 3.8, 0.72, h, 1.4, true)
     }
-  for (let i = 0; i < 6; i++) m.box(rim, 0, 0.17 + i * 0.16, 4.55 - 0.41 * i, 3.5, 0.34 + i * 0.32, 0.42, true)
+  for (let i = 0; i < 6; i++)
+    m.box(rim, 0, 0.17 + i * 0.16, 4.55 - 0.41 * i, 3.5, 0.34 + i * 0.32, 0.42, true)
   return m
 }
 
@@ -257,5 +263,159 @@ export function temple() {
       [(rng() - 0.5) * 10, 0.49, 2.2 + rng() * 1.65],
       true,
     )
+  return m
+}
+
+// FIU's ten-metre discus supports a deck 1.5 m above the waterline.
+// The umbilical runs down to the service manifold on the lab roof.
+export function lifeSupport(depth: number) {
+  const m = new Yard()
+  m.part(
+    lathe(
+      [
+        [0, -1.5],
+        [2.7, -1.27],
+        [4.98, -0.31],
+        [5, 1.28],
+        [4.94, 1.5],
+        [0, 1.5],
+      ],
+      48,
+    ),
+    yellow,
+    [0, 0, 0],
+    true,
+  )
+  const rim = (i: number, h: number): Point => [
+    4.86 * Math.cos((i * Math.PI) / 12),
+    h,
+    4.86 * Math.sin((i * Math.PI) / 12),
+  ]
+  for (let i = 0; i < 24; i++) {
+    m.rod(white, rim(i, 1.5), rim(i, 2.54), 0.041)
+    for (const h of [1.98, 2.54]) m.rod(white, rim(i, h), rim(i + 1, h), 0.032)
+    m.rod(soot, rim(i, 0.33), rim(i + 1, 0.33), 0.19)
+  }
+  for (const s of sides) {
+    m.box(white, 2.7 * s, 2.19, 0, 1.67, 1.38, 3.5)
+    for (let j = 0; j < 7; j++) m.box(steel, 3.54 * s, 1.85 + j * 0.12, 0, 0.04, 0.055, 2.8)
+    for (const k of sides) {
+      const corner = (h: number, t = s): Point => [t * (1.06 - 0.08 * h), h, k * (1.06 - 0.08 * h)]
+      m.rod(yellow, corner(1.5), corner(9.5), 0.088)
+      for (let i = 0; i < 5; i++) {
+        const h = 1.5 + i * 1.6
+        m.rod(yellow, corner(h), corner(h + 1.6, -s), 0.038)
+        m.rod(yellow, corner(h), corner(h, -s), 0.052)
+      }
+    }
+  }
+  for (const x of [-1.28, 0, 1.28]) {
+    for (const [y, c] of [
+      [3.71, white],
+      [3.76, 0x233954],
+    ]) {
+      m.part(new T.BoxGeometry(y > 3.72 ? 1.18 : 1.26, 0.07, 1.84).rotateX(0.42), c, [x, y, 2.25])
+    }
+    m.rod(steel, [x, 1.5, 2.25], [x, 3.72, 2.25], 0.06)
+  }
+  m.box(yellow, 0, 9.44, 0, 1.18, 0.15, 1.18)
+  m.rod(white, [0, 9.5, 0], [0, 11.03, 0], 0.046)
+  m.rod(red, [0, 9.52, 0], [0, 9.77, 0], 0.15)
+  const umbilical = (t: number): Point => [
+    1.35 * Math.sin(t * Math.PI),
+    -1.38 + t * (depth + 1.38 + 4.43),
+    -0.71 * Math.sin(t * Math.PI),
+  ]
+  for (let j = 0; j < 16; j++)
+    m.rod(j % 4 ? soot : yellow, umbilical(j / 16), umbilical((j + 1) / 16), 0.123, true)
+  m.box(steel, 0, depth + 4.48, 0, 1.43, 0.43, 0.76, true)
+  return m
+}
+
+// Partly buried Cuvieronius remains on the talus. The long tusks curve
+// up from the paired sockets, with dark helical bands of worn enamel.
+export function gomphothere() {
+  const m = new Yard(),
+    bone = 0xe5cea2,
+    enamel = 0xb39065
+  const lump = (p: Point, x: number, y: number, z: number) =>
+    m.part(new T.IcosahedronGeometry(1, 2).scale(x, y, z), bone, p, true)
+  const rng = randomSequence(1481)
+  const skull = new T.IcosahedronGeometry(1, 5)
+  const p = skull.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i)
+    const orbit = Math.exp(-28 * ((Math.abs(x) - 0.84) ** 2 + (y - 0.06) ** 2 + (z - 0.5) ** 2))
+    const nasal = Math.exp(-13 * (x * x + (z - 0.8) ** 2 + (y - 0.56) ** 2))
+    const r = 1 - 0.48 * orbit - 0.43 * nasal + 0.033 * Math.sin(11 * y + 7 * z) * Math.cos(14 * x - 6 * z)
+    p.setXYZ(i, x * r * (0.45 + 0.11 * y), y * r * 0.5, z * r * 0.52)
+  }
+  m.part(skull, bone, [0, 0.77, 0.54], true)
+  lump([0, 0.47, 0.02], 0.205, 0.158, 0.128)
+  lump([0, 0.53, 0.85], 0.39, 0.28, 0.46)
+  for (const s of sides) {
+    lump([s * 0.38, 0.66, 0.81], 0.21, 0.22, 0.31)
+    lump([s * 0.27, 0.57, 1.03], 0.18, 0.21, 0.33)
+    m.rod(bone, [s * 0.49, 0.57, 0.85], [s * 0.43, 0.69, 0.35], 0.072)
+    m.rod(bone, [s * 0.43, 0.69, 0.35], [s * 0.32, 0.83, 0.31], 0.08)
+    m.part(new T.SphereGeometry(0.085, 9, 7), 0x765b40, [s * 0.25, 0.79, 0.69])
+    const tusk = (t: number): Point => [
+      s * (0.27 + 0.43 * t - 0.09 * t * t),
+      0.58 - 0.59 * t + 0.79 * t * t,
+      1.17 + 1.54 * t,
+    ]
+    for (let i = 0; i < 16; i++) {
+      const a = i / 16,
+        b = a + 1 / 16
+      const start = new T.Vector3(...tusk(a)),
+        end = new T.Vector3(...tusk(b))
+      const radius = (t: number) => 0.115 * (1 - t * t) + 0.006
+      const segment = new T.CylinderGeometry(radius(b), radius(a), start.distanceTo(end) + 0.004, 10)
+      segment.applyQuaternion(
+        new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), end.clone().sub(start).normalize()),
+      )
+      m.part(segment, bone, start.lerp(end, 0.5).toArray(), true)
+      const stripe = (t: number): Point => {
+        const [x, y, z] = tusk(t)
+        return [x + s * radius(t) * Math.cos(6 * t), y + radius(t) * Math.sin(6 * t), z]
+      }
+      m.rod(enamel, stripe(a), stripe(b), 0.012)
+    }
+    for (let i = 0; i < 7; i++) {
+      const width = 0.55 + 0.26 * rng(),
+        offset = 0.11 * rng(),
+        arc = 1.51 + 1.38 * rng()
+      const rib = (t: number): Point => [
+        s * (0.05 + width * Math.sin(arc * t)),
+        0.35 + 0.16 * Math.sin(3 * t + i),
+        -0.22 - i * 0.183 - 0.31 * t + offset,
+      ]
+      for (let j = 0; j < 7; j++) m.rod(bone, rib(j / 7), rib((j + 1) / 7), 0.038)
+    }
+    const hip: Point = [s * 1.07, 0.4, -0.91],
+      knee: Point = [s * 1.44, 0.43, s > 0 ? -1.89 : 0.07]
+    m.rod(bone, hip, knee, 0.09, true)
+    lump(hip, 0.16, 0.15, 0.17)
+    lump(knee, 0.19, 0.13, 0.16)
+  }
+  for (let i = 0; i < 12; i++) {
+    const x = 0.14 * Math.sin(0.42 * i) + 0.08 * rng(),
+      z = -0.15 - i * 0.17
+    lump([x, 0.37, z], 0.115, 0.11, 0.075)
+    m.rod(bone, [x, 0.4, z], [x + 0.04, 0.55 + 0.13 * rng(), z - 0.046], 0.044)
+    m.rod(bone, [x - 0.17, 0.43, z], [x + 0.17, 0.43, z], 0.039)
+  }
+  for (let i = 0; i < 125; i++) {
+    const a = rng() * Math.PI * 2,
+      r = 0.7 + 1.87 * rng(),
+      size = 0.019 + 0.13 * rng() ** 3
+    m.part(new T.IcosahedronGeometry(size).scale(1.4, 0.75, 1), i % 4 ? 0x806f52 : enamel, [
+      Math.sin(a) * r,
+      0.34,
+      Math.cos(a) * r,
+    ])
+  }
   return m
 }

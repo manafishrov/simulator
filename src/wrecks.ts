@@ -3,7 +3,7 @@ import type { WreckContacts } from './contacts.ts'
 import { randomSequence, wrecks } from './terrain.ts'
 import { Yard, type Point } from './yard.ts'
 import { oriskany, titanic } from './largeWrecks.ts'
-import { locomotives, reefBase, campanile, submersible, temple } from './sites.ts'
+import { gomphothere, locomotives, reefBase, campanile, submersible, temple } from './sites.ts'
 
 const iron = 0x544237, oxide = 0x9b552c, timber = 0x846043, paint = 0xb5b69c
 const dark = 0x182728, glass = 0x15363b, grey = 0x727c74
@@ -298,12 +298,13 @@ function build(site: typeof wrecks[number]) {
     case 'locomotives': return locomotives()
     case 'aquarius': return reefBase()
     case 'curon': return campanile()
+    case 'fossil': return gomphothere()
     case 'alvin': return submersible()
     case 'heracleion': return temple()
   }
 }
 
-export function createWrecks(scene: T.Object3D, material: T.Material, contacts: WreckContacts, airframe = material) {
+export function createWrecks(scene: T.Object3D, material: T.Material, contacts: WreckContacts, airframe = material, mineral = airframe) {
   const rng = randomSequence(122)
   return wrecks.map(site => {
     const yard = build(site)
@@ -312,10 +313,13 @@ export function createWrecks(scene: T.Object3D, material: T.Material, contacts: 
     for (let j=0; j<(site.length > 10 ? 165 : 18); j++) {
       const k = 3*Math.floor(rng()*count)
       const r = .025+rng()*.078
+      if (yard.solid[k+1]+site.y > 0) continue
       yard.part(new T.IcosahedronGeometry(r,0),j%3 ? 0x80694a : 0xc5ad87,
         [yard.solid[k]+rng()*.18-.09,yard.solid[k+1]+rng()*.18-.09,yard.solid[k+2]+rng()*.18-.09])
     }
-    const mesh = new T.Mesh(yard.finish(contacts,site),['sunderland','vents','whale','curon','alvin','heracleion','aquarius','kyrenia','uluburun'].includes(site.id) ? airframe : material)
+    const finish = ['vents','whale','fossil','curon','heracleion'].includes(site.id) ? mineral
+      : ['sunderland','alvin','aquarius','kyrenia','uluburun'].includes(site.id) ? airframe : material
+    const mesh = new T.Mesh(yard.finish(contacts,site),finish)
     mesh.geometry.computeBoundingSphere()
     mesh.name = site.name
     scene.add(mesh)

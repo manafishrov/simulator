@@ -78,15 +78,15 @@ const water = /* glsl */ `
   }
   float daylightAt(vec3 p) {
     vec2 q = p.xz + p.y * vec2(.24,.16);
-    float beam = 0.;
-    ${skylights.map(([x,z,r]) => `beam += 1.-smoothstep(${r*.54},${r*1.56},length(q-vec2(${x}.,${z}.)));`).join('\n')}
-    return min(1.,beam);
+    vec2 uv = (q-vec2(${headland.x}.,${headland.z}.)) / vec2(${headland.width}.,${headland.depth}.);
+    return texture2D(overhang,uv).g;
   }
   // Integrate the visible chord through a shaft of sunlit water. The
   // opaque fragment caps the chord, so no light leaks through a pillar.
   float shaft(vec3 ray, float distance, vec2 hole, float radius) {
     vec2 u = ray.xz + ray.y*vec2(.24,.16);
     vec2 q = cameraPosition.xz + cameraPosition.y*vec2(.24,.16) - hole;
+    if (dot(q,q) > 1600.) return 0.;
     float k = dot(u,u)+.001;
     float t = -dot(u,q)/k;
     vec2 nearest = q+u*t;
@@ -102,13 +102,37 @@ const water = /* glsl */ `
     vec2 stria = .075*(q + u*mid)+clock*.005;
     float s = texture2D(swell,stria,2.).r + texture2D(swell,stria.yx*1.7-clock*.009,2.).r;
     float y = cameraPosition.y + mid*ray.y;
-    return (hi-lo)*exp(.136*y-.075*mid-2.58*edge)*(.33+.27*s*s);
+    float caustic = texture2D(swell,stria*1.71+clock*.007,1.).b;
+    return (hi-lo)*exp(.073*y-.069*mid-2.84*edge)*(.25+.27*s*s+.43*caustic);
   }
   vec3 shafts(vec3 ray, float d) {
     if (cave < .001) return vec3(0.);
     float glow = 0.;
     ${skylights.map(([x,z,r]) => `glow += shaft(ray,d,vec2(${x}.,${z}.),${r});`).join('\n')}
-    return glow*vec3(.042,.174,.18)*cave;
+    return (glow/(1.+.095*glow))*vec3(.046,.179,.193)*cave;
+  }
+  // Integrate the portion of a sightline inside the sulphide layer.
+  // Stop at the first opaque surface, including branches piercing the mist.
+  vec3 river(vec3 color, vec3 ray, float d) {
+    if (cave < .01 || abs(cameraPosition.x-80.) > 42. || abs(cameraPosition.z+5.) > 42.) return color;
+    float dy = abs(ray.y) < .0001 ? .0001 : ray.y;
+    vec2 bounds = clamp((vec2(-31.7,-28.8)-cameraPosition.y)/dy,0.,min(34.,d));
+    float path = abs(bounds.x-bounds.y);
+    if (path < .001) return color;
+    float t = .5*(bounds.x+bounds.y);
+    vec3 p = cameraPosition + ray*t;
+    vec2 q = p.xz-vec2(80.,-5.);
+    float bank = 1.-smoothstep(72.,163.,dot(q,q));
+    if (bank <= .0) return color;
+    vec2 uv = p.xz*vec2(.037,.065) + vec2(.003,-.001)*clock;
+    float curl = texture2D(swell,uv).r;
+    float folds = texture2D(swell,uv.yx*2.9+.12*curl-clock*.006).r;
+    float density = (.15+.7*curl+.36*folds)*bank;
+    float sunlit = exp(-.023*dot(q-vec2(3.,2.),q-vec2(3.,2.)));
+    float opacity = (1.-exp(-path*density))*exp(-.065*t)*cave;
+    vec3 mist = mix(vec3(.041,.102,.121),vec3(.41,.57,.47),sunlit);
+    mist *= (.43+.67*curl+.38*folds)*mix(.36,1.,smoothstep(-34.,-28.,cameraPosition.y));
+    return mix(color,mist,opacity);
   }
   vec3 scatter(vec3 ray) {
     float up = smoothstep(-.54, .62, ray.y + .022 * (cameraPosition.y + 6.));
@@ -130,6 +154,7 @@ const water = /* glsl */ `
     haze *= mix(vec3(.018,.051,.106),vec3(1.),smoothstep(-93.,-26.,cameraPosition.y));
     if (cave < .001) return haze;
     vec3 cavern = mix(vec3(.001,.005,.014), vec3(.003,.067,.104), up);
+    cavern *= mix(vec3(.17,.34,.47),vec3(1.),smoothstep(-44.,-16.,cameraPosition.y));
     return mix(haze, cavern, cave*(1.-.72*daylightAt(cameraPosition)));
   }
 `
@@ -182,7 +207,7 @@ function waterSurface(scene: T.Scene, uniforms: WaterUniforms) {
           surface += vec3(.82,1.,.92) * pow(facing, 31.) * (.12 + glint * 2.1 + ripples.y);
           color = mix(color, surface, (1.-smoothstep(-2.6,-1.25,cameraPosition.y)) * exp(-max(d,0.) * .076));
         }
-        gl_FragColor = vec4(color + shafts(ray,38.), 1.);
+        gl_FragColor = vec4(river(color + shafts(ray,38.),ray,38.), 1.);
         #include <colorspace_fragment>
       }`,
   }))
@@ -206,11 +231,13 @@ export type WaterUniforms = {
   grains: { value: T.Texture }
 }
 
-export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' | 'sand' | 'rock' | 'kelp' | 'fish' | 'star' | 'fan' | 'sprat' | Species) {
+export function wetMaterial(uniforms: WaterUniforms, kind: 'mineral' | 'airframe' | 'wreck' | 'sand' | 'rock' | 'kelp' | 'fish' | 'star' | 'fan' | 'sprat' | Species) {
+  const stoneSurface = kind === 'rock' || kind === 'mineral'
+  const exposed = kind === 'mineral' || kind === 'airframe'
   const animal = speciesIds.some(id => id === kind)
   const material = new T.MeshLambertMaterial({
     vertexColors: true,
-    side: animal || kind === 'sprat' || kind === 'airframe' || kind === 'wreck' || kind === 'kelp' || kind === 'fish' ? T.DoubleSide : T.FrontSide,
+    side: animal || kind === 'sprat' || exposed || kind === 'wreck' || kind === 'kelp' || kind === 'fish' ? T.DoubleSide : T.FrontSide,
   })
   material.customProgramCacheKey = () => kind
   material.onBeforeCompile = (shader) => {
@@ -445,7 +472,7 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' 
           diffuseColor.rgb *= 1.-.24*seam;
           diffuseColor.rgb = mix(vec3(.008,.019,.018),diffuseColor.rgb,.22+.78*paint);
         ` : ''}
-        ${kind === 'rock' ? `
+        ${stoneSurface ? `
           // Triplanar projection keeps strata continuous across ceilings,
           // cliffs and boulders. Weight with the unperturbed world normal.
           vec3 w = abs(vNormal * mat3(viewMatrix));
@@ -501,10 +528,10 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' 
       `)
       .replace('#include <normal_fragment_maps>', `
         #include <normal_fragment_maps>
-        ${['rock','sand','wreck','airframe'].includes(kind) ? `
+        ${['rock','mineral','sand','wreck','airframe'].includes(kind) ? `
           // Local relief from the same texture sample used for colour.
           // Fine detail fades to the geometry normal in the distance.
-          float relief = ${kind==='rock' ? 'stoneColor.g*.033' : kind==='sand' ? 'grain*.013' : '(patina+.16*pits)*.011'};
+          float relief = ${stoneSurface ? 'stoneColor.g*.033' : kind==='sand' ? 'grain*.013' : '(patina+.16*pits)*.011'};
           vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
           vec3 across = cross(dy,normal), along = cross(normal,dx);
           float area = dot(across,dx);
@@ -547,22 +574,56 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' 
           vec3 toLamp = spotLights[0].position + vViewPosition;
           float dLamp = max(.1,length(toLamp));
           float cone = smoothstep(spotLights[0].coneCos,spotLights[0].penumbraCos,dot(toLamp/dLamp,spotLights[0].direction));
-          outgoingLight += twilight * diffuseColor.rgb * spotLights[0].color * cone
+          outgoingLight += max(twilight,shade*.82) * diffuseColor.rgb * spotLights[0].color * cone
             * (.15+.85*max(0.,dot(normal,toLamp/dLamp))) / (3.+dLamp*dLamp);
         #endif
         if (shade > .0) {
-          float beam = daylightAt(world);
+          float beam = daylightAt(world)*mix(.12,1.,smoothstep(-44.,-11.,world.y));
           float lamp = 1.-smoothstep(.7,5.,distance(hull,world));
-          outgoingLight *= mix(vec3(1.),vec3(.22,.39,.51),shade*(1.-max(beam,.81*lamp)));
-          outgoingLight += shade * (.32+caustic) * (beam*vec3(.12,.44,.36)+vec3(.005,.016,.022));
+          outgoingLight *= mix(vec3(1.),vec3(.34,.51,.66),shade*(1.-max(beam,.81*lamp)));
+          outgoingLight += shade * (.32+caustic) * (beam*vec3(.12,.44,.36)+vec3(.005,.016,.022)*smoothstep(-48.,-17.,world.y));
         }
         // Roll bright reflections off together to retain pigment and detail.
         float peak = max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
         if (peak > .49) outgoingLight *= (.49 + .51*(peak-.49)/(peak+.02))/peak;
         float dist = length(world - cameraPosition);
-        vec3 transmittance = exp(-dist * vec3(.254,.135,.115));
+        ${exposed ? `
+          if (world.y > -.7) {
+            // Away from the tide mark, stone and paint dry out. Only the
+            // submerged part of the sight line absorbs red light.
+            vec2 wall = vec2(world.x + world.z*.81, world.y);
+            float grit = texture2D(stone,wall*.34).g;
+            float damp = smoothstep(-.24,.62,world.y-.35*grit);
+            vec3 dry = vColor.rgb*(.48+1.38*grit);
+            ${kind === 'mineral' ? `
+              // Irregular courses of stone and overlapping slate shingles.
+              vec2 block = wall*vec2(2.9,4.7);
+              block.x += floor(block.y)*.47;
+              vec2 seam = abs(fract(block)-.5);
+              float joint = smoothstep(.417,.50,max(seam.x,seam.y));
+              float age = texture2D(swell,wall*.39).g;
+              dry *= (.8+.42*age)*(1.-joint*(.08+.25*grit));
+            ` : ''}
+            vec3 n = normal * mat3(viewMatrix);
+            dry *= vec3(.66,.69,.73) + vec3(.83,.77,.65)*max(.0,dot(n,sun));
+            dry *= .67+.33*smoothstep(.0,1.7,world.y+.36*grit);
+            dry = mix(dry,vec3(.56,.74,.81),smoothstep(24.,98.,dist)*.89);
+            outgoingLight = mix(outgoingLight,dry,damp);
+          }
+        ` : ''}
+        float waterPath = dist;
+        ${exposed ? `
+          if (max(cameraPosition.y,world.y) > .0) {
+            float submerged = max(0.,-min(cameraPosition.y,world.y))/max(.001,abs(world.y-cameraPosition.y));
+            // From deeper water the wave surface is part of the sky dome.
+            waterPath *= mix(1.,submerged,smoothstep(-2.6,-.42,cameraPosition.y));
+          }
+        ` : ''}
+        vec3 transmittance = exp(-waterPath * vec3(.254,.135,.115));
         outgoingLight = outgoingLight * transmittance + (1. - transmittance) * scatter((world - cameraPosition) / max(.001, dist));
-        outgoingLight += shafts((world-cameraPosition)/dist,dist);
+        vec3 direction = (world-cameraPosition)/max(.001,dist);
+        outgoingLight += shafts(direction,dist);
+        outgoingLight = river(outgoingLight,direction,dist);
         #include <opaque_fragment>
       `).replace('#include <fog_fragment>', '')
   }
@@ -1130,10 +1191,10 @@ function sprats(scene: T.Group, uniforms: WaterUniforms) {
   })
   const pose = new T.Object3D()
   scene.add(school)
-  const shoals = [[-7,-16,-190],[-11,-29,-191],[-5,-41,-195],[-9,-54,-188],[-8,-68,-193],[-10,-79,-195],[-12,-90,-198],[-211,-71,20],[-218,-18,16],[-221,-40,19],[-224,-88,26],[79,-10,-93],[-94,-10,-129],[73,-16,100],[-92,-5,143],[-175,-5,71],
+  const shoals = [[-7,-16,-190],[-11,-29,-191],[-5,-41,-195],[-9,-54,-188],[-8,-68,-193],[-10,-79,-195],[-12,-90,-198],[-211,-71,20],[-218,-18,16],[-221,-40,19],[-224,-88,26],[79,-10,-93],[-94,-4,-129],[73,-16,100],[-92,-3,143],[-175,-5,71],
     [-6,-57,-48],[-3,-23,-36],[-4,-41,-39],[-6,-8,-85],[-7,-11,-116],[-10,-10,-148],
     [-39,-4,-7],[-66,-5,-9],[-93,-4,-3],[-121,-5,-10],[0,-4,33],[4,-6,59],[-3,-7,86],[3,-9,114],[4,-12,142],
-    [41,-74,190],[-163,-7,10],[-172,-11,-19],[-8,-8,-192],[2,-8,165],[-36,-10,197],[-96,-10,-47],[-9,-10,-46],[38,-8,-6],[59,-9,19],[105,-8,-9]].map(([x,y,z]) => {
+    [41,-74,190],[-163,-7,10],[-172,-3,-19],[-8,-8,-192],[2,-8,165],[-36,-10,197],[-96,-10,-47],[80,-14,-6],[85,-9,15],[62,-17,-24],[61,-9,-25],[-66,-3,119],[-9,-10,-46],[38,-8,-6],[59,-9,19],[105,-8,-9]].map(([x,y,z]) => {
     const fish = school.clone()
     fish.instanceMatrix = school.instanceMatrix
     fish.position.set(x,y,z)
@@ -1217,7 +1278,20 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
     tile.wrapS=tile.wrapT=T.RepeatWrapping
     return tile
   }
-  const overhang = new T.DataTexture(Uint8Array.from(cover,v=>Math.round(v*255)),columns,rows,T.RedFormat)
+  // Roof coverage and projected daylight share a lookup, so lighting a
+  // rock is independent of the number of skylights in the headland.
+  const light = new Uint8Array(cover.length * 2)
+  for (let k = 0; k < cover.length; k++) {
+    light[k*2] = Math.round(255*cover[k])
+    const x = headland.x + (k%columns)*headland.step
+    const z = headland.z + Math.floor(k/columns)*headland.step
+    for (const [a,b,r] of skylights) {
+      if (Math.abs(x-a)>r*1.56 || Math.abs(z-b)>r*1.56) continue
+      const beam = 1-T.MathUtils.smoothstep(Math.hypot(x-a,z-b),r*.54,r*1.56)
+      light[k*2+1] = Math.min(255, light[k*2+1] + Math.round(255*beam))
+    }
+  }
+  const overhang = new T.DataTexture(light,columns,rows,T.RGFormat)
   overhang.minFilter = overhang.magFilter = T.LinearFilter
   overhang.needsUpdate = true
   const uniforms = {

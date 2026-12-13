@@ -57,14 +57,23 @@ function start() {
   window.addEventListener('pointerdown', music.unlock)
   window.addEventListener('keydown', music.unlock, true)
 
+  const mineral = wetMaterial(ocean.uniforms, 'mineral')
+  const airframe = wetMaterial(ocean.uniforms, 'airframe')
   const models = createWrecks(
     ocean.submerged,
     wetMaterial(ocean.uniforms, 'wreck'),
     sim.wrecks,
-    wetMaterial(ocean.uniforms, 'airframe'),
+    airframe,
+    mineral,
   )
-  const trails = createTrails(ocean.submerged, wetMaterial(ocean.uniforms, 'airframe'), sim.wrecks)
+  const trails = createTrails(ocean.submerged, airframe, sim.wrecks, mineral)
   const scenery = [...models, ...trails]
+  // The tower and life support buoy are visible from the launch camera
+  // even while the rest of the seabed is culled above the waves.
+  for (const mesh of scenery) {
+    mesh.geometry.computeBoundingBox()
+    if (mesh.geometry.boundingBox!.max.y > 0) scene.add(mesh)
+  }
   const wildlife = createWildlife(ocean.submerged, id => wetMaterial(ocean.uniforms, id))
   const found = loadFinds()
   const journal = createJournal(found)
@@ -205,7 +214,7 @@ function start() {
     ocean.update(time, camera, sim.currentSpeed)
     wildlife.update(launch.active ? launch.diveTime : sim.time, camera.position)
     for (const mesh of scenery)
-      mesh.visible = mesh.geometry.boundingSphere!.distanceToPoint(camera.position) < 30
+      mesh.visible = mesh.geometry.boundingSphere!.distanceToPoint(camera.position) < (mesh.parent === scene && camera.position.y > -2.6 ? 95 : 30)
     if (onboard && !launch.active && sim.time >= nextSurvey) {
       chart.sample(sim.position)
       observe(camera, wildlife.animals, scenery)

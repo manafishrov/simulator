@@ -16,6 +16,8 @@ const valleys = [
     [-48,64,54,76],[19,88,40,55],[46,142,34,74],[56,196,57,94],[123,298,93,88]],
   [[-370,82,81,91],[-266,33,65,93],[-224,24,54,96],[-182,39,39,81],
     [-133,23,28,55],[-99,31,32,51],[-75,23,38,63]],
+  [[-280,-276,59,85],[-220,-183,52,69],[-185,-141,48,63],[-143,-114,35,57],
+    [-106,-56,28,56],[-90,-39,24,47],[-55,-24,31,47]],
   [[-218,30,28,67],[-201,-26,21,39],[-217,-65,11,19]],
   [[-45,67,26,56],[-103,89,20,32],[-120,128,12,12]],
   [[-20,-110,31,55],[17,-85,18,37],[39,-83,14,26],[64,-58,12,24],[74,-46,9,21]],
@@ -72,20 +74,47 @@ function bed(x: number, z: number) {
   const cut = valleyFloor(x,z,shelfFloor)
   // A shallow spit separates the kelp channel from the aircraft shelf.
   const spit = smooth((z+41)/24) * smooth((x+30)/23) * smooth((37-x)/18) * smooth((32-z)/25)
-  return Math.min(-6.1, cut + sand + spit*(shelfFloor-cut))
+  let bottom = cut + spit*(shelfFloor-cut)
+  // Long shoals run past the grounded wrecks. Leave the adjacent deep
+  // channels intact, including the steep bank east of the village.
+  const bankAt = (a:number,b:number,w:number,d:number,y:number) => {
+    const weight = smooth(1.36-((x-a)/w)**2-((z-b)/d)**2)
+    bottom += weight*(y-bottom)
+  }
+  if (z>70) {
+    bankAt(-9,166,27,46,-10.35)
+    bankAt(-85,134,43,29,-5.7)
+  }
+  if (x < -50) {
+    bankAt(-174,-31,24,43,-6.2)
+    bankAt(-91,-126,27,34,-7.8)
+  }
+  // The two sinkholes share a drowned lower gallery. A pile of roof
+  // collapse rises from the floor of the larger shaft.
+  if (x>27 && x<107 && z>-32 && z<22) {
+    const rift = (a:number,b:number,w:number,d:number) =>
+      smooth(1.34-((x-a)/w)**2-((z-b)/d)**2+.09*relief(x*.24,z*.21))
+    const pit = rift(80,-5,15,15)
+    const fossil = rift(57,-4,11,10)
+    const passage = rift(68,-5,23,7)
+    bottom += Math.min(0,(-51-bottom)*pit,(-46-bottom)*fossil,(-39-bottom)*passage)
+    bottom += 20*rift(83,-4,5.5,4.8)
+  }
+  return Math.min(-6.1, bottom + sand)
 }
 
 const sites = [
-  { id: 'kystbas', x: 3.8, z: -16.4, yaw: -.86, list: -.13, length: 15.21, beam: 5.15, range: 10 },
+  { id: 'kystbas', x: -24, z: -20, yaw: -.86, list: -.13, length: 15.21, beam: 5.15, range: 10 },
   { id: 'kraft', x: -99, z: -49, yaw: 1.1, list: .24, length: 14.27, beam: 3.95, range: 9 },
   { id: 'sunderland', x: -6, z: -55, yaw: -.18, list: -.039, length: 26.01, beam: 34.39, range: 20 },
   { id: 'kyrenia', x: 73, z: 103, yaw: .63, list: .04, length: 14, beam: 4.2, range: 9 },
   { id: 'ishpeming', x: -173, z: -26, yaw: .41, list: -.03, length: 47.85, beam: 7.92, range: 26 },
-  { id: 'alpena', x: -17, z: -208, yaw: 1.24, list: .13, length: 21.8, beam: 5.18, range: 13 },
+  { id: 'alpena', x: -65, z: 119, yaw: 1.24, list: .13, length: 21.8, beam: 5.18, range: 13 },
   { id: 'marine', x: -93, z: 146, yaw: -.88, list: -.04, length: 31, beam: 8.53, range: 18 },
-  { id: 'uluburun', x: 40, z: -10, yaw: -.27, list: .02, length: 5, beam: 3.6, range: 3.5 },
-  { id: 'whale', x: 84, z: 15, yaw: 1.36, list: -.06, length: 12, beam: 3, range: 7 },
-  { id: 'vents', x: 63, z: -24, yaw: .12, list: 0, length: 5, beam: 4, range: 4 },
+  { id: 'uluburun', x: 140, z: 56, yaw: -.27, list: .12, length: 5, beam: 3.6, range: 3.5 },
+  { id: 'whale', x: -17, z: -208, yaw: 1.36, list: -.06, length: 12, beam: 3, range: 7 },
+  { id: 'vents', x: 30, z: -178, yaw: .12, list: 0, length: 5, beam: 4, range: 4 },
+  { id: 'fossil', x: 57, z: -4, yaw: -.9, list: .04, length: 5, beam: 4, range: 3.8 },
   { id: 'locomotives', x: -178, z: 75, yaw: -.76, list: -.04, length: 8, beam: 7, range: 6 },
   { id: 'aquarius', x: 81, z: -95, yaw: 1.12, list: 0, length: 14, beam: 7, range: 8 },
   { id: 'curon', x: -6, z: 166, yaw: .33, list: 0, length: 10, beam: 10, range: 7 },
@@ -133,9 +162,11 @@ export function floorAt(x: number, z: number) {
 // Keep their locations independent of where a dive begins.
 export const surveyLines = [
   { top: [-13,-3.3,-189], base: [-14,-199] },
-  { top: [-2,-7.8,-33], base: [-3,-40] },
+  { top: [-18,-5,-14], base: [-21,-17] },
+  { top: [-92,-4,-43], base: [-95,-46] },
   { top: [-217,-3,16], base: [-221,20] },
-  { top: [81,-1.46,-95], base: [81,-95], height: 4.45 },
+  { top: [34,-6,-169], base: [33,-174] },
+  { top: [133,-4,50], base: [137,53] },
   { top: [69,-4,94], base: [70,99] },
   { top: [44,-4,179], base: [45,177] },
   { top: [-178,-3.8,-124], base: [-179,-126] },
@@ -174,14 +205,15 @@ const passages = [
   [39,-5, 55,-23, 5.6], [56,-24, 69,-25, 12],
   [39,-4, 53,16, 5.4], [53,16, 63,18, 12],
   [65,17, 82,-5, 5.8], [68,-24, 81,-5, 6.4],
-  [80,-5, 84,-5, 12], [83,-6, 103,-9, 4.7], [104,-9, 106,-9, 11],
+  [54,-4, 59,-4, 8.8], [58,-4, 80,-5, 5.6],
+  [80,-5, 84,-5, 13.5], [83,-6, 103,-9, 4.7], [104,-9, 106,-9, 11],
   [68,14, 83,16, 4.6], [81,15, 89,15, 10], [89,15, 104,-8, 5.6],
   [79,-36, 73,-43, 5.3], [73,-43, 68,-53, 4.7],
   [58,19, 55,29, 5.5], [55,29, 45,42, 5.1],
   [105,-9, 115,-6, 5.3], [115,-6, 126,1, 4.6],
   [62,-26, 80,-36, 4.7], [80,-36, 94,-34, 8.5], [94,-34, 105,-10, 4.6],
 ]
-export const skylights = [[87,16,2.4],[86,-35,2.1],[38,-8,2.6], [56,17,3.8], [64,14,1.6], [104,-10,3.2]]
+export const skylights = [[25,-6,1.7],[49,-10,2.2],[58,-27,2.8],[76,-8,3.9],[87,16,2.4],[86,-35,2.1],[38,-8,2.6], [56,17,3.8], [64,14,1.6], [104,-10,3.2]]
 export const headland = { x: 14, z: -50, width: 110, depth: 90, step: .5 }
 const { x: west, z: north, width, depth, step } = headland
 export const columns = width / step + 1, rows = depth / step + 1
@@ -206,7 +238,10 @@ for (let j = 0; j < rows; j++) {
     const top = -2.35 + .87*relief(.082*x,.11*z) + .53*relief(.23*x,.21*z) + .18*rough
     const flare = 1-smooth(edge/11)
     const wall = smooth((span + 1.6 + rough + 3.8*flare) / (4.3+1.8*flare))
-    const arch = -4.35 + rough*.82 + flare*1.4
+    // A hanging stone sill conceals the fossil chamber until the pilot
+    // descends through the mist and looks back under the limestone.
+    const sill = smooth((x-58)/6)*smooth((73-x)/6)*smooth((8-Math.abs(z+5))/3)
+    const arch = -4.35 + rough*.82 + flare*1.4 - 28*sill
     const roof = floor - 2 + wall * (arch - floor + 2)
     // Taper the solid limestone into scalloped spurs around the passages.
     // The four mouths run out into open gullies through this same field.
@@ -230,7 +265,7 @@ for (let j = 0; j < rows; j++) {
 // into the collision field so the tether and the light see the same shape.
 export const folds: number[][] = []
 const calcite = randomSequence(1597)
-for (const [x,z,spread,length] of [[86,-35,9,7],[57,16,10,3.4],[84,15,9,4],[39,-6,10,2.6],[102,-10,10,3.7]]) {
+for (const [x,z,spread,length] of [[86,-35,9,7],[57,16,10,3.4],[84,15,9,4],[39,-6,10,2.6],[102,-10,10,3.7],[82,-5,12,10],[57,-4,8,8],[63,-24,11,9]]) {
   for (let cluster=0;cluster<38;cluster++) {
     const angle=calcite()*6.28, d=spread*(.46+.54*calcite())
     const u=Math.round((x-west+Math.cos(angle)*d)/step)
@@ -286,8 +321,8 @@ function makeReef() {
   const random = randomSequence(4607)
   // Columns, scree, and broken spurs divide the galleries.
   for (const [x,z,h,r] of [[34,1,12,2.4],[44,-12,13,1.9],[60,-29,21,2.6],
-    [67,-20,20,2.4],[59,22,15,1.7],[54,10,11,1.8],[80,-11,14,2.5],
-    [84,0,16,3.2],[100,-14,12,1.7],[108,-5,15,2]]) {
+    [67,-20,20,2.4],[59,22,15,1.7],[54,10,11,1.8],[85,-12,24,2.5],
+    [88,1,17,2.3],[100,-14,12,1.7],[108,-5,15,2]]) {
     reef.push(outcrop(x,z,r,Math.min(h,(-floorAt(x,z)-1.45)/1.14),r*1.2))
   }
   for (let i=0; i<180; i++) {
@@ -296,6 +331,15 @@ function makeReef() {
     if (gap < 1 || gap > 9 || nearWreck(x,z)) continue
     const r = .45 + random()*1.8
     reef.push(outcrop(x,z,r,r*(.5+random()),r*1.3))
+  }
+  // Broken calcite lies along both edges of the low crossing. It catches
+  // the vehicle lights before the far side of the arch comes into view.
+  const talus = randomSequence(435)
+  for (let i=0; i<74; i++) {
+    const x=51+talus()*23, z=-5+(i%2 ? -1 : 1)*(1.73+3.59*talus())
+    const size=.17+.94*talus()**2
+    const height=size*(.4+talus())
+    if (!nearWreck(x,z)) reef.push(outcrop(x,z,size,height,size*.8))
   }
   // Reef walls at the canyon edge frame a clear approach to the rail wreck.
   for (const [x,z,r,h] of [[-181.9,84,2.55,5.3],[-174,84.4,2.22,2.61],[-183,80,2.2,4.12],
@@ -327,6 +371,18 @@ function makeReef() {
       const d=r*(.56+.66*random()), f=r*(random()-.5)
       const scale=r*(.09+.29*random())
       reef.push(outcrop(a-u*d+v*f,b-v*d-u*f,scale,scale*(.3+.43*random()),scale*(.55+.69*random())))
+    }
+  }
+  // Erosion leaves broken ledges around the roof openings. Embed each
+  // slab in the lip and keep the middle of every shaft navigable.
+  for (const [cx,cz,r] of skylights) {
+    const n = Math.ceil(6.28*r/.66)
+    for (let i=0;i<n;i++) {
+      const a = (i+random()*.42)*2*Math.PI/n, d = r+.14+random()*.41
+      const x = cx+d*Math.sin(a), z = cz+d*Math.cos(a)
+      const y = heightAt(crown,x,z)-.22
+      const size = .47+.39*random()
+      reef.push({x,y,z,rx:size,ry:size*(.51+.57*random()),rz:size*.92,flipped:random()<.5})
     }
   }
   return reef
