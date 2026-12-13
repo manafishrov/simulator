@@ -52,6 +52,31 @@ function underwater(material: THREE.MeshStandardMaterial, water: WaterUniforms) 
   }
 }
 
+// Repeated fittings in the CAD export share geometry and material. Batch
+// them in model space while preserving the eight independently moving hubs.
+function batchFittings(model: THREE.Group, rotors: THREE.Object3D[]) {
+  const groups = new Map<string, THREE.Mesh[]>()
+  model.updateMatrixWorld()
+  model.traverse(node => {
+    if (!(node instanceof THREE.Mesh) || node.material.transparent) return
+    for (let parent=node.parent; parent; parent=parent.parent) if (rotors.includes(parent)) return
+    const key = node.geometry.uuid + node.material.uuid
+    const batch = groups.get(key)
+    if (batch) batch.push(node)
+    else groups.set(key,[node])
+  })
+  const inverse = model.matrixWorld.clone().invert()
+  for (const group of groups.values()) {
+    if (group.length < 2) continue
+    const mesh = new THREE.InstancedMesh(group[0].geometry, group[0].material, group.length)
+    group.forEach((part,i) => {
+      mesh.setMatrixAt(i, new THREE.Matrix4().multiplyMatrices(inverse,part.matrixWorld))
+      part.visible = false
+    })
+    model.add(mesh)
+  }
+}
+
 export async function loadVehicle(scene: THREE.Scene, water: WaterUniforms) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const { scene: model } = await loader.loadAsync('/manafish.glb')
@@ -70,6 +95,7 @@ export async function loadVehicle(scene: THREE.Scene, water: WaterUniforms) {
     }
   })
   const rotors = rotorNames.map(name => model.getObjectByName('thruster_' + name + '_rotor')!)
+  batchFittings(model,rotors)
   addFitting(model)
   scene.add(model)
   return (sim: Simulation, dt: number, pilot: boolean) => {

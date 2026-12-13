@@ -75,7 +75,7 @@
 #edit { width: 100%; text-align: left; }
 
 /* Simulator-only controls are kept outside the app's camera grid. */
-#toolbar, #resume, #hud dialog {
+#toolbar, #hud dialog {
   position: absolute;
   border-radius: 6px;
   color: inherit;
@@ -87,8 +87,6 @@
 .actions { display: flex; }
 #scene-actions, #tools { flex-direction: row-reverse; }
 #tools { order: 2; }
-#extras { order: 1; }
-#toolbar #extras span { display: none; }
 #toolbar #scene-actions button { padding-inline: 8px; font-size: 11px; }
 #toolbar #scene-actions svg { width: 14px; height: 14px; }
 .instruments-off .overlay-cell:not([data-widget-id=recording]) { display: none; }
@@ -107,15 +105,12 @@
   #toolbar #scene-actions span { display: none; }
   #toolbar #scene-actions svg { width: 18px; height: 18px; }
   #toolbar #tools { left: max(calc(var(--safe-left) + 8px), var(--corner-clearance)); right: auto; }
-  #extras { gap: 8px; }
-  #extras button { flex: 1; border: 1px solid var(--scene-line); }
-  #music[aria-pressed=true] { color: var(--instrument-engaged); }
 }
 @media (pointer: coarse) and (orientation: landscape) {
   #toolbar #tools { left: auto; right: var(--right); border-radius: 6px 6px 0 0; }
   #toolbar #scene-actions { top: calc(var(--top) + var(--hit)); border-radius: 0 0 6px 6px; }
 }
-#toolbar button, #hud dialog button, #hud #resume {
+#toolbar button, #hud dialog button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -126,17 +121,8 @@
   font-weight: 500;
 }
 #toolbar button:hover, #hud dialog button:hover { background: #ffffff1a; }
-#toolbar button svg, #hud dialog button svg, #hud #resume svg { width: 18px; height: 18px; }
+#toolbar button svg, #hud dialog button svg { width: 18px; height: 18px; }
 #record svg { width: 14px; height: 14px; fill: currentColor; color: var(--instrument-critical); }
-#hud #resume {
-  top: 50%;
-  left: 50%;
-  height: 48px;
-  padding: 0 20px;
-  transform: translate(-50%, -50%);
-  background: var(--instrument);
-}
-#hud #resume:hover { background: var(--scene-background); }
 #hud .options-row { display: flex; gap: 8px; margin-block: 14px; }
 #hud .options-row button {
   flex: 1;
@@ -186,11 +172,10 @@
 #hud dialog p { margin: 15px 0 0; color: var(--scene-muted); line-height: 1.45; }
 #hud dialog p b { font-weight: 600; margin-right: 4px; color: white; }
 #hud #options, #hud #editor { width: min(310px, 100vw - 24px); }
-#hud #options { margin: 0; inset: calc(var(--top) + var(--hit) + 8px) var(--right) auto auto; max-height: calc(100dvh - var(--top) - var(--hit) - 20px); }
-#hud #layouts::backdrop, #hud #options::backdrop, #hud #editor::backdrop { background: transparent; }
+#hud #layouts::backdrop, #hud #editor::backdrop { background: transparent; }
 #hud #options p { margin: 3px 0 15px; }
 #hud input { margin: 9px 0 0; width: 100%; accent-color: #88d9ff; }
-#hud #gamepad {
+#hud select {
   width: 100%;
   margin: 6px 0 14px;
   padding: 6px;
@@ -199,8 +184,7 @@
   border-radius: 4px;
 }
 #hud input[type=range] { cursor: pointer; height: 24px; }
-#hud #reset, #hud footer button { border: 1px solid var(--scene-line); padding-inline: 13px; }
-#hud #options :is(#reset, #replay) { padding-inline: 5px; white-space: nowrap; }
+#hud footer button { border: 1px solid var(--scene-line); padding-inline: 13px; }
 #hud footer { margin-top: 14px; }
 #hud #confirm { margin-left: auto; color: var(--scene-background); background: white; }
 
@@ -240,3 +224,28 @@
 #hud #preset label, #hud #instruments { justify-content: flex-start; min-height: var(--hit); cursor: pointer; }
 #hud #preset input { width: auto; margin: 0 8px 0 0; accent-color: var(--scene-foreground); }
 #hud #instruments { width: 100%; border-top: 1px solid var(--scene-line); padding-inline: 6px; font-weight: 400; }
+
+/* Modal dialogs remain accessible while the launch menu is open. */
+#hud :is(#options,#guide,#journal)[open] {
+  visibility: visible;
+  background: #071f2bf7;
+  border-color: #a9eaff35;
+  border-radius: 12px;
+  padding: 24px;
+  --instrument-engaged: #ffc16c;
+}
+#hud :is(#options,#guide,#journal)::backdrop { background: #00111da6; }
+#hud #options { width: min(380px, 100vw - 24px); }
+#hud #journal { width: min(940px, 100vw - 24px); }
+#journal .journal-body { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+#journal canvas { width: 100%; max-height: 58dvh; object-fit: contain; border-radius: 6px; }
+#hud #journal p { font-size: 13px; margin: 5px 0 8px; }
+#journal ul { list-style: none; margin: 12px 0 0; padding: 0; max-height: min(52vh, 445px); overflow: auto; }
+#journal li { display: flex; gap: 10px; padding: 12px 5px 12px 0; border-top: 1px solid #97cedc2e; color: #b7d0d9; }
+#journal li.logged { color: #fff; }
+#journal .logged span, #journal a, .notice a { color: #7decda; }
+#journal output { color: #ffc16c; }
+@media (max-width: 690px) {
+  #journal .journal-body { display: flex; flex-direction: column; }
+  #journal ul { max-height: none; }
+}

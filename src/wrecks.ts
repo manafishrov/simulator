@@ -202,19 +202,173 @@ function sunderland(site: typeof wrecks[number]) {
   return m
 }
 
-export function createWrecks(scene: T.Scene, material: T.Material, contacts: WreckContacts, airframe = material) {
+// Broken frames, ceiling planks and keelson. Boatbuilders used closely spaced
+// double ribs on the schooner, and a much lighter frame on the merchantman.
+function timbers(site: typeof wrecks[number]) {
+  const m = new Yard(), rng = randomSequence(883)
+  const { length, beam, id } = site
+  const inverted = id === 'alpena'
+  const frames = Math.floor(length/.63)
+  const frame = (i: number, t: number): Point => {
+    const u = 2*i/frames-1, w = Math.sqrt(Math.max(0,1-u*u))
+    const y = (inverted ? 2.65*(1-t*t) : 1.92*t**4)*w
+    return [beam*.5*t*w, .48+y, u*length*.5]
+  }
+  for (let i=0; i<frames; i++) {
+    for (let k=-8; k<8; k++) {
+      const a=k/8, b=a+.117
+      const exposed = inverted ? i<6 && Math.abs(k)<5 : Math.abs(k)>4
+      if (exposed || rng() < (inverted ? .06 : .17)) continue
+      m.panel(frame(i,a),frame(i,b),frame(i+1,b),frame(i+1,a),rng()>.55 ? timber : 0x53392a)
+    }
+    for (const side of [-1,1]) {
+      const end = rng()>.19 ? 4 : 3
+      for (let k=0; k<end; k++) {
+        m.rod(0x634331,frame(i,side*k/4),frame(i,side*(k+1)/4),.09,true)
+      }
+    }
+  }
+  if (inverted) {
+    m.rod(iron,[0,1.46,-10.9],[0,1.46,-4],.16,true)
+    for (let j=0;j<4;j++) {
+      const a = j*Math.PI/2+.46
+      m.part(new T.SphereGeometry(1,10,6).scale(.29,.72,.065).rotateY(.56).rotateZ(-a),
+        0x867449,[.66*Math.sin(a),1.46+.66*Math.cos(a),-9.7],true)
+    }
+  } else {
+    m.box(timber,0,.61,0,.43,.48,length*.95,true)
+    if (id==='ishpeming') {
+      for (const s of [-1,1]) m.box(0x634028,.24*s,1.36,0,.18,1.88,9.75,true)
+      for (const z of [-15,-7,12]) m.box(0x462f20,0,.88,z,1.25,.36,1.38,true)
+      for (let i=0;i<9;i++) m.box(iron,0,2.32,i-4,.68,.08,.09)
+    }
+  }
+  return m
+}
+
+function cargo(site: typeof wrecks[number]) {
+  const m = site.id==='kyrenia' ? timbers(site) : new Yard()
+  const rng = randomSequence(734)
+  if (site.id==='kyrenia') {
+    const pottery = new T.LatheGeometry([[0,0],[.06,.09],[.21,.45],[.22,.53],[.09,.65],[.08,.79],
+      [.11,.8],[.11,.84],[.063,.84],[.05,.68],[0,.6]].map(([x,y])=>new T.Vector2(x,y)),10)
+    for (let i=0; i<98; i++) {
+      const x=(i%7-3)*.45, z=(Math.floor(i/7)-7)*.52
+      const y = .68+.23*rng()+.43*(1-Math.abs(x)/1.5)
+      const tilt = rng()-.5
+      const clay = [0xbc6638,0xd09c67,0x90502c][i%3]
+      m.part(pottery.clone().rotateZ(tilt),clay,[x,y,z])
+      for (const s of [-1,1]) {
+        const handle = new T.TorusGeometry(.1,.022,4,8).scale(.83,1.43,1).translate(s*.139,.65,0)
+        m.part(handle.rotateZ(tilt),clay,[x,y,z])
+      }
+    }
+    m.box(0x713620,0,1.02,0,3,.76,7,true)
+  } else {
+    // The four flared corners of an oxhide ingot.
+    const outline = new T.Shape()
+    outline.moveTo(-.34,-.25)
+    for (const [x,z] of [[0,-.17],[.34,-.25],[.26,0],[.34,.25],[0,.17],[-.34,.25],[-.26,0]]) outline.lineTo(x,z)
+    const ingot = new T.ExtrudeGeometry(outline,{depth:.08,bevelEnabled:false}).rotateX(-Math.PI/2)
+    for (let i=0;i<25;i++) {
+      const x=(i%5-2)*.71, z=(Math.floor(i/5)-2)*.58
+      for (let j=0; j<3+rng()*5; j++) {
+        m.part(ingot.clone().rotateY(rng()*.27),j%2 ? 0x559785 : 0x84553a,[x,.31+j*.092,z],true)
+      }
+    }
+  }
+  return m
+}
+
+function steamer() {
+  const m = new Yard()
+  for (let i=-14; i<=14; i++) m.box(timber,0,.41,i,7.5-.018*i*i,.31,.35,true)
+  for (const s of [-1,1]) {
+    m.box(iron,s*1.2,.71,0,.31,.37,28,true)
+    m.rod(oxide,[s*1.21,1.82,-3],[s*1.21,1.82,2.8],1.14,true)
+    for (const z of [-2.8,-.8,1.2,2.8]) m.rod(iron,[s*1.21,1.82,z],[s*1.21,1.82,z+.1],1.18)
+    for (let j=0;j<19;j++) {
+      const a = j*2.4, r = .2+.16*Math.sqrt(j)
+      const x = s*1.21+r*Math.cos(a), y = 1.82+r*Math.sin(a)
+      m.rod(dark,[x,y,2.9],[x,y,2.94],.104)
+    }
+    // Only part of one paddle rim remains above the sediment.
+    for (let j=0; j<10; j++) {
+      const a = -.92+j*.31
+      const point = (a:number):Point => [4.2+s*.62,1.27+Math.cos(a)*2.74,5+Math.sin(a)*2.74]
+      m.rod(iron,[4.2+s*.62,1.27,5],point(a),.069,true)
+      m.rod(oxide,point(a),point(a+.31),.081,true)
+      const [,y,z]=point(a)
+      if (s===1 && j%3) m.part(new T.BoxGeometry(1.38,.11,.42).rotateX(a),timber,[4.2,y,z])
+    }
+  }
+  m.rod(iron,[-3,1.27,5],[5,1.27,5],.19,true)
+  return m
+}
+
+function skeleton() {
+  const m = new Yard(), bone = 0xe5d8b1
+  for (let i=0;i<37;i++) {
+    const t=i/37, x=.42*Math.sin(5*(t-.35)), z=2.94-i*.233
+    const r=.216-.128*t, y=.365+.036*Math.sin(i*.53)
+    m.rod(bone,[x,y,z],[x,y,z+.195],r,true)
+    m.rod(bone,[x,y,z],[x,y+.2+2*r,z-.12],r*.38)
+    if (i>=15) continue
+    for (const s of [-1,1]) {
+      const arc = (a:number):Point => [x+s*Math.sin(a)*(1.43-.046*i),y+(1-Math.cos(a))*(.63+s*.16+.08*Math.sin(i)),z-a*.13]
+      for (let j=0;j<8;j++) m.rod(bone,arc(j*.33),arc(j*.33+.33),.05,true)
+    }
+  }
+  m.part(new T.SphereGeometry(1,10,6).scale(.88,.59,.84),bone,[0,.81,3.82],true)
+  for (const s of [-1,1]) {
+    m.rod(bone,[s*.68,.85,3.77],[.09*s,.54,6.45],.159,true)
+    m.rod(bone,[s*.79,.42,3.56],[s*1.01,.47,4.96],.105)
+    m.rod(bone,[s*1.01,.47,4.96],[.14*s,.48,6.44],.094)
+  }
+  return m
+}
+
+function chimneys() {
+  const m = new Yard(), rng = randomSequence(667)
+  for (let i=0; i<39; i++) {
+    const a = i*2.4, r = .39*Math.sqrt(i)
+    const height = i ? (.52+rng())*(4-r) : 6.7
+    const shape = new T.CylinderGeometry(.093,.34+rng()*.17,height,8,9,false)
+    const p = shape.getAttribute('position')
+    for (let j=0; j<p.count; j++) {
+      const y = p.getY(j), noise = 1+.21*Math.sin(11*y+i)+.11*Math.sin(p.getZ(j)*42+y)
+      p.setXYZ(j,p.getX(j)*noise+.14*Math.cos(y+i),y,p.getZ(j)*noise+.074*Math.sin(y*3))
+    }
+    m.part(shape,i%3 ? 0xe2d7b9 : 0xb89969,[r*Math.sin(a),height/2+.25,r*Math.cos(a)],true)
+  }
+  return m
+}
+
+function build(site: typeof wrecks[number]) {
+  switch(site.id) {
+    case 'sunderland': return sunderland(site)
+    case 'kystbas': case 'kraft': return ship(site,site.id==='kraft')
+    case 'alpena': case 'ishpeming': return timbers(site)
+    case 'uluburun': case 'kyrenia': return cargo(site)
+    case 'marine': return steamer()
+    case 'whale': return skeleton()
+    case 'vents': return chimneys()
+  }
+}
+
+export function createWrecks(scene: T.Object3D, material: T.Material, contacts: WreckContacts, airframe = material) {
   const rng = randomSequence(122)
-  return wrecks.map((site,i) => {
-    const yard = i===2 ? sunderland(site) : ship(site,i===1)
+  return wrecks.map(site => {
+    const yard = build(site)
     // Small encrustations follow the skin, clustered along seams and rails.
     const count = yard.solid.length/3
-    for (let j=0; j<280; j++) {
+    for (let j=0; j<(site.length > 10 ? 165 : 18); j++) {
       const k = 3*Math.floor(rng()*count)
       const r = .025+rng()*.078
       yard.part(new T.IcosahedronGeometry(r,0),j%3 ? 0x80694a : 0xc5ad87,
         [yard.solid[k]+rng()*.18-.09,yard.solid[k+1]+rng()*.18-.09,yard.solid[k+2]+rng()*.18-.09])
     }
-    const mesh = new T.Mesh(yard.finish(site,contacts),i===2 ? airframe : material)
+    const mesh = new T.Mesh(yard.finish(site,contacts),['sunderland','vents','whale','kyrenia','uluburun'].includes(site.id) ? airframe : material)
     mesh.geometry.computeBoundingSphere()
     mesh.name = site.name
     scene.add(mesh)

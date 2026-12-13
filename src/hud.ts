@@ -1,7 +1,7 @@
 import '@fontsource-variable/geist'
 import {
-  ArrowUp, Circle, createElement, Flashlight, Keyboard, Layers, Pause, Play, RotateCcw, Square,
-  Settings, SwitchCamera, Volume2, VolumeX, X, type IconNode,
+  ArrowUp, Circle, createElement, Flashlight, Keyboard, Layers, Pause, Square,
+  BookOpen, Settings, SwitchCamera, Volume2, VolumeX, X, type IconNode,
 } from 'lucide'
 import { directionVector, movementKeys } from './input'
 import type { Simulation } from './physics'
@@ -54,34 +54,44 @@ function layout() {
     <div class="touch-controls">${cluster('move')}${cluster('turn')}</div>
     <div id="toolbar">
       <div class="actions" id="tools">
-        ${button('settings', 'Simulation settings', icon(Settings))}
         ${button('pause', 'Pause (Esc)', icon(Pause))}
       </div>
       <div class="actions" id="scene-actions">
         ${button('record', 'Start recording (R)', icon(Circle), 'Record')}
         ${button('layers', 'View options', icon(Layers), 'View')}
       </div>
-      <div class="actions" id="extras">
-        ${button('music', 'Mute music (M)', icon(Volume2), 'Music')}
-        ${button('help', 'Controls (H)', icon(Keyboard), 'Controls')}
-      </div>
     </div>
+    <nav id="extras">
+      ${button('log', 'Achievements', icon(BookOpen), 'Achievements <output id="finds"></output>')}
+      ${button('settings', 'Simulation settings', icon(Settings), 'Settings')}
+      ${button('help', 'Controls (H)', icon(Keyboard), 'Controls')}
+      ${button('music', 'Mute music (M)', icon(Volume2), 'Music')}
+    </nav>
+    ${sheet('journal', 'Achievements', `
+      <div class="journal-body">
+        <div><canvas width="640" height="800" aria-label="Seabed chart with launch points and logged discoveries"></canvas>
+        <p>North up · 50 m grid<br>Amber marks launch points. Green marks discoveries. White marks your paused position.</p>
+        <p>Relief from <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen Terrain Tiles</a> · NOAA ETOPO1</p></div>
+        <div><strong>Survey log &nbsp; <output></output></strong>
+        <p>Centre a find in the pilot camera within 7 m, or enter a natural landmark. Bearings are measured clockwise from north.</p>
+        <ul></ul></div>
+      </div>`)}
     ${sheet('layouts', 'View', `
       <fieldset id="preset"><legend>Overlay layout</legend>
         <label><input type="radio" name="layout" value="piloting" checked>Piloting</label>
         <label><input type="radio" name="layout" value="viewing">Viewing</label>
       </fieldset>
       <button type="button" id="instruments" aria-pressed="true">Hide instruments</button>`)}
-    ${button('resume', 'Resume simulation', icon(Play), 'Resume')}
     ${sheet('guide', 'Controls', `
       <dl>${shortcuts.map(([label, keys]) =>
         `<div><dt>${label}</dt><dd>${keys.split(' ').map(key => `<kbd>${key}</kbd>`).join('')}</dd></div>`
       ).join('')}</dl>
-      <p><b>Trondheimsfjorden</b> Follow the seabed north to survey the wrecks. Centre one in the onboard camera from within 7 m to log it. Look for a break in the eastern reef.</p>
+      <p><b>Kelp channel</b> Follow the seabed north to survey the wrecks. Centre one in the onboard camera from within 7 m to log it. Look for a break in the eastern reef.</p>
       <p><b>Chase camera</b> Drag to orbit, scroll to zoom and double-click to center.</p>
       <p><b>Gamepad</b> Select a controller in Settings. Move with the left stick and turn with the right. Use LT to dive, RT to rise and the bumpers to roll.</p>`)}
     ${sheet('options', 'Simulation', `
-      <div id="touch-extras"></div>
+      <label for="graphics">Rendering</label>
+      <select id="graphics"><option value="auto">Automatic</option><option value="speed">Performance</option><option value="full">Full resolution</option></select>
       <div class="options-row">${button('view', 'Switch camera (C)', icon(SwitchCamera), 'Pilot')}
         ${button('light', 'Lights (F)', icon(Flashlight), 'Lights')}</div>
       <label for="gamepad">Gamepad</label>
@@ -92,12 +102,9 @@ function layout() {
         <div><dt>Local current ${icon(ArrowUp)}</dt><dd><span id="flow"></span> m/s</dd></div>
         <div><dt>Speed</dt><dd><span id="speed"></span> m/s</dd></div>
         <div><dt>Tether</dt><dd><span id="payout"></span> m</dd></div>
-        <div><dt>Wrecks surveyed</dt><dd id="finds">0 / 3</dd></div>
         <div><dt>Tension</dt><dd><span id="load"></span> N</dd></div>
       </dl>
-      <p>RPM, power and temperatures are simulated estimates.</p>
-      <div class="options-row">${button('reset', 'Reset dive', icon(RotateCcw), 'Reset dive')}
-        ${button('replay', 'Replay launch', icon(Play), 'Replay launch')}</div>`)}
+      <p>RPM, power and temperatures are simulated estimates.</p>`)}
     ${sheet('editor', 'Depth hold', `
       <form>
         <div class="depth-input">
@@ -212,15 +219,9 @@ export function createHud(sim: Simulation, media: MediaControls) {
   const options = get<HTMLDialogElement>('#options')
   const guide = get<HTMLDialogElement>('#guide')
   const layouts = get<HTMLDialogElement>('#layouts')
-  const touch = matchMedia('(pointer: coarse)')
-  function arrangeTools() {
-    get(touch.matches ? '#touch-extras' : '#toolbar').append(get('#extras'))
-  }
-  arrangeTools()
-  touch.addEventListener('change', arrangeTools)
+  const journal = get<HTMLDialogElement>('#journal')
   const current = get<HTMLInputElement>('#current')
   const pause = get('#pause')
-  const resume = get('#resume')
   const camera = get('#view span')
   const flowArrow = get<SVGElement>('#conditions svg')
   const music = get('#music')
@@ -251,7 +252,7 @@ export function createHud(sim: Simulation, media: MediaControls) {
     input.clear()
     dialog.showModal()
   }
-  for (const dialog of [options, editor, guide, layouts]) {
+  for (const dialog of [options, editor, guide, layouts, journal]) {
     get('#' + dialog.id + '-close').onclick = () => dialog.close()
     dialog.onclick = e => {
       if (e.target !== dialog) return
@@ -263,14 +264,12 @@ export function createHud(sim: Simulation, media: MediaControls) {
   function togglePause() {
     input.clear()
     paused = !paused
-    setButton(pause, paused ? 'Resume (Esc)' : 'Pause (Esc)', paused ? Play : Pause)
-    resume.hidden = !paused
+    hud.onPause(paused)
   }
-  resume.hidden = true
-  pause.onclick = resume.onclick = togglePause
+  pause.onclick = togglePause
   get('#layers').onclick = () => show(layouts)
   get('#help').onclick = () => {
-    options.close()
+    if (!root.hasAttribute('data-menu') && !paused) togglePause()
     show(guide)
   }
   record.onclick = () => media.toggleRecording()
@@ -289,22 +288,18 @@ export function createHud(sim: Simulation, media: MediaControls) {
   get('#settings').onclick = () => {
     input.refreshGamepads()
     current.value = String(sim.currentSpeed)
+    get('#view').hidden = !paused
+    get('#conditions').hidden = !paused
     show(options)
     setCurrent()
+    update()
   }
   function setCurrent() {
     sim.currentSpeed = current.valueAsNumber
     get('#nominal').textContent = sim.currentSpeed.toFixed(2) + ' m/s'
   }
   current.oninput = setCurrent
-  get('#reset').onclick = () => {
-    sim.reset()
-    hud.pilot = true
-    hud.resetVersion++
-    options.close()
-    if (paused) togglePause()
-  }
-  get('#light').onclick = () => { hud.lights = !hud.lights }
+  get('#light').onclick = () => { hud.lights = !hud.lights; pressed('light', hud.lights) }
   get('#stabilize').onclick = () => { sim.stabilized = !sim.stabilized }
   get('#hold').onclick = () => { sim.depthHold = !sim.depthHold }
   let lastSent = 0
@@ -389,6 +384,7 @@ export function createHud(sim: Simulation, media: MediaControls) {
     KeyF: 'light', KeyR: 'record', KeyM: 'music', KeyP: 'photo', Escape: 'pause',
   }
   window.addEventListener('keydown', e => {
+    if (root.hasAttribute('data-menu')) return
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) {
       input.keys.clear()
       stopRepeats()
@@ -455,8 +451,10 @@ export function createHud(sim: Simulation, media: MediaControls) {
       pilot = value
       camera.textContent = value ? 'Pilot' : 'Chase'
     },
-    lights: true, music: true, resetVersion: 0,
-    get paused() { return paused || guide.open },
+    lights: true, music: true,
+    onPause: (_paused: boolean) => {},
+    togglePause,
+    get paused() { return paused },
     axes: () => paused || guide.open || editor.open || options.open || layouts.open ? Array(8).fill(0) : input.axes(),
     update,
   }

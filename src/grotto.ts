@@ -1,8 +1,8 @@
 import * as T from 'three'
-import { ceiling, columns, crown, floorAt, headland, heightAt, randomSequence, rows, skylights } from './terrain.ts'
+import { folds, nearWreck, ceiling, columns, crown, floorAt, headland, heightAt, randomSequence, rows, skylights } from './terrain.ts'
 
 // Split the headland into tiles so only nearby rock faces reach the GPU.
-function cliffs(scene: T.Scene, material: T.Material) {
+function cliffs(scene: T.Object3D, material: T.Material) {
   const tiles: T.Mesh[] = []
   const stride = 32
   for (let v = 0; v < rows-1; v += stride) {
@@ -16,7 +16,8 @@ function cliffs(scene: T.Scene, material: T.Material) {
             const y = layer[k]
             p.push(headland.x+(u+i)*headland.step,y,headland.z+(v+j)*headland.step)
             const grain = .7+.27*Math.sin(y*6+.44*(i+u)+.29*(j+v))
-            colors.push(.17*grain,.16*grain,.13*grain)
+            const calcite = layer===ceiling && y > -11 && y < -5 ? .19 : 0
+            colors.push((.22+calcite)*grain,(.2+calcite)*grain,(.16+calcite*.78)*grain)
             if (i === w || j === h) continue
             const solid = (n: number) => crown[n] > ceiling[n]
             const top = layer === crown
@@ -41,12 +42,43 @@ function cliffs(scene: T.Scene, material: T.Material) {
   }
 }
 
+// Fluted calcite fringes on the larger ridges of the collision surface.
+// The ribs follow the taper of the underlying rock and stop above its tip.
+function flowstone(scene: T.Object3D, material: T.Material) {
+  const shape = new T.LatheGeometry([[.012,0],[.054,.12],[.074,.46],[.125,.71],[.23,.92],[.36,1]]
+    .map(([r,h])=>new T.Vector2(r,h)),8)
+  const p = shape.getAttribute('position')
+  const color = new T.Float32BufferAttribute(new Float32Array(p.count*3),3)
+  for (let i=0;i<p.count;i++) {
+    const tone=.66-.29*p.getY(i)
+    color.setXYZ(i,tone,tone*.86,tone*.64)
+  }
+  shape.setAttribute('color',color)
+  const fringe = new T.InstancedMesh(shape,material,folds.length*5)
+  const rng = randomSequence(6225), transform = new T.Matrix4()
+  let count=0
+  for (const [x,y,z,h] of folds) {
+    if (h<1) continue
+    for (let i=0;i<5;i++) {
+      const d=.14+rng()*.4, a=rng()*6.28
+      const length=h*(1-.63*d)*(.64+rng()*.33)
+      const radius=.38+.65*rng()
+      transform.makeScale(radius,length+.35,radius)
+      transform.setPosition(x+Math.sin(a)*d,y-length,z+Math.cos(a)*d)
+      fringe.setMatrixAt(count++,transform)
+    }
+  }
+  fringe.count=count
+  scene.add(fringe)
+  return (eye:T.Vector3) => { fringe.visible=eye.x>13 && eye.x<132 && eye.z>-58 && eye.z<46 && eye.y<0 }
+}
+
 // Cold-water sponge beds in the sheltered reaches. Each colony has its own
 // palette and size distribution, from low rust-coloured cups to tall ivory tubes.
-function sponges(scene: T.Scene) {
+function sponges(scene: T.Object3D) {
   const rng = randomSequence(482)
   const profile = [[0,0],[.08,0],[.067,.36],[.123,.6],[.112,.67],[.084,.65],[.069,.52],[0,.47]]
-  const shape = new T.LatheGeometry(profile.map(([x,y]) => new T.Vector2(x,y)),10)
+  const shape = new T.LatheGeometry(profile.map(([x,y]) => new T.Vector2(x,y)),7)
   const colors = new T.Float32BufferAttribute(new Float32Array(shape.attributes.position.count*3),3)
   for (let i = 0; i < colors.count; i++) {
     const t = i % profile.length
@@ -56,34 +88,37 @@ function sponges(scene: T.Scene) {
   shape.setAttribute('color',colors)
   const pose = new T.Object3D(), color = new T.Color()
   const beds: T.InstancedMesh[] = []
-  const material = new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  const material = new T.MeshLambertMaterial({vertexColors:true})
   for (const [x,z,spread,tint,size] of [[35,-4,8,0xcd7534,.71],[58,17,10,0xe19d53,1.08],
     [65,-24,10,0xd7ccaf,1.7],[82,-4,8,0x963c25,.94],[104,-9,8,0xe3c696,1.27]]) {
-    const bed = new T.InstancedMesh(shape,material,480)
+    const bed = new T.InstancedMesh(shape,material,240)
+    let count=0
     for (let i=0; i<40; i++) {
       const a = rng()*Math.PI*2, d = spread*Math.sqrt(rng())
-      for (let j=0; j<12; j++) {
+      for (let j=0; j<6; j++) {
         const px = x+d*Math.sin(a)+rng()-.5, pz = z+d*Math.cos(a)+rng()-.5
+        if (nearWreck(px,pz)) continue
         pose.position.set(px,floorAt(px,pz)-.08,pz)
         pose.rotation.set(.7-rng()*1.4,rng()*6.28,.58-rng()*1.16)
         pose.scale.setScalar((.33+rng())*size)
         pose.updateMatrix()
-        bed.setMatrixAt(i*12+j,pose.matrix)
-        bed.setColorAt(i*12+j,color.setHex(tint).multiplyScalar(.35+.64*rng()))
+        bed.setMatrixAt(count,pose.matrix)
+        bed.setColorAt(count++,color.setHex(tint).multiplyScalar(.35+.64*rng()))
       }
     }
+    bed.count=count
     bed.computeBoundingSphere()
     scene.add(bed)
     beds.push(bed)
   }
   return (eye: T.Vector3) => {
-    for (const bed of beds) bed.visible = eye.x > 13 && eye.y < -1 && bed.boundingSphere!.distanceToPoint(eye) < 18
+    for (const bed of beds) bed.visible = eye.x > 13 && eye.y < -1 && bed.boundingSphere!.distanceToPoint(eye) < 13
   }
 }
 
 // Narrow shafts of daylight follow the actual holes in the roof. Suspended
 // sediment drifts down through them. Gas rises from fissures in the north trench.
-function plumes(scene: T.Scene) {
+function plumes(scene: T.Object3D) {
   const rng = randomSequence(917)
   const positions: number[] = [], data: number[] = []
   const time = { value: 0 }
@@ -136,12 +171,14 @@ function plumes(scene: T.Scene) {
   }
 }
 
-export function createGrotto(scene: T.Scene, material: T.Material) {
+export function createGrotto(scene: T.Object3D, material: T.Material) {
   const rocks = cliffs(scene,material)
+  const ribs = flowstone(scene,material)
   const bubbles = plumes(scene)
   const colonies = sponges(scene)
   return (time: number, eye: T.Vector3) => {
     rocks(eye)
+    ribs(eye)
     bubbles(time,eye)
     colonies(eye)
   }

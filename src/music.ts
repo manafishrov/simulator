@@ -190,8 +190,8 @@ function score(ctx: AudioContext) {
       voice(start+.16+Math.random()*1.26, 54+Math.random()*31, bell, .013, .004, .1, Math.sin(i), keys)
     }
   }
-  function chime(found: number) {
-    const notes = found === 3 ? [62,69,76,77,81,88] : [62,69,74+found*2]
+  function chime(found: number, total: number) {
+    const notes = found === total ? [62,69,76,77,81,88] : [62,69,74+(found%5)*2]
     notes.forEach((n,i) => voice(ctx.currentTime+i*.16, n, bell, .13, .012, 2.1, 0, keys))
   }
   return { master, tone, rhythm, schedule, plunge, chime }
@@ -225,7 +225,7 @@ export function createMusic() {
   document.addEventListener('visibilitychange', sync)
   return {
     plunge() { if (playing) track?.plunge() },
-    chime(found: number) { if (playing) track?.chime(found) },
+    chime(found: number, total: number) { if (playing) track?.chime(found,total) },
     unlock() {
       if (!ctx && window.AudioContext) {
         ctx = new AudioContext({ latencyHint: 'playback' })

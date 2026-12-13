@@ -11,7 +11,10 @@
       #ocean { position: fixed; inset: 0 auto auto 0; display: block; width: 100vw; height: 100dvh; touch-action: none; cursor: grab; }
       #ocean:active { cursor: grabbing; }
       #ocean.pilot { cursor: default; }
-      .notice { position: fixed; inset: 20% auto auto 50%; transform: translateX(-50%); padding: 8px 12px; border-radius: 4px; background: #061720e0; font: 14px/1.4 system-ui; }
+      #notices { position: fixed; top: 14%; left: 50%; transform: translateX(-50%); width: max-content; max-width: 85vw; }
+      .notice { margin-bottom: 6px; padding: 10px 16px; border-radius: 6px; background: #061720ed; font: 500 14px/1.5 'Geist Variable', sans-serif; }
+      .achievement { border-left: 3px solid #ffc16c; }
+      .achievement small { display: block; font-size: 10px; font-weight: 650; letter-spacing: .12em; color: #ffc16c; text-transform: uppercase; }
       #status { position: fixed; inset: 0; display: grid; place-content: center; text-align: center;
         font: 500 1rem/1.5 system-ui; color: #d6f3fa; padding: 2rem; background: #031b27; z-index: 100; }
     </style>
@@ -19,6 +22,7 @@
   <body>
     <canvas id="ocean" aria-label="Underwater view from the Manafish simulator"></canvas>
     <div id="hud"></div>
+    <div id="notices"></div>
     <div id="status" role="status">Loading Manafish…</div>
     <script type="module" src="/src/main.ts"></script>
   </body>

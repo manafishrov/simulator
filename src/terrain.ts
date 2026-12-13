@@ -1,3 +1,5 @@
+import { bathymetry, moorings, references } from './atlas.ts'
+
 // Metres in the local dive site. The glacial shelf falls away north of the
 // launch point, with a deeper trough under the eastern headland.
 function smooth(t: number) {
@@ -5,7 +7,7 @@ function smooth(t: number) {
   return t*t*(3 - 2*t)
 }
 
-export function floorAt(x: number, z: number) {
+function bed(x: number, z: number) {
   const shelf = smooth((-z - 5) / 41)
   const east = smooth((x - 9) / 31)
   const trench = smooth(1 - ((x - 64) / 22) ** 2 - ((z + 24) / 16) ** 2)
@@ -13,14 +15,37 @@ export function floorAt(x: number, z: number) {
   const sand = .33 * Math.sin(z * .41 + x * .14) + .22 * Math.sin(x * .77 + z * .16)
     + .08 * Math.cos(x * 1.31 - z * .52) + .55 * Math.sin(z * .11 - x * .21)
   return -8.55 - 8.6*shelf + (1.1 - 1.1*Math.exp(-bank*bank*.024))*(1-east)
-    - east*(7 - 6*shelf + 2*Math.sin(x*.14) + 1.3*Math.cos(z*.22)) - 7*trench + sand
+    - east*(7 - 6*shelf + 2*Math.sin(x*.14) + 1.3*Math.cos(z*.22)) - 7*trench + sand - bathymetry(x,z)
 }
 
-export const wrecks = [
-  { name: 'M/S Kystbas', x: 3.8, z: -16.4, yaw: -.86, list: -.13, length: 15.21, beam: 5.15, range: 10 },
-  { name: 'D/S Kraft', x: -25, z: -26, yaw: 1.1, list: .24, length: 14.27, beam: 3.95, range: 9 },
-  { name: 'Short Sunderland Mk III', x: -6, z: -55, yaw: -.18, list: -.039, length: 26.01, beam: 34.39, range: 20 },
-].map(site => ({ ...site, y: floorAt(site.x, site.z) - .45 }))
+const sites = [
+  { id: 'kystbas', x: 3.8, z: -16.4, yaw: -.86, list: -.13, length: 15.21, beam: 5.15, range: 10 },
+  { id: 'kraft', x: -25, z: -26, yaw: 1.1, list: .24, length: 14.27, beam: 3.95, range: 9 },
+  { id: 'sunderland', x: -6, z: -55, yaw: -.18, list: -.039, length: 26.01, beam: 34.39, range: 20 },
+  { id: 'kyrenia', x: -29, z: 17, yaw: .63, list: .04, length: 14, beam: 4.2, range: 9 },
+  { id: 'ishpeming', x: -173, z: -26, yaw: .41, list: -.03, length: 47.85, beam: 7.92, range: 26 },
+  { id: 'alpena', x: -17, z: -208, yaw: 1.24, list: .13, length: 21.8, beam: 5.18, range: 13 },
+  { id: 'marine', x: 6, z: 152, yaw: -.88, list: -.04, length: 31, beam: 8.53, range: 18 },
+  { id: 'uluburun', x: 40, z: -10, yaw: -.27, list: .02, length: 5, beam: 3.6, range: 3.5 },
+  { id: 'whale', x: 84, z: 15, yaw: 1.36, list: -.06, length: 12, beam: 3, range: 7 },
+  { id: 'vents', x: 63, z: -24, yaw: .12, list: 0, length: 5, beam: 4, range: 4 },
+] as const
+export const wrecks = sites.map(s => ({ ...s, name: references[s.id][0], y: bed(s.x,s.z) - .32 }))
+
+// Silt banks up to the buried keel. Blend out to the measured bed along
+// the perimeter so a long wreck cannot hang in space over a canyon.
+export function floorAt(x: number, z: number) {
+  const y = bed(x,z)
+  for (const s of wrecks) {
+    const dx = x-s.x, dz = z-s.z
+    if (Math.abs(dx) > s.range+4 || Math.abs(dz) > s.range+4) continue
+    const across = Math.abs(dx*Math.cos(s.yaw)-dz*Math.sin(s.yaw)) - s.beam*.5
+    const along = Math.abs(dx*Math.sin(s.yaw)+dz*Math.cos(s.yaw)) - s.length*.5
+    const blend = smooth(1-Math.max(across,along)/4)
+    if (blend) return y + (s.y + .32 - y)*blend
+  }
+  return y
+}
 
 export function nearWreck(x: number, z: number) {
   return wrecks.some(s => (s.x - x)**2 + (s.z - z)**2 < s.range**2)
@@ -54,8 +79,10 @@ const passages = [
   [39,-4, 53,16, 5.4], [53,16, 63,18, 12],
   [65,17, 82,-5, 5.8], [68,-24, 81,-5, 6.4],
   [80,-5, 84,-5, 12], [83,-6, 103,-9, 4.7], [104,-9, 106,-9, 11],
+  [68,14, 83,16, 4.6], [81,15, 89,15, 10], [89,15, 104,-8, 5.6],
+  [62,-26, 80,-36, 4.7], [80,-36, 94,-34, 8.5], [94,-34, 105,-10, 4.6],
 ]
-export const skylights = [[38,-8,2.6], [56,17,3.8], [64,14,1.6], [104,-10,3.2]]
+export const skylights = [[87,16,2.4],[86,-35,2.1],[38,-8,2.6], [56,17,3.8], [64,14,1.6], [104,-10,3.2]]
 export const headland = { x: 14, z: -50, width: 110, depth: 90, step: .5 }
 const { x: west, z: north, width, depth, step } = headland
 export const columns = width / step + 1, rows = depth / step + 1
@@ -93,6 +120,28 @@ for (let j = 0; j < rows; j++) {
   }
 }
 
+// Flowstone grows down from the roof along seams. Cut these folds directly
+// into the collision field so the tether and the light see the same shape.
+export const folds: number[][] = []
+const calcite = randomSequence(1597)
+for (const [x,z,spread,length] of [[86,-35,9,7],[57,16,10,3.4],[84,15,9,4],[39,-6,10,2.6],[102,-10,10,3.7]]) {
+  for (let cluster=0;cluster<38;cluster++) {
+    const angle=calcite()*6.28, d=spread*(.46+.54*calcite())
+    const u=Math.round((x-west+Math.cos(angle)*d)/step)
+    const v=Math.round((z-north+Math.sin(angle)*d)/step)
+    const drop=length*(.18+.82*calcite()**2)
+    const peak=ceiling[u+v*columns]
+    if (peak < -6 || peak > -3) continue
+    folds.push([west+u*step,peak,north+v*step,drop])
+    for (let j=-3;j<=3;j++) for (let i=-3;i<=3;i++) {
+      const k=u+i+(v+j)*columns
+      if (crown[k]-ceiling[k]<1.1) continue
+      const taper = Math.exp(-.96*Math.abs(i)-.59*Math.abs(j))
+      ceiling[k]=Math.min(ceiling[k],peak-drop*taper)
+    }
+  }
+}
+
 // Interpolate on the same diagonal as the indexed triangles in the renderer.
 export function heightAt(values: Float32Array, x: number, z: number) {
   const u = (x-west)/step, v = (z-north)/step
@@ -124,7 +173,7 @@ function makeReef() {
     reef.push(outcrop(x,z,size,size*(.5+random()),size*(.65+random()*.5)))
   }
   // Columns, scree, and broken spurs divide the galleries.
-  for (const [x,z,h,r] of [[34,1,12,2.4],[42,-10,13,2.7],[60,-29,21,2.6],
+  for (const [x,z,h,r] of [[34,1,12,2.4],[44,-12,13,1.9],[60,-29,21,2.6],
     [67,-20,20,2.4],[59,22,15,1.7],[54,10,11,1.8],[80,-11,14,2.5],
     [84,0,16,3.2],[100,-14,12,1.7],[108,-5,15,2]]) {
     reef.push(outcrop(x,z,r,h,r*1.2))
@@ -132,9 +181,17 @@ function makeReef() {
   for (let i=0; i<180; i++) {
     const x = 24 + random()*92, z = -38 + random()*68
     const gap = heightAt(ceiling,x,z) - floorAt(x,z)
-    if (gap < 1 || gap > 9) continue
+    if (gap < 1 || gap > 9 || nearWreck(x,z)) continue
     const r = .45 + random()*1.8
     reef.push(outcrop(x,z,r,r*(.5+random()),r*1.3))
+  }
+  // Broken ridges run across the outer surveys, leaving clear drop zones.
+  for (let i=0; i<1250; i++) {
+    const x = random()*560-345, z = random()*694-347
+    if (Math.hypot(x,z)<125 || nearWreck(x,z)) continue
+    if (moorings.some(m => Math.hypot(x-m.x,z-m.z)<10)) continue
+    const r = .7+random()**2*4.3
+    reef.push(outcrop(x,z,r,r*(.54+random()),r*(.6+random())))
   }
   return reef
 }

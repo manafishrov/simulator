@@ -5,7 +5,7 @@ import { collideHeadland, nearbyRocks, WreckContacts } from './contacts.ts'
 import { floorAt, shelter } from './terrain.ts'
 
 const { clamp, RAD2DEG } = MathUtils
-const anchor = new Vector3(-5, 0, 8)
+
 // The top rail in the app model is 48 mm above the origin. The cable
 // leaves its strain relief another 20 mm above the centre of that rail.
 export const connector = new Vector3(0, 0.068, 0)
@@ -54,6 +54,9 @@ function collide(p: Vector3, radius: number, wrecks: WreckContacts, velocity?: V
   }
   collideHeadland(p,radius,velocity)
   wrecks.collide(p,radius,velocity)
+  // Even the shallowest sandbank is more than six metres down. Most
+  // tether nodes stay well above it and need no bathymetry interpolation.
+  if (p.y-radius > -6) return
   const bottom = floorAt(p.x, p.z) + radius
   if (p.y < bottom) {
     p.y = bottom
@@ -66,6 +69,7 @@ const vectors = () => Array.from({ length: segments + 1 }, () => new Vector3())
 // A lightly buoyant line with a slow automatic take-up reel. Positions retain
 // their previous displacement (Verlet). The rope can pull but cannot push.
 class Cable {
+  readonly anchor = new Vector3()
   readonly nodes = vectors()
   private readonly previous = vectors()
   private readonly water = new Vector3()
@@ -75,6 +79,7 @@ class Cable {
   payout = 0
 
   reset(start: Vector3) {
+    const anchor = this.anchor.set(start.x-5, 0, start.z+8)
     const chord = this.delta.subVectors(anchor, start)
     const length = chord.length()
     const bow = this.water.set(-1, 0.3, 0).projectOnPlane(chord).normalize()
@@ -94,7 +99,7 @@ class Cable {
   }
 
   step(dt: number, time: number, speed: number, hull: Vector3, attitude: Quaternion, inverse: Quaternion, wrecks: WreckContacts) {
-    const { nodes, delta, previous, water, tangent } = this
+    const { nodes, delta, previous, water, tangent, anchor } = this
     const distance = nodes[0].distanceTo(anchor)
     // Account for turns around rock and wrecks. A loaded line must not
     // reel back in just because the hull has turned toward the anchor.
@@ -210,11 +215,11 @@ export class Simulation {
   private epoch = 0
   get worldTime() { return this.epoch + this.time }
 
-  reset(epoch = 0) {
+  reset(epoch = 0, x = 0, z = 0) {
     this.epoch = epoch
     this.time = 0
     this.depthHold = this.stabilized = false
-    this.position.set(0, -6, 0)
+    this.position.set(x, -6, z)
     this.orientation.identity()
     this.controller.reset(-this.position.y)
     this.velocity.setScalar(0)
@@ -223,7 +228,7 @@ export class Simulation {
     this.torque.setScalar(0)
     this.thrusters.fill(0)
     this.cable.reset(this.relative.addVectors(this.position, connector))
-    flowAt(0, -6, 0, this.worldTime, this.currentSpeed, this.current)
+    flowAt(x, -6, z, this.worldTime, this.currentSpeed, this.current)
   }
 
   private control(dt: number, axes: readonly number[]) {
@@ -307,7 +312,7 @@ export class Simulation {
 
     collide(position, 0.16, this.wrecks, velocity)
     const end = this.tether[0].copy(connector).applyQuaternion(orientation).add(position)
-    const distance = relative.subVectors(end, anchor).length()
+    const distance = relative.subVectors(end, this.cable.anchor).length()
     if (distance > maxLine) {
       relative.divideScalar(distance)
       position.addScaledVector(relative, maxLine - distance)

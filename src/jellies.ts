@@ -3,7 +3,7 @@ import type { WaterUniforms } from './ocean'
 
 // A small drift of moon jellies. One mesh contains the scalloped bell and
 // four rippled oral arms. Each animal contracts at a different phase.
-export function addJellies(scene: T.Scene, water: WaterUniforms) {
+export function addJellies(scene: T.Object3D, water: WaterUniforms) {
   const bell = new T.BufferGeometry()
   const positions: number[] = [], coords: number[] = [], faces: number[] = []
   function vertex(x: number, y: number, z: number, u: number, v: number, stride: number, quad: boolean) {
@@ -38,7 +38,7 @@ export function addJellies(scene: T.Scene, water: WaterUniforms) {
   bell.setIndex(faces)
   const material = new T.ShaderMaterial({
     uniforms: { clock: water.clock, drift: water.drift },
-    transparent: true, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending,
+    transparent: true, forceSinglePass: true, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending,
     vertexShader: `
       uniform float clock;
       uniform vec3 drift;
@@ -89,13 +89,17 @@ export function addJellies(scene: T.Scene, water: WaterUniforms) {
   for (let i = 0; i < 26; i++) {
     animals.push([104+4.6*Math.sin(i*5.41),-6.1-i%7, -9+5.4*Math.cos(i*3.72),.13+.035*(i%6)])
   }
-  const group = new T.InstancedMesh(bell, material, animals.length)
-  const matrix = new T.Matrix4(), scale = new T.Vector3()
-  animals.forEach(([x, y, z, r], i) => {
-    matrix.makeRotationZ(.32 * Math.cos(i * 1.7)).scale(scale.setScalar(r)).setPosition(x, y, z)
-    group.setMatrixAt(i, matrix)
-  })
-  group.computeBoundingSphere()
-  group.boundingSphere!.radius += 4
-  scene.add(group)
+  // A single bounding volume spanning both blooms used to submit the
+  // entire cave population from the kelp channel, twice for transparency.
+  for (const batch of [animals.slice(0,6),animals.slice(6)]) {
+    const group = new T.InstancedMesh(bell, material, batch.length)
+    const matrix = new T.Matrix4(), scale = new T.Vector3()
+    batch.forEach(([x, y, z, r], i) => {
+      matrix.makeRotationZ(.32 * Math.cos(i * 1.7)).scale(scale.setScalar(r)).setPosition(x, y, z)
+      group.setMatrixAt(i, matrix)
+    })
+    group.computeBoundingSphere()
+    group.boundingSphere!.radius += 4
+    scene.add(group)
+  }
 }

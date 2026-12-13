@@ -57,7 +57,7 @@
 #launch .brand, #launch .titles { transition: opacity .35s, transform .45s; }
 #launch.rolling { background: none; }
 #launch.rolling :is(.brand,.titles) { opacity: 0; pointer-events: none; transform: translateY(16px); }
-#hud[inert] { visibility: hidden; }
+#hud[data-menu] { visibility: hidden; }
 @media (max-aspect-ratio: 1/1) {
   #launch { --base: max(6vh, 24px); background: linear-gradient(0deg,#021321ed,transparent 56%,#07192d33 80%,#07192d88); }
   #launch h1 { font-size: 17vw; }
@@ -66,4 +66,62 @@
   #launch { --base: 22px; }
   #launch .brand img { width: 24px; }
   #launch #deploy { padding: 11px 18px; }
+}
+
+#postcard {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 70% 48%;
+  z-index: 79;
+}
+#launch [hidden] { display: none; }
+#launch .launch-actions, #launch #extras { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+#launch #extras {
+  position: absolute;
+  right: var(--gutter);
+  top: var(--base);
+  transition: opacity .3s;
+  gap: clamp(8px,2vw,32px);
+}
+#launch #extras button {
+  padding: 8px 0;
+  gap: 7px;
+  font-size: 14px;
+  text-shadow: 0 1px 5px #000;
+}
+#launch #extras svg { width: 18px; height: 18px; }
+#launch #extras output { margin-left: 4px; font-variant-numeric: tabular-nums; color: #ffca83; }
+#launch #extras button:hover { color: #ffca83; }
+#launch.rolling #extras { pointer-events: none; opacity: 0; }
+#launch #mooring, #launch.paused #deploy, #launch #resume {
+  font: inherit;
+  padding: 0 17px;
+  border-radius: 7px;
+  height: 49px;
+  color: #fff;
+  background: #062432aa;
+  border: 1px solid #e0f5ff52;
+  cursor: pointer;
+  color-scheme: dark;
+}
+#launch #resume { background: #ffc16c; font-weight: 650; color: #101e28; }
+#launch #resume:hover { background: #ffda9f; }
+#launch #mooring:hover, #launch.paused #deploy:hover { border-color: white; }
+#launch.paused #deploy svg { display: none; }
+#launch .titles { right: var(--gutter); }
+@media (max-width: 880px) {
+  #launch #extras span { display: none; }
+  #launch #extras button { padding: 8px 5px; }
+  #launch #extras svg { width: 22px; height: 22px; }
+}
+@media (max-width: 540px) {
+  #launch .brand { font-size: 0; }
+  #launch #extras { gap: 14px; }
+  #launch #mooring, #launch.paused #deploy, #launch #resume, #launch #deploy { padding: 0 12px; height: 44px; font-size: 14px; }
+  #launch #mooring { max-width: 46vw; }
+  #launch .launch-actions { gap: 8px; }
+  #launch.paused #mooring { order: 3; }
 }

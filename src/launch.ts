@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { moorings } from './atlas'
+import type { createHud } from './hud'
 import { pilotFov, pilotPose } from './camera'
 import { connector, type Simulation } from './physics'
 import { randomSequence } from './terrain'
@@ -90,71 +92,120 @@ function splash(scene: T.Scene, swell: T.Texture) {
   }))
   foam.renderOrder = 11
   scene.add(foam)
-  return (age: number, height = 0) => {
+  return (age: number, height = 0, x = 0, z = 0) => {
     foam.visible = age >= 0 && age < .65
-    foam.position.y = height
-    particles.position.y = height
+    foam.position.set(x,height,z)
+    particles.position.copy(foam.position)
     particles.visible = age >= 0 && age < 2.7
     elapsed.value = age
   }
 }
 
-export function createLaunch(scene: T.Scene, sim: Simulation, swell: T.Texture, onImpact: () => void) {
+export function createLaunch(scene: T.Scene, sim: Simulation, swell: T.Texture, onImpact: () => void, controls: ReturnType<typeof createHud>) {
   const hud = document.getElementById('hud')!
   const title = document.createElement('section')
   title.id = 'launch'
   title.innerHTML = `
     <div class="brand"><img src="/icon.png" alt="">ROV Simulator</div>
     <div class="titles">
-      <div class="location">Trondheimsfjorden &nbsp; / &nbsp; Norway</div>
+      <div class="location"><span id="state">Open water</span></div>
       <h1>Manafish</h1>
+      <div class="launch-actions">
+      <button id="resume" hidden>Resume dive</button>
       <button id="deploy" disabled>Launch ROV
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M12 3v17m-7-7 7 7 7-7"/>
         </svg>
       </button>
+      <select id="mooring" aria-label="Launch point">${moorings.map(m=>`<option>${m.name}</option>`).join('')}</select>
+      </div>
     </div>`
   document.body.append(title)
   const deploy = title.querySelector<HTMLButtonElement>('#deploy')!
+  const resume = title.querySelector<HTMLButtonElement>('#resume')!
+  const mooring = title.querySelector<HTMLSelectElement>('#mooring')!
+  mooring.selectedIndex = 0
+  const still = document.createElement('canvas')
+  still.id = 'postcard'
+  title.append(document.getElementById('extras')!)
+  document.body.append(still)
+  let origin = moorings[0]
   const spray = splash(scene, swell)
   const camera = new T.PerspectiveCamera(46, 1, .015, 95)
-  let rolling = false, elapsed = 0, waterTime = 0
+  let rolling = false, elapsed = 0, waterTime = 0, loaded = false
   const eye = new T.Vector3()
   const port = new T.Vector3()
   const attachment = new T.Vector3()
 
-  function show() {
-    hud.inert = true
+  function menu(paused: boolean) {
+    hud.setAttribute('data-menu','')
     title.hidden = false
+    title.inert = false
     rolling = false
     elapsed = 0
     title.classList.remove('rolling')
-    deploy.inert = false
+    title.classList.toggle('paused',paused)
+    title.querySelector('#state')!.textContent = paused ? 'Dive paused' : 'Open water'
+    deploy.firstChild!.textContent = paused ? 'New dive' : 'Launch ROV'
+    resume.hidden = still.hidden = !paused
     spray(-1)
   }
+  controls.onPause = paused => {
+    if (paused) menu(true)
+    else {
+      resume.blur()
+      title.hidden = still.hidden = true
+      hud.removeAttribute('data-menu')
+    }
+  }
+  resume.onclick = controls.togglePause
   function done() {
     title.hidden = true
-    hud.inert = false
+    hud.removeAttribute('data-menu')
     spray(-1)
-    sim.reset(waterTime)
+    sim.reset(waterTime,origin.x,origin.z)
   }
   function start() {
     if (deploy.disabled || rolling) return
+    if (controls.paused) {
+      controls.togglePause()
+      controls.pilot = true
+      menu(false)
+    }
+    origin = moorings[mooring.selectedIndex]
     rolling = true
     title.classList.add('rolling')
-    deploy.inert = true
+    title.inert = true
   }
   deploy.onclick = start
   window.addEventListener('keydown', event => {
     if (title.hidden || event.altKey || event.ctrlKey || event.metaKey || event.code === 'Tab') return
-    event.stopImmediatePropagation()
+    if (rolling) { event.preventDefault(); return }
+    if (document.querySelector('dialog[open]')) return
     if (event.repeat) return
-    if (event.code === 'Enter' || event.code === 'Space') {
+    if (event.code==='Escape' && controls.paused) {
       event.preventDefault()
-      if (!rolling) deploy.click()
+      controls.togglePause()
+    } else if (event.code==='KeyM' || event.code==='KeyH') {
+      document.getElementById(event.code==='KeyM' ? 'music' : 'help')!.click()
+    } else if (event.target === document.body && (event.code==='Enter' || event.code==='Space')) {
+      event.preventDefault()
+      if (controls.paused) controls.togglePause()
+      else deploy.click()
     }
   }, true)
-  show()
+  menu(false)
+
+  // Save one fully rendered opening frame while its WebGL buffer is live.
+  // The pause menu can then cover the pilot feed without moving the ROV.
+  function cache(canvas: HTMLCanvasElement) {
+    if (rolling || !loaded || still.dataset.ready) return
+    deploy.disabled = false
+    still.width = canvas.width
+    still.height = canvas.height
+    still.getContext('2d')!.drawImage(canvas,0,0)
+    still.dataset.ready = 'yes'
+  }
 
   function update(dt: number, frame: (amount: number) => number) {
     const previous = elapsed
@@ -172,12 +223,13 @@ export function createLaunch(scene: T.Scene, sim: Simulation, swell: T.Texture, 
     const turn = smooth(age, -.14, 3.76)
     const settle = smooth(age, 2.8, 5.8)
     const clock = waterTime
-    const height = surfaceAt(0, 0, clock)
+    const {x,z} = origin
+    const height = surfaceAt(x, z, clock)
     const hanging = .94 + .023 * Math.sin(clock*1.16)
     const fall = Math.max(0, age + .44)
     const depth = .67*(1 - Math.exp(-4.6*Math.max(0, age))) + 5.33*(1 - (1-Math.max(0, age)/5.8)**1.48)
-    sim.position.set(0, age < 0 ? T.MathUtils.lerp(hanging, height, (fall/.44)**2)
-      : height * (1-smooth(age,0,.45)) - depth, 0)
+    sim.position.set(x, age < 0 ? T.MathUtils.lerp(hanging, height, (fall/.44)**2)
+      : height * (1-smooth(age,0,.45)) - depth, z)
     const sway = Math.sin(clock*.81)
     sim.orientation.setFromEuler(new T.Euler((1-settle) * (.048*sway - .19*Math.exp(-Math.abs(age)*1.8)),
       (1-settle)*(.096*sway+.14*turn), (1-settle)*(.043*Math.sin(clock*1.27)+.17*Math.sin(age*5)*Math.exp(-Math.abs(age)*1.7))))
@@ -191,7 +243,7 @@ export function createLaunch(scene: T.Scene, sim: Simulation, swell: T.Texture, 
       sim.tether[i].x += t*t*(-1.1-2*turn) + .055*t*sway
       sim.tether[i].z += t*(.16 + 2.7*turn)
     }
-    spray(age, height)
+    spray(age, height, x, z)
     if (previous < impact && elapsed >= impact) onImpact()
 
     // Fly over the starboard rail, clear the tether and lower onto the
@@ -199,9 +251,9 @@ export function createLaunch(scene: T.Scene, sim: Simulation, swell: T.Texture, 
     const angle = .7 + .09*sway + 2.14*turn
     const radius = (.76 + .62*pan - .69*turn) * Math.max(1, .71/aspect)
     const delay = smooth(age,-.26,.24)*(1-smooth(age,.24,.92))
-    camera.position.set(Math.sin(angle)*radius, sim.position.y + .16 + pan*.21 - turn*.24 + delay*.83,
-      -Math.cos(angle)*radius)
-    camera.lookAt(0,sim.position.y+delay*.54,0)
+    camera.position.set(x+Math.sin(angle)*radius, sim.position.y + .16 + pan*.21 - turn*.24 + delay*.83,
+      z-Math.cos(angle)*radius)
+    camera.lookAt(x,sim.position.y+delay*.54,z)
     camera.translateX(-(1-pan)*radius*aspect*.142*(1-portrait))
     camera.translateY(-(1-pan)*radius*portrait*.16)
     pilotPose(sim, camera.near, eye, port)
@@ -217,5 +269,5 @@ export function createLaunch(scene: T.Scene, sim: Simulation, swell: T.Texture, 
     const onboard = approach > .96
     return { camera, eye: onboard ? eye : camera.position, onboard, time: clock, approach }
   }
-  return { update, show, ready() { deploy.disabled = false }, get active() { return !title.hidden } }
+  return { update, cache, ready() { loaded = true }, get active() { return !title.hidden } }
 }

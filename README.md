@@ -1,7 +1,8 @@
 # Manafish ROV simulator
 
-Pilot the eight-thruster Manafish at a fictional dive site in Trondheimsfjorden.
-Survey three wrecks in open water or explore the branching caves to the east.
+Pilot the eight-thruster Manafish on one fictional seabed. Four launch points
+give the 190 m tether overlapping coverage of the reef, canyon, rift and seamount.
+The 15 achievements include historic wrecks, archaeological finds and natural landmarks.
 The simulator runs locally with WebGL 2 and WebAssembly. It has no connection to an ROV or the
 desktop app.
 
@@ -22,19 +23,27 @@ Open the local URL printed by Vite. Run `npm test` for control, physics and layo
 Select **Launch ROV** or press **Enter** to release Manafish into the swell.
 The scripted drop follows the vehicle through the surface and moves into its
 camera. Control passes to you at 6 m with both holds off. The launch always
-plays through. **Replay launch** in Settings returns to the title screen.
+plays through. Press **Esc** or tap pause to return to the launch screen.
+**Resume dive** keeps the vehicle and cable where you left them. **New dive**
+plays the drop again at the selected mooring. A reload starts at Kelp channel.
+The browser saves only the IDs of discoveries, never the launch point or dive.
 
 Press **U** to level the ROV and **O** to hold depth. Use **W** to follow
 the kelp channel north. You can still drift sideways in the current.
 The first wreck lies just beyond the kelp. Follow the slope northwest for
 the tug or continue north into deeper water to find the flying boat.
 Centre any wreck in the onboard camera from within 7 m to log it.
-**Wrecks surveyed** in Settings tracks the total until you reload the page.
+Natural landmarks unlock as you enter them. **Achievements** on the launch
+screen shows a relief chart and clues to the remaining sites. Bearings and
+distances refer to the named launch point. Follow the link on a notification
+or in the log to read about the real location. If browser storage is blocked,
+the log lasts for the current session.
 
 To look for the cave, head east from the kelp channel at about 7 m depth.
 A narrow opening leads to a fork. The northern passage descends into a
-trench. The southern passage has skylights and sponge beds. Both routes
-rejoin before the last chamber. Watch the line tension as you turn around
+trench and branches towards a limestone gallery. The southern passage has
+skylights and sponge beds. A side passage leads to a whale skeleton. The
+inner and outer routes converge at the jellyfish chamber. Watch the line tension as you turn around
 pillars.
 
 In open water, hold **Space** to surface. Waves can wash over the lens as the ROV bobs.
@@ -47,7 +56,7 @@ and tether. Drag to orbit, scroll to zoom and double-click to recenter.
 
 The original score, *Sounding*, starts on the first click, tap or keypress.
 Its tone changes with depth and its rhythm responds to thruster effort.
-Press **M** to mute it. On touchscreens, music and help are in Settings.
+Press **M** to mute it. Music, controls, achievements and settings are on the launch screen.
 
 | Control | Keys |
 | --- | --- |
@@ -80,8 +89,9 @@ the instruments or soundtrack. Video capture requires MediaRecorder support.
 
 In Settings you can adjust nominal current speed from 0 to 1 m/s and check
 local flow, speed, cable length and tension. The arrow shows flow relative to the ROV’s
-heading. **Reset dive** restores the starting pose, tether and onboard camera.
-It keeps the current strength you selected.
+heading. Automatic rendering adjusts the 3D image resolution to the frame
+rate. Performance fixes it at 65% of the full linear resolution. Full resolution
+keeps the camera at its native limit. The instrument text stays sharp in all modes.
 
 On touchscreens, use the move and turn sticks and the heave and roll sliders.
 Gamepads are off by default. Press a gamepad button so the browser can detect
@@ -111,12 +121,24 @@ and turning, the hull uses the six demands before mixing, measured by running
 the same sample on a copy of the controller with an identity matrix. This can
 produce simulated motion even when those motor commands cancel.
 
-## Wrecks
+## Seabed and wrecks
 
-The simulator combines three Norwegian wrecks in a single practice area.
-These are original approximations based on vessel type and published
-dimensions. Their positions, depths, fittings and state of preservation are
-fictional. The terrain is unsuitable for real navigation.
+The simulation blends three areas of real relief with a hand-shaped shelf,
+cave passages and local silt beds. Source distances and depths are compressed
+independently. All wrecks are original approximations. Their locations,
+depths, fittings and state of preservation are fictional. The chart is
+unsuitable for navigation.
+
+Elevation data comes from [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)
+on AWS, accessed 12 December 2026. Global ETOPO1 terrain data by the U.S.
+National Oceanic and Atmospheric Administration. United States 3DEP and
+global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.
+See [source attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+
+Run `python3 scripts/bathymetry.py` with ImageMagick installed to rebuild
+`src/depths.json`. It decodes and downsamples zoom 9 Terrarium tiles 82/199
+(Monterey), 196/211 (Mid-Atlantic Ridge) and 35/228 (Hawaiʻi). The grids ship
+with the simulator. No map service or API key is needed during a dive.
 
 - [M/S Kystbas](https://www.dykking.no/nyheter/2857-m-s-kystbas-ved-askoybroen)
   was a 15.21 m fishing boat lost near Askøy in 2002.
@@ -126,6 +148,13 @@ fictional. The terrain is unsuitable for real navigation.
   was sunk off Munkholmen near Trondheim in 1945. Its wings span 34.39 m.
   The real site is at 57–72 m. The simulated aircraft rests on a shelf
   about 16 m below the surface.
+- Great Lakes references from NOAA include [Ishpeming](https://thunderbay.noaa.gov/shipwrecks/ishpeming.html),
+  [City of Alpena](https://thunderbay.noaa.gov/shipwrecks/city-of-alpena.html)
+  and [Marine City](https://thunderbay.noaa.gov/shipwrecks/marine_city.html).
+- The [Kyrenia](https://nauticalarch.org/projects/kyrenia-shipwreck-excavation/)
+  and [Uluburun](https://nauticalarch.org/projects/uluburun-late-bronze-age-shipwreck-excavation/)
+  excavations inspired the amphoras and copper cargo. The full list of
+  location references is in `src/atlas.ts`.
 
 ## Model and assumptions
 
@@ -139,7 +168,7 @@ fictional. The terrain is unsuitable for real navigation.
   with black bars, while the rendering resolution adapts to performance.
   The overlay uses the factory placements, scientific attitude indicator,
   icons and touch controls. On short phones, instruments can move outside the
-  frame to clear the sticks. The browser toolbar adds simulation controls.
+  frame to clear the sticks. The pause button opens the simulator menu.
 - Connection delay is zero in the local simulation. RPM, battery charge,
   current draw and temperatures are estimates. Custom app layouts, object
   detection and hardware connections are outside the simulator.
@@ -150,6 +179,9 @@ fictional. The terrain is unsuitable for real navigation.
   tether and the waterline on the camera glass. The surface response uses four
   buoyancy samples and reduces thrust as propellers emerge. The lens uses
   screen-space refraction, runoff and short-lived bubbles.
+- Cliff walls and sand use [Cliff Side](https://polyhaven.com/a/cliff_side)
+  and [Gravelly Sand](https://polyhaven.com/a/gravelly_sand) from Poly Haven
+  (CC0). The local WebP versions combine diffuse colour and ambient occlusion.
 - The sky uses [Aristea Wreck (Pure Sky)](https://polyhaven.com/a/aristea_wreck_puresky)
   by Greg Zaal and Jarod Guest (CC0). The panorama combines its upper hemisphere
   with a procedurally generated coastline. The distant mountains are scenery.

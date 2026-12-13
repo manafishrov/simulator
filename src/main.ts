@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { cameraFrame, createCamera } from './camera'
 import { createCapture } from './capture'
-import { createLog } from './discoveries'
+import { references } from './atlas'
+import { createJournal } from './chart'
+import { createLog, loadFinds, placeLink, total } from './discoveries'
 import { createWrecks } from './wrecks'
 import { createHud } from './hud'
 import { addJellies } from './jellies'
@@ -21,8 +23,9 @@ function notify(message: string) {
   notice.className = 'notice'
   notice.role = 'status'
   notice.textContent = message
-  document.body.append(notice)
-  window.setTimeout(() => notice.remove(), 3500)
+  document.getElementById('notices')!.append(notice)
+  window.setTimeout(() => notice.remove(), 6000)
+  return notice
 }
 
 function start() {
@@ -34,7 +37,7 @@ function start() {
   const view = createCamera(canvas)
   const ocean = createOcean(scene, sim.position)
   const render = createLens(renderer, ocean.uniforms.swell.value)
-  addJellies(scene, ocean.uniforms)
+  addJellies(ocean.submerged, ocean.uniforms)
   const tether = createTether(scene, sim)
   const lamp = new THREE.SpotLight(0xe2f7ff, 32, 10, 0.52, 0.85, 2)
   scene.add(lamp, lamp.target)
@@ -45,26 +48,28 @@ function start() {
   window.addEventListener('pointerdown', music.unlock)
   window.addEventListener('keydown', music.unlock, true)
 
-  const models = createWrecks(scene, wetMaterial(ocean.uniforms,'wreck'), sim.wrecks, wetMaterial(ocean.uniforms,'airframe'))
-  const observe = createLog(models, (name, count) => {
-    music.chime(count)
-    notify(name + ' · ' + count + ' / ' + models.length)
-    document.getElementById('finds')!.textContent = count + ' / ' + models.length
-  })
-  const launch = createLaunch(scene, sim, ocean.uniforms.swell.value, music.plunge)
-  document.getElementById('replay')!.onclick = () => {
-    document.getElementById('reset')!.click()
-    launch.show()
-    if (!exterior && !loading) void loadExterior()
-  }
+  const models = createWrecks(ocean.submerged, wetMaterial(ocean.uniforms,'wreck'), sim.wrecks, wetMaterial(ocean.uniforms,'airframe'))
+  const found = loadFinds()
+  const journal = createJournal(sim,found)
+  document.getElementById('log')!.onclick = () => journal.show(hud.paused)
+  const observe = createLog(models, (id, count) => {
+    music.chime(count,total)
+    const toast = notify(references[id][0] + ' · ' + count + ' / ' + total)
+    toast.classList.add('achievement')
+    toast.insertAdjacentHTML('afterbegin','<small>Achievement unlocked</small>')
+    toast.insertAdjacentHTML('beforeend','<br>'+placeLink(id))
+    journal.refresh()
+  },found)
+  const launch = createLaunch(scene, sim, ocean.uniforms.swell.value, music.plunge, hud)
   let exterior: Awaited<ReturnType<typeof import('./vehicle').loadVehicle>> | undefined
-  let loading = false
   let dirty = true
   async function loadExterior() {
-    loading = true
     try {
       const { loadVehicle } = await import('./vehicle')
       exterior = await loadVehicle(scene, ocean.uniforms)
+      // Warm submerged materials before impact, while the reflective
+      // surface still hides that group from the title camera.
+      void renderer.compileAsync(ocean.submerged,view.camera,scene)
       launch.ready()
     } catch (error) {
       console.error(error)
@@ -76,10 +81,9 @@ function start() {
         button.onclick = () => location.reload()
         return
       }
-      notify('Could not load the exterior model. Press C to try again.')
+      notify('Could not load the exterior model.')
     } finally {
       dirty = true
-      loading = false
     }
   }
 
@@ -87,6 +91,12 @@ function start() {
 
   // Only scale the 3D image. Keep the instrument text at native resolution.
   let quality = 1
+  const graphics = document.querySelector<HTMLSelectElement>('#graphics')!
+  graphics.onchange = () => {
+    quality = graphics.value==='speed' ? .65 : 1
+    frameCount = frameTime = 0
+    resize()
+  }
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas
     if (!width || !height) return
@@ -102,14 +112,19 @@ function start() {
   let frameCount = 0
   let frameTime = 0
   function sampleFrame(seconds: number) {
-    if (media.recording()) return
+    if (graphics.value!=='auto' || media.recording() || seconds <= 0) return
     frameTime += seconds
     frameCount++
-    if (frameTime < 2) return
+    if (frameTime < .85) return
     const fps = frameCount / frameTime
-    const minimum = fps < 26 ? .5 : .65
-    if (fps < 38 && quality > minimum) {
-      quality = Math.max(minimum, quality - 0.15)
+    if (fps < 45 && quality > .5) {
+      quality = Math.max(.5, quality * Math.max(.68, Math.sqrt(fps/54)))
+      resize()
+    } else if (fps > 57 && quality < 1 && frameTime < 5) {
+      // Require a longer stable run before increasing GPU work again.
+      return
+    } else if (fps > 57 && quality < 1) {
+      quality = Math.min(1, quality+.08)
       resize()
     }
     frameCount = frameTime = 0
@@ -119,9 +134,8 @@ function start() {
   let lastHud = 0
   let nextSurvey = 0
   let remainder = 0
-  let version = hud.resetVersion
   document.addEventListener('visibilitychange', () => { last = performance.now() })
-  // Paused dives still support camera orbit, settings and snapshots.
+  // Refresh the pilot image after a resize or camera change.
   const invalidate = () => { dirty = true }
   for (const event of ['keydown', 'click', 'input', 'wheel', 'dblclick']) {
     window.addEventListener(event, invalidate)
@@ -135,7 +149,7 @@ function start() {
     lamp.target.position.set(0, -0.26, -1.18).applyQuaternion(sim.orientation).add(sim.position)
     ocean.update(time, camera, sim.currentSpeed)
     for (const mesh of models) mesh.visible = mesh.geometry.boundingSphere!.distanceToPoint(camera.position) < 30
-    if (onboard && !launch.active && !hud.paused && sim.time >= nextSurvey) {
+    if (onboard && !launch.active && sim.time >= nextSurvey) {
       observe(camera)
       nextSurvey = sim.time + .1
     }
@@ -144,50 +158,48 @@ function start() {
   }
 
   function frame(now: number) {
-    if (version !== hud.resetVersion) {
-      version = hud.resetVersion
-      view.center()
-      remainder = 0
-      nextSurvey = 0
-      last = now
-    }
     const seconds = Math.min(0.15, Math.max(0, now - last) / 1000)
     last = now
+    if (hud.paused) {
+      music.update(hud.music,true,-sim.position.y,0)
+      requestAnimationFrame(frame)
+      return
+    }
     if (launch.active) {
       const shot = launch.update(seconds, fit)
       if (shot) {
         music.update(hud.music, false, Math.max(0, -sim.position.y), 0)
         exterior?.(sim, seconds, shot.onboard)
         draw(shot.camera, shot.eye, shot.time, shot.onboard, shot.approach)
+        launch.cache(canvas)
+        if (exterior) sampleFrame(seconds)
         requestAnimationFrame(frame)
         return
       }
       resize()
+      view.center()
+      remainder = 0
+      nextSurvey = 0
     }
     const before = sim.time
-    if (!hud.paused) {
-      sampleFrame(seconds)
-      remainder += seconds
-      const axes = hud.axes()
-      while (remainder >= tick) {
-        sim.step(tick, axes)
-        remainder -= tick
-      }
+    sampleFrame(seconds)
+    remainder += seconds
+    const axes = hud.axes()
+    while (remainder >= tick) {
+      sim.step(tick, axes)
+      remainder -= tick
     }
-    music.update(hud.music, hud.paused, -sim.position.y, sim.workPercent)
-    if (dirty || now - lastHud >= (hud.paused ? 1000 : 1000 / 30)) {
+    music.update(hud.music, false, -sim.position.y, sim.workPercent)
+    if (dirty || now - lastHud >= 1000 / 30) {
       hud.update()
       lastHud = now
     }
-    if (!hud.paused || dirty) {
-      if (!hud.pilot && !exterior && !loading) void loadExterior()
-      const onboard = hud.pilot || !exterior
-      view.update(sim, onboard, fit(onboard ? 1 : 0))
-      exterior?.(sim, sim.time - before, hud.pilot)
-      draw(view.camera, view.glass, sim.worldTime, onboard)
-      media.afterRender()
-      dirty = false
-    }
+    const onboard = hud.pilot || !exterior
+    view.update(sim, onboard, fit(onboard ? 1 : 0))
+    exterior?.(sim, sim.time - before, hud.pilot)
+    draw(view.camera, view.glass, sim.worldTime, onboard)
+    media.afterRender()
+    dirty = false
     requestAnimationFrame(frame)
   }
   frame(last)

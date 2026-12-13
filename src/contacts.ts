@@ -20,20 +20,21 @@ const empty: typeof rocks = []
 export function nearbyRocks(p: Vector3) { return reefs.get(cell(p.x,p.z)) ?? empty }
 
 export class WreckContacts {
-  private grid = new Map<number,Triangle[]>()
+  private grid = new Map<number,{face: Triangle, low: number, high: number}[]>()
   add(geometry: BufferGeometry) {
     const xyz = geometry.getAttribute('position')
     const bounds = new Box3()
     for (let i = 0; i < xyz.count; i += 3) {
       const face = new Triangle().setFromAttributeAndIndices(xyz,i,i+1,i+2)
       bounds.setFromPoints([face.a,face.b,face.c])
-      index(this.grid,face,bounds.min.x,bounds.max.x,bounds.min.z,bounds.max.z)
+      index(this.grid,{face,low:bounds.min.y,high:bounds.max.y},bounds.min.x,bounds.max.x,bounds.min.z,bounds.max.z)
     }
   }
   collide(p: Vector3, radius: number, velocity?: Vector3) {
     const faces = this.grid.get(cell(p.x,p.z))
     if (!faces) return
-    for (const face of faces) {
+    for (const {face,low,high} of faces) {
+      if (p.y < low-radius || p.y > high+radius) continue
       const d = p.distanceTo(face.closestPointToPoint(p,point))
       if (d >= radius || !d) continue
       normal.subVectors(p,point).divideScalar(d)

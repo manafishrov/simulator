@@ -16,7 +16,7 @@ export const daylight = /* glsl */ `
 // Radial grid with centimetre-scale detail near the lens. Vertex displacement
 // gives real crest silhouettes and occlusion from either side of the interface.
 function oceanGrid() {
-  const spokes = 192, rings = 112
+  const spokes = 128, rings = 88
   const points: number[] = [], faces: number[] = []
   for (let i = 0; i <= rings; i++) {
     const radius = .12 * (Math.exp(i * 6.55 / rings) - 1)
@@ -86,7 +86,7 @@ export function createSurface(scene: T.Scene, water: WaterUniforms) {
           color = mix(sea, reflection, fresnel) + vec3(2.2,2.04,1.76)*specular;
           float froth = wash * smoothstep(.18,.55, fine.y + chop.x*.45);
           color = mix(color, vec3(.63,.82,.81), froth*.54);
-          alpha = mix(.48, 1., smoothstep(.0, .69, 1. - facing));
+          alpha = mix(.48, 1., max(smoothstep(.0, .69, 1. - facing),smoothstep(.32,.78,cameraPosition.y)));
         } else {
           // Total internal reflection outside the escape cone.
           vec3 transmitted = refract(ray, -n, 1.333);
