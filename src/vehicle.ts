@@ -56,7 +56,7 @@ function underwater(material: THREE.MeshStandardMaterial, water: WaterUniforms) 
       float caustic = texture2D(swell, uvWave + clock * vec2(.015, .005)).b;
       float surface = (reflect(-normalize(vViewPosition), normal) * mat3(viewMatrix)).y;
       float sky = smoothstep(-.3, .9, surface);
-      outgoingLight *= .67 + .68 * caustic;
+      outgoingLight *= mix(.67 + .68 * caustic, 1., smoothstep(-.2,.1,p.y));
       outgoingLight += vec3(.10,.28,.33) * sky * metalnessFactor * diffuseColor.rgb;
       if (diffuseColor.a < 1.) {
         float edge = pow(1. - abs(dot(normal, normalize(vViewPosition))), 2.);

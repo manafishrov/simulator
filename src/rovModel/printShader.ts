@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /*
  * Each printed mesh's local +Y is its build direction, so layers are measured
- * along normalize(modelMatrix[1]) in world space; meshopt quantization scales
+ * from the part origin along that axis. Meshopt quantization scales
  * raw positions per mesh.
  */
 
@@ -14,10 +14,16 @@ varying vec3 vMfZW;
 `;
 
 export const VERTEX_BODY = `
-vMfWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
-vMfAxisW = normalize(modelMatrix[1].xyz);
-vMfXW = normalize(modelMatrix[0].xyz);
-vMfZW = normalize(modelMatrix[2].xyz);
+// Measure from the part origin. World translation moves micron-scale
+// layers through the hull as it swings and loses precision offshore.
+mat3 part = mat3(modelMatrix);
+#ifdef USE_INSTANCING
+  part *= mat3(instanceMatrix);
+#endif
+vMfWorld = part * transformed;
+vMfAxisW = normalize(part[1]);
+vMfXW = normalize(part[0]);
+vMfZW = normalize(part[2]);
 `;
 
 /**
@@ -118,8 +124,10 @@ vec3 mfSmoothNormal = normalize(normal);
   float vd = dot(n, viewDir);
   if (vd < 0.05) n = normalize(n + viewDir * (0.05 - vd));
 
-  normal = normalize(mix(nGeo, n, mfStrength));
-  mfAO = mix(1.0, r.w, mfStrength);
+  // Fade subpixel bead normals before they shimmer during the orbit.
+  float strength = mfStrength * (1.0 - smoothstep(1.0, 4.0, fwidth(s0)));
+  normal = normalize(mix(nGeo, n, strength));
+  mfAO = mix(1.0, r.w, strength);
 }
 `;
 

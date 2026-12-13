@@ -1053,8 +1053,6 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
   const swim = shoals(submerged, uniforms)
   const school = sprats(submerged, uniforms)
   const motes = plankton(submerged)
-  // Prepare the first tile window before the first splash.
-  updateReef(hull)
   const caveFog = new T.Color(0x03181e)
   function update(time: number, camera: T.PerspectiveCamera, speed: number) {
     if (time < uniforms.clock.value) motes.setScalar(0)

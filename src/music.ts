@@ -198,15 +198,25 @@ function score(ctx: AudioContext) {
 }
 
 export function createMusic() {
+  // Build the reverb and instrument graph during loading. Starting them
+  // in the first pointer handler would block the opening camera move.
   let ctx: AudioContext | undefined
   let track: ReturnType<typeof score> | undefined
+  try {
+    ctx = new AudioContext({ latencyHint: 'playback' })
+    if (ctx.state === 'running') void ctx.suspend().catch(() => {})
+    track = score(ctx)
+  } catch {
+    // WebGL can still run on devices without an available audio output.
+  }
+  let unlocked = false
   let playing: boolean | undefined
   let wanted = true
   let timer = 0, stopTimer = 0
   let lastMix = -1
 
   function sync() {
-    if (!ctx || !track) return
+    if (!unlocked || !ctx || !track) return
     const active = wanted && !document.hidden
     if (active === playing) return
     playing = active
@@ -227,9 +237,8 @@ export function createMusic() {
     plunge() { if (playing) track?.plunge() },
     chime(found: number, total: number) { if (playing) track?.chime(found,total) },
     unlock() {
-      if (!ctx && window.AudioContext) {
-        ctx = new AudioContext({ latencyHint: 'playback' })
-        track = score(ctx)
+      if (!unlocked) {
+        unlocked = true
         sync()
       } else if (playing && ctx?.state === 'suspended') {
         void ctx.resume().catch(() => {})

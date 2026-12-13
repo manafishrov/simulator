@@ -42,7 +42,7 @@ function start() {
   const sim = new Simulation()
   const view = createCamera()
   const ocean = createOcean(scene, sim.position)
-  const render = createLens(renderer, ocean.uniforms.swell.value)
+  const { render, prepare } = createLens(renderer, ocean.uniforms.swell.value)
   addJellies(ocean.submerged, ocean.uniforms)
   const tether = createTether(scene, sim)
   const lamp = new THREE.SpotLight(0xe2f7ff, 32, 10, 0.52, 0.85, 2)
@@ -88,9 +88,23 @@ function start() {
     try {
       const { loadVehicle } = await import('./vehicle')
       exterior = await loadVehicle(scene, ocean.uniforms, hud.profile)
-      // Warm submerged materials before impact, while the reflective
-      // surface still hides that group from the title camera.
-      void renderer.compileAsync(ocean.submerged, view.camera, scene)
+      await prepare(scene, view.camera)
+      // The first draw also uploads the local terrain and texture buffers.
+      // Exercise the splash and wet port before starting the launch clock.
+      const shot = launch.splashFrame()
+      exterior.launch(launch.rig, 0, false)
+      renderer.setScissor(0, 0, 1, 1)
+      renderer.setScissorTest(true)
+      try {
+        draw(shot.camera, shot.eye, shot.time, false, 0)
+        renderer.render(scene, shot.camera)
+      } finally {
+        renderer.setScissorTest(false)
+      }
+      // Replace the scissored warm-up in the same browser frame.
+      const title = launch.update(0, fit)!
+      exterior.launch(launch.rig, 0, false)
+      draw(title.camera, title.eye, title.time, false, 0)
       launch.ready()
     } catch (error) {
       console.error(error)

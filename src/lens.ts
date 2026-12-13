@@ -152,7 +152,18 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
       }`,
   })))
 
-  return (scene: T.Scene, camera: T.PerspectiveCamera, glass: T.Vector3, time: number, onboard: boolean, config:Profile['camera']) => {
+  // Three compiles separate programs for the display and the wet camera
+  // target. Prepare both before the first wave reaches the glass.
+  async function prepare(scene: T.Scene, camera: T.Camera) {
+    const display = renderer.compileAsync(scene, camera)
+    const lens = renderer.compileAsync(screen, quadCamera)
+    renderer.setRenderTarget(feed)
+    const submerged = renderer.compileAsync(scene, camera)
+    renderer.setRenderTarget(null)
+    await Promise.all([display, lens, submerged])
+  }
+
+  function render(scene: T.Scene, camera: T.PerspectiveCamera, glass: T.Vector3, time: number, onboard: boolean, config:Profile['camera']) {
     const gap = glass.y - surfaceAt(glass.x, glass.z, time)
     const active = wet.update(time, gap)
     const {brightness,contrast,saturation,sharpness,exposureValue,rotation,hflip,vflip} = config
@@ -184,4 +195,5 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
     uniforms.bubbles.value = wet.bubbles
     renderer.render(screen, quadCamera)
   }
+  return { render, prepare }
 }

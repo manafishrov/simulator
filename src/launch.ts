@@ -144,7 +144,7 @@ export function createLaunch(
   still.id = 'postcard'
   title.append(document.getElementById('extras')!)
   document.body.append(still)
-  let origin = { x: 0, z: 0 }
+  let origin = randomDrop()
   // The launch rig can be redrawn after a model edit without touching a
   // paused vehicle, controller or cable.
   const rig = {
@@ -197,8 +197,8 @@ export function createLaunch(
       controls.finishRecording()
       controls.togglePause()
       menu(false)
+      origin = randomDrop()
     }
-    origin = randomDrop()
     rolling = true
     title.classList.add('rolling')
     title.inert = true
@@ -248,6 +248,11 @@ export function createLaunch(
       return
     }
     waterTime += dt
+    if (previous < impact && elapsed >= impact) onImpact()
+    return shotAt(elapsed, frame)
+  }
+
+  function shotAt(elapsed: number, frame: (amount: number) => number) {
     const age = elapsed - impact
     const approach = smooth(age, 3.1, 5.65)
     const aspect = frame(approach)
@@ -289,7 +294,6 @@ export function createLaunch(
       rig.tether[i].z += t * (0.16 + 2.7 * turn)
     }
     spray(age, height, x, z)
-    if (previous < impact && elapsed >= impact) onImpact()
 
     // Fly over the starboard rail, clear the tether and lower onto the
     // optical axis from above the nose. The hull leaves the frame below us.
@@ -324,6 +328,7 @@ export function createLaunch(
   }
   return {
     rig,
+    splashFrame: () => shotAt(impact + .44, () => innerWidth / innerHeight),
     update,
     cache,
     get diveTime() { return elapsed - finish },
