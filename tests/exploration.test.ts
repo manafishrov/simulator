@@ -42,6 +42,24 @@ test('the launch channel is open water and the eastern cave has a roof and open 
   for (const [x, z] of skylights) assert.equal(heightAt(ceiling, x, z), heightAt(crown, x, z))
 })
 
+test('the northern, western and southern depths share a continuous channel below 40 m', () => {
+  const routes = [
+    [[-17, -208], [12, -158], [-22, -104], [-6, -55], [-55, -24], [-75, 23]],
+    [[-224, 24], [-182, 39], [-133, 23], [-99, 31], [-75, 23]],
+    [[56, 196], [46, 142], [19, 88], [-48, 64], [-75, 23]],
+  ]
+  for (const route of routes) {
+    for (let i = 1; i < route.length; i++) {
+      const [x, z] = route[i - 1], [u, v] = route[i]
+      const steps = Math.ceil(Math.hypot(u - x, v - z))
+      for (let j = 0; j <= steps; j++) {
+        const t = j / steps
+        assert(floorAt(x + t * (u - x), z + t * (v - z)) < -40)
+      }
+    }
+  }
+})
+
 test('the camera logs each wreck only once when close and pointing at its surface', () => {
   const { models } = dive()
   const camera = new PerspectiveCamera(71, 4 / 3)
@@ -131,24 +149,35 @@ for (const [name, fork] of Object.entries({
   ],
 })) {
   test('the ' + name + ' passage reaches the far chamber without a reel stop', () => {
-    const { sim } = dive()
-    const route = [[5, -7, -4.8], [20, -7, -5], [39, -9, -5], ...fork, [104, -10, -9]]
-    const limit = (v: number) => Math.max(-1, Math.min(1, v))
-    const p = sim.position,
-      v = sim.velocity
-    for (const [x, y, z] of route) {
-      const distance = () => Math.hypot(x - p.x, y - p.y, z - p.z)
-      for (let i = 0; i < 48 * 120 && distance() > 0.36; i++) {
-        sim.step(1 / 120, [
-          limit((p.z - z) * 1.5 + v.z * 0.9),
-          limit((x - p.x) * 1.4 - v.x * 0.83),
-          limit((-y - sim.desiredDepth) * 3),
-        ])
-        assert(sim.tension < 20)
-      }
-      assert(distance() <= 0.36, 'blocked near ' + p.toArray())
-    }
+    driveRoute([[0, -6, 0], [5, -7, -4.8], [20, -7, -5], [39, -9, -5], ...fork, [104, -10, -9]])
   })
+}
+
+test('the outer gullies lead into the cave from three sides', () => {
+  driveRoute([[68, -6, -56], [68, -10, -51], [73, -10, -43], [79, -11, -36], [86, -11, -35]])
+  driveRoute([[44, -6, 45], [47, -9, 39], [55, -10, 29], [56, -10, 17]])
+  driveRoute([[130, -6, 2], [124, -9, 0], [115, -10, -6], [104, -10, -9]])
+})
+
+function driveRoute([[startX, , startZ], ...route]: number[][]) {
+  const { sim } = dive()
+  sim.reset(0, startX, startZ)
+  sim.stabilized = sim.depthHold = true
+  const limit = (v: number) => Math.max(-1, Math.min(1, v))
+  const p = sim.position,
+    v = sim.velocity
+  for (const [x, y, z] of route) {
+    const distance = () => Math.hypot(x - p.x, y - p.y, z - p.z)
+    for (let i = 0; i < 48 * 120 && distance() > 0.36; i++) {
+      sim.step(1 / 120, [
+        limit((p.z - z) * 1.5 + v.z * 0.9),
+        limit((x - p.x) * 1.4 - v.x * 0.83),
+        limit((-y - sim.desiredDepth) * 3),
+      ])
+      assert(sim.tension < 20)
+    }
+    assert(distance() <= 0.36, 'blocked near ' + p.toArray())
+  }
 }
 
 test('random drops position the hull and its own tender independently of other simulations', () => {

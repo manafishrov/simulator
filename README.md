@@ -31,7 +31,8 @@ The browser saves the pilot profile and discoveries locally. Each new dive
 starts with a fresh vehicle state, cable and launch point.
 
 Press **U** to level the ROV and **O** to hold depth. You can still drift
-sideways in the current. Shallow shelves give way to basins approaching 98 m.
+sideways in the current. Shallow shelves drop into connected channels
+up to about 98 m deep.
 In deep water, use the lights and watch the cable tension and depth reading.
 A depth target below the bottom cannot move the hull through the seabed.
 
@@ -158,8 +159,8 @@ The projection approximates the resulting forces before motor saturation.
 ## Seabed and wrecks
 
 The simulation blends three areas of real relief with a hand-shaped shelf,
-cave passages and local silt beds. Source distances and depths are compressed
-independently. All wrecks are original approximations. Their locations,
+branching channels, four cave entrances and local silt beds. Source distances and
+depths are compressed independently. All wrecks are original approximations. Their locations,
 depths, fittings and state of preservation are fictional.
 
 Elevation data comes from [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)

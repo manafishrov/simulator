@@ -2,7 +2,7 @@ import { MathUtils, Quaternion, Vector3 } from 'three'
 import { Controller } from './controller.ts'
 import { surfaceAt } from './waves.ts'
 import { collideHeadland, nearbyRocks, WreckContacts } from './contacts.ts'
-import { floorAt, headland, shelter } from './terrain.ts'
+import { cover, floorAt, heightAt, shelter } from './terrain.ts'
 
 const { clamp, RAD2DEG } = MathUtils
 
@@ -104,8 +104,7 @@ class Cable {
     // the pilot. Hold outside a cave so the line feeds through the entrance.
     const dx = hull.x - anchor.x, dz = hull.z - anchor.z
     const offset = Math.hypot(dx,dz)
-    const underRock = hull.y < -1 && hull.x >= headland.x && hull.x <= headland.x + headland.width &&
-      hull.z >= headland.z && hull.z <= headland.z + headland.depth
+    const underRock = hull.y < -1 && heightAt(cover,hull.x,hull.z) > 0
     if (offset > 22 && !underRock) {
       const follow = Math.min(3,(offset-22)*.55)*dt/offset
       anchor.x += dx*follow

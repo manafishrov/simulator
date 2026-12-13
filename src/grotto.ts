@@ -89,6 +89,7 @@ function sponges(scene: T.Object3D, material:T.Material) {
   const pose = new T.Object3D(), color = new T.Color()
   const beds: T.InstancedMesh[] = []
   for (const [x,z,spread,tint,size] of [[35,-4,8,0xcd7534,.71],[58,17,10,0xe19d53,1.08],
+    [70,-49,6,0xe5b569,1.5],[48,39,6,0xc9562d,1.8],[122,-2,7,0xef9049,1.7],
     [65,-24,10,0xd7ccaf,1.7],[82,-4,8,0x963c25,.94],[104,-9,8,0xe3c696,1.27],
     [-175,82,6,0xe79b34,.88],[77,-89,7,0xc96347,1.4],[-181,63,8,0xe1c890,1.3],
     [-88,-128,11,0xec8c47,.8],[72,101,9,0xb9735d,1.25],[-14,-193,10,0xeacc8a,1.68],

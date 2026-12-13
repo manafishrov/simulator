@@ -5,7 +5,7 @@ import { createSurface, daylight } from './surface'
 import { waveShader } from './waves'
 import { flowAt } from './physics'
 import type { Species } from './wildlife'
-import { floorAt, nearWreck, randomSequence, rockRadius, rocks, shelter, skylights, wrecks } from './terrain'
+import { columns, cover, floorAt, headland, heightAt, nearWreck, rows, randomSequence, rockRadius, rocks, shelter, skylights, wrecks } from './terrain'
 
 // One tile supplies smooth swell, fine sediment and the focusing pattern of
 // sunlight. Splat a regular grid of light rays displaced by a sum of waves.
@@ -64,7 +64,7 @@ function waterTexture() {
 // Project sunbeams to an angular coordinate around the refracted sun. Both
 // the seafloor and the water dome see the same shafts, with no ray-march.
 const water = /* glsl */ `
-  uniform sampler2D swell;
+  uniform sampler2D swell, overhang;
   uniform float clock;
   uniform vec3 hull;
   uniform float cave;
@@ -72,8 +72,9 @@ const water = /* glsl */ `
   const vec3 skylight = vec3(-.385, .544, -.745);
   vec2 projectSun(vec3 p) { return p.xz - p.y * sun.xz / sun.y; }
   float shadeAt(vec3 p) {
-    return smoothstep(14., 24., p.x) * (1. - smoothstep(118.,124.,p.x))
-      * smoothstep(-50.,-40.,p.z) * (1.-smoothstep(31.,40.,p.z)) * (1.-smoothstep(-4.,-1.,p.y));
+    vec2 uv = (p.xz-vec2(${headland.x}.,${headland.z}.)) / vec2(${headland.width}.,${headland.depth}.);
+    if (any(lessThan(uv,vec2(0.))) || any(greaterThan(uv,vec2(1.)))) return 0.;
+    return texture2D(overhang,uv).r * (1.-smoothstep(-4.,-1.,p.y));
   }
   float daylightAt(vec3 p) {
     vec2 q = p.xz + p.y * vec2(.24,.16);
@@ -196,6 +197,7 @@ function waterSurface(scene: T.Scene, uniforms: WaterUniforms) {
 
 export type WaterUniforms = {
   swell: { value: T.Texture }
+  overhang: { value: T.Texture }
   clock: { value: number }
   drift: { value: T.Vector3 }
   hull: { value: T.Vector3 }
@@ -304,6 +306,16 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' 
           float ridges = sin(28. * world.z + 11. * world.x + 11. * broad + 2.5 * eddy);
           vec3 sand = .15 + 2.65 * seabed * seabed;
           diffuseColor.rgb *= sand * (.73 + .27 * grain + eddy * .24 + .095 * smoothstep(.16,.72,broad) * ridges);
+          // Current-scoured banks expose bedding where sand cannot stay.
+          vec3 slope = abs(normalize(vNormal * mat3(viewMatrix)));
+          float exposed = 1.-smoothstep(.59,.92,slope.y+.14*(eddy-.5));
+          if (exposed > .0) {
+            vec2 q = vec2(0.,world.y*.29+.08*broad);
+            vec3 strata = mix(texture2D(stone,q+vec2(world.x*.19,0.)).rgb,
+                              texture2D(stone,q+vec2(world.z*.19,0.)).rgb,
+                              slope.x/(slope.x+slope.z+.001));
+            diffuseColor.rgb = mix(diffuseColor.rgb,vColor.rgb*(.08+2.1*strata*strata),exposed);
+          }
         ` : ''}
         ${kind === 'wreck' || kind === 'airframe' ? `
           vec2 plate = world.xy + world.z*vec2(.63,.74);
@@ -331,7 +343,11 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' 
           q.y += .035*broad;
           vec3 stoneColor = texture2D(stone,q.zy).rgb*w.x + texture2D(stone,q.xz).rgb*w.y
             + texture2D(stone,q.xy).rgb*w.z;
-          diffuseColor.rgb *= .11+4.65*stoneColor*stoneColor;
+          float bedding = world.y+.13*world.x-.09*world.z+.26*broad;
+          float seam = smoothstep(.32,.5,abs(fract(bedding*.89+.13*stoneColor.r)-.5));
+          float silt = w.y*smoothstep(.34,.83,broad)*smoothstep(-24.,-6.,world.y);
+          diffuseColor.rgb *= (.13+4.15*stoneColor*stoneColor)*(1.-.29*seam);
+          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.26,.23,.16),silt*.42);
         ` : ''}
         ${kind === 'fish' ? `
           float eye = length(localDetail - vec2(.361,.023));
@@ -507,14 +523,19 @@ function reef(scene: T.Group, uniforms: WaterUniforms) {
     const k = rockRadius(x, y, z)
     vertices.setXYZ(i, x * k, y * k, z * k)
     const algae = T.MathUtils.smoothstep(y + (k - .955) * 2, .1, .93)
-    color.set(0x4f4c49).lerp(new T.Color(0x7c8047), algae)
+    color.set(0x66625d).lerp(new T.Color(0x868564), algae)
     tint.setXYZ(i, color.r, color.g, color.b)
   }
   boulder.setAttribute('color', tint)
   boulder.computeVertexNormals()
   const crags = new T.InstancedMesh(boulder, material, rocks.length)
+  const halfTurn = new T.Matrix4().makeRotationY(Math.PI)
   rocks.forEach((r, i) => {
-    crags.setMatrixAt(i, matrix.makeScale(r.rx, r.ry, r.rz).setPosition(r.x, r.y, r.z))
+    matrix.makeScale(r.rx, r.ry, r.rz)
+    if (r.flipped) matrix.multiply(halfTurn)
+    crags.setMatrixAt(i, matrix.setPosition(r.x, r.y, r.z))
+    const tone = .78+.18*Math.sin(.31*r.x+.09*r.z)+.08*Math.cos(.43*r.y)
+    crags.setColorAt(i,color.setRGB(tone,tone*.99,tone*(r.y < -24 ? 1.09 : .91)))
   })
   scene.add(crags)
   const invertebrates = rockLife(scene, uniforms, boulder)
@@ -617,6 +638,7 @@ function rockLife(scene: T.Group, uniforms: WaterUniforms, boulder: T.BufferGeom
   const scatter = randomSequence(7304)
   for (const rock of rocks) {
     stone.position.set(rock.x,rock.y,rock.z)
+    stone.rotation.y = rock.flipped ? Math.PI : 0
     stone.scale.set(rock.rx,rock.ry,rock.rz)
     stone.updateMatrixWorld()
     if (rock.y > -3 || (rock.ry<5 && Math.hypot(rock.x,rock.z)>128 && scatter()>.18 &&
@@ -632,7 +654,7 @@ function rockLife(scene: T.Group, uniforms: WaterUniforms, boulder: T.BufferGeom
       probe.ray.direction.set(0,-1,0)
       const hit = probe.intersectObject(stone)[0]
       if (!hit?.face) continue
-      const normal = hit.face.normal.clone().divide(stone.scale).normalize()
+      const normal = hit.face.normal.clone().applyQuaternion(stone.quaternion).divide(stone.scale).normalize()
       placement.position.copy(hit.point).addScaledVector(normal, .002)
       placement.quaternion.setFromUnitVectors(up, normal)
       placement.rotateY(random() * Math.PI)
@@ -646,7 +668,7 @@ function rockLife(scene: T.Group, uniforms: WaterUniforms, boulder: T.BufferGeom
         rock.y + rock.ry * 1.5, rock.z + rock.rz * (.56 - scatter() * .7))
       const hit = probe.intersectObject(stone)[0]
       if (!hit?.face) continue
-      const normal = hit.face.normal.clone().divide(stone.scale).normalize()
+      const normal = hit.face.normal.clone().applyQuaternion(stone.quaternion).divide(stone.scale).normalize()
       placement.position.copy(hit.point)
       placement.quaternion.setFromUnitVectors(up, normal.lerp(up, .66).normalize())
       placement.rotateY((scatter() - .5) * 2.4)
@@ -1009,7 +1031,11 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
     tile.wrapS=tile.wrapT=T.RepeatWrapping
     return tile
   }
+  const overhang = new T.DataTexture(Uint8Array.from(cover,v=>Math.round(v*255)),columns,rows,T.RedFormat)
+  overhang.minFilter = overhang.magFilter = T.LinearFilter
+  overhang.needsUpdate = true
   const uniforms = {
+    overhang: { value: overhang },
     cave: { value: 0 },
     stone: { value: texture('cliff_side') },
     grains: { value: texture('gravelly_sand') },
@@ -1042,9 +1068,7 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
     swim(time,camera.position)
     school.update(time, camera.position)
     const eye = camera.position
-    uniforms.cave.value = T.MathUtils.smoothstep(eye.x,14,24) * (1-T.MathUtils.smoothstep(eye.x,118,125))
-      * T.MathUtils.smoothstep(eye.z,-50,-40)*(1-T.MathUtils.smoothstep(eye.z,30,40))
-      * (1-T.MathUtils.smoothstep(eye.y,-4,-1))
+    uniforms.cave.value = Math.max(0,heightAt(cover,eye.x,eye.z)) * (1-T.MathUtils.smoothstep(eye.y,-4,-1))
     scene.fog!.color.set(0x074269).lerp(caveFog, shelter(eye.x,eye.y,eye.z))
     updateReef(eye)
     grotto(time,eye)
