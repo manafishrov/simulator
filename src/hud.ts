@@ -81,7 +81,7 @@ function layout() {
       'Achievements',
       `
       <strong>Survey log &nbsp; <output></output></strong>
-      <p>Centre a find in the pilot camera within 7 m, or enter a natural landmark to log it here.</p>
+      <p>Follow debris and mooring lines. Bring a wreck or animal into view at close range, or explore a hidden chamber.</p>
       <ul></ul>`,
     )}
     ${sheet(

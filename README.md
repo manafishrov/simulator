@@ -2,7 +2,7 @@
 
 Pilot the eight-thruster Manafish on one fictional seabed. Four launch points
 give the 190 m tether overlapping coverage of the reef, canyon, rift and seamount.
-The 15 achievements include historic wrecks, archaeological finds and natural landmarks.
+The 22 achievements cover wrecks, archaeology, underwater structures, wildlife and flooded caves.
 The simulator runs locally with WebGL 2 and WebAssembly. It has no connection to an ROV or the
 desktop app.
 
@@ -34,8 +34,10 @@ sideways in the current. Shallow shelves give way to basins approaching 98 m.
 In deep water, use the lights and watch the cable tension and depth reading.
 A depth target below the bottom cannot move the hull through the seabed.
 
-Centre a wreck in the onboard camera from within 7 m to log it. Natural
-landmarks unlock as you enter them. **Achievements** lists only your finds,
+Follow the debris, shoals and mooring lines. Frame part of a wreck or structure
+within 9.5 m of the camera to log it. Wildlife passes return on a loop.
+Get within 8 m of a large animal or 4 m of a turtle to record a sighting.
+Hidden chambers unlock as you enter them. **Achievements** lists only your finds,
 with links to the real places that inspired them. There is no site map.
 If browser storage is blocked, changes last for the current session.
 
@@ -231,9 +233,10 @@ with the simulator. No map service or API key is needed during a dive.
 
 The simulation and controls are independent of the scene. The seafloor and rock
 positions live in `src/terrain.ts`, shared by contact detection and rendering.
-The water and marine life are in `src/ocean.ts`, `src/jellies.ts` and
-`src/grotto.ts`. The launch is in `src/launch.ts`. The wreck meshes and survey
-log are in `src/wrecks.ts` and `src/discoveries.ts`.
+The water and marine life are in `src/ocean.ts`, `src/jellies.ts`, `src/wildlife.ts`
+and `src/grotto.ts`. The launch is in `src/launch.ts`. The wrecks, underwater
+structures and debris are in `src/wrecks.ts`, `src/sites.ts` and `src/trails.ts`.
+The survey log is in `src/discoveries.ts`.
 
 ## License
 

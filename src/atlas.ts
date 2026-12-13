@@ -42,7 +42,14 @@ export const references = {
   cenote: ['Twin windows','Dos Ojos, México','Sunlight pours through gaps in the limestone over flooded stalactite galleries.','https://www.padi.com/dive-site/mexico/cenote-dos-ojos-4/'],
   limestone: ['Hanging gardens','Great Blue Hole, Belize','A flooded cave preserves stalactites that grew when the limestone was above water.','https://www.travelbelize.org/attraction/blue-hole/'],
   bloom: ['Jellyfish chamber','Jellyfish Lake, Palau','The sheltered bloom here draws on the marine lake of Eil Malk.','https://coralreefpalau.org/research/marine-lakes/jellyfish-lake-conditions-and-forecast/'],
-  canyon: ['Canyon axis','Monterey Canyon, California','Submarine channels carry sediment down from the coast into deep water.','https://www.mbari.org/know-your-ocean/monterey-canyon/'],
-  summit: ['Submerged summit','Kamaʻehuakanaloa, Hawaiʻi','The summit of this submarine volcano lies nearly a kilometre below the waves.','https://www.usgs.gov/volcanoes/kama%E2%80%98ehuakanaloa'],
+  locomotives: ['The lost locomotives','Long Branch, New Jersey','Divers found two steam locomotives standing side by side on the Atlantic seabed.','https://njmt.org/files/2022/01/SunkenLocoInfoArticles.pdf#page=2'],
+  aquarius: ['Aquarius Reef Base','Conch Reef, Florida Keys','Researchers live and work inside this underwater laboratory. A buoy at the surface supplies air and power.','https://environment.fiu.edu/aquarius/about/'],
+  curon: ['The drowned village','Lake Resia, Italy','The bell tower of old Curon still rises out of the reservoir. Here the water has covered even the spire.','https://www.suedtirolerland.it/en/highlights/sights/church-tower-in-lake-resia/'],
+  alvin: ['DSV Alvin','Galápagos Rift, Pacific','In 1977, scientists diving in Alvin found communities living around hot springs on the ocean floor.','https://www.whoi.edu/feature/history-hydrothermal-vents/discovery/1977.html'],
+  heracleion: ['Guardians of the temple','Thonis-Heracleion, Egypt','Archaeologists recovered colossal statues of a king and queen from this submerged port in the Nile Delta.','https://www.franckgoddio.org/projects/sunken-civilizations/heracleion/interactive-maps/important-objects/'],
+  shark: ['Whale shark','Ningaloo Coast, Australia','A checkerboard of pale spots crosses the back of this filter feeder. Whale sharks gather off Ningaloo each year.','https://whc.unesco.org/en/list/1369/'],
+  manta: ['Reef manta rays','Hanifaru Bay, Maldives','The rays unfurl two fins beside their mouths to funnel plankton as they feed.','https://www.mantatrust.org/updates-on-adopted-manta-rays'],
+  turtle: ['Honu','Kaloko-Honokōhau, Hawaiʻi','Green sea turtles graze in the shallows along this stretch of volcanic coast.','https://www.nps.gov/kaho/learn/nature/turtles.htm'],
+  squid: ['Giant squid','Ogasawara Islands, Japan','A camera crew filmed a living giant squid deep in the ocean off these islands.','https://www.smithsonianmag.com/smart-news/elusive-giant-squid-captured-on-film-for-the-first-time-540930/'],
 } as const
 export type Discovery = keyof typeof references

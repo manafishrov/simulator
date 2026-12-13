@@ -36,6 +36,11 @@ const sites = [
   { id: 'uluburun', x: 40, z: -10, yaw: -.27, list: .02, length: 5, beam: 3.6, range: 3.5 },
   { id: 'whale', x: 84, z: 15, yaw: 1.36, list: -.06, length: 12, beam: 3, range: 7 },
   { id: 'vents', x: 63, z: -24, yaw: .12, list: 0, length: 5, beam: 4, range: 4 },
+  { id: 'locomotives', x: -163, z: 5, yaw: -.76, list: -.04, length: 8, beam: 7, range: 6 },
+  { id: 'aquarius', x: -147, z: -7, yaw: 1.12, list: 0, length: 14, beam: 7, range: 8 },
+  { id: 'curon', x: -6, z: 166, yaw: .33, list: 0, length: 10, beam: 10, range: 7 },
+  { id: 'alvin', x: -12, z: -196, yaw: .57, list: 0, length: 7, beam: 4, range: 5 },
+  { id: 'heracleion', x: -23, z: -9, yaw: .39, list: -.045, length: 8, beam: 11, range: 7 },
 ] as const
 export const wrecks = sites.map(s => ({ ...s, name: references[s.id][0], y: bed(s.x,s.z) - .32 }))
 
@@ -199,6 +204,12 @@ function makeReef() {
     if (moorings.some(m => Math.hypot(x-m.x,z-m.z)<10)) continue
     const r = .7+random()**2*4.3
     reef.push(outcrop(x,z,r,r*(.54+random()),r*(.6+random())))
+  }
+  // Reef walls at the canyon edge frame a clear approach to the rail wreck.
+  for (const [x,z,r,h] of [[-166.9,14,2.55,5.3],[-159,14.4,2.22,2.61],[-168,10,2.2,4.12],
+    [-155,5,2.19,3.75],[-151,1,1.91,2.5],[-1,171,1.7,5.4],[-10,156,2.6,6.1],
+    [-16,-7,1.6,2.2],[-20,-17,2.1,2.33],[-10,-190,1.7,2.2],[-7,-201,2.15,3.8]]) {
+    reef.push(outcrop(x,z,r,h,1.13*r))
   }
   return reef
 }

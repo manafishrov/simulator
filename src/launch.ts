@@ -326,6 +326,7 @@ export function createLaunch(
     rig,
     update,
     cache,
+    get diveTime() { return elapsed - finish },
     get needsCache() {
       return !still.dataset.ready
     },

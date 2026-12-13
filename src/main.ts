@@ -6,6 +6,8 @@ import { createCapture } from './capture'
 import { references } from './atlas'
 import { createJournal } from './journal'
 import { createLog, loadFinds, placeLink, total } from './discoveries'
+import { createTrails } from './trails'
+import { createWildlife } from './wildlife'
 import { createWrecks } from './wrecks'
 import { createHud } from './hud'
 import { addJellies } from './jellies'
@@ -60,6 +62,9 @@ function start() {
     sim.wrecks,
     wetMaterial(ocean.uniforms, 'airframe'),
   )
+  const trails = createTrails(ocean.submerged, wetMaterial(ocean.uniforms, 'airframe'), sim.wrecks)
+  const scenery = [...models, ...trails]
+  const wildlife = createWildlife(ocean.submerged, id => wetMaterial(ocean.uniforms, id))
   const found = loadFinds()
   const journal = createJournal(found)
   document.getElementById('log')!.onclick = journal.show
@@ -178,10 +183,11 @@ function start() {
     lamp.position.set(0, 0, -0.18).applyQuaternion(vehicle.orientation).add(vehicle.position)
     lamp.target.position.set(0, -0.26, -1.18).applyQuaternion(vehicle.orientation).add(vehicle.position)
     ocean.update(time, camera, sim.currentSpeed)
-    for (const mesh of models)
+    wildlife.update(launch.active ? launch.diveTime : sim.time, camera.position)
+    for (const mesh of scenery)
       mesh.visible = mesh.geometry.boundingSphere!.distanceToPoint(camera.position) < 30
     if (onboard && !launch.active && sim.time >= nextSurvey) {
-      observe(camera)
+      observe(camera, wildlife.animals, scenery)
       nextSurvey = sim.time + 0.1
     }
     // The tracking camera follows the ROV through the surface after impact.

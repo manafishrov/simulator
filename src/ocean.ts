@@ -4,6 +4,7 @@ import { createGrotto } from './grotto'
 import { createSurface, daylight } from './surface'
 import { waveShader } from './waves'
 import { flowAt } from './physics'
+import type { Species } from './wildlife'
 import { moorings } from './atlas'
 import { floorAt, nearWreck, randomSequence, rockRadius, rocks, shelter, skylights, wrecks } from './terrain'
 
@@ -204,10 +205,11 @@ export type WaterUniforms = {
   grains: { value: T.Texture }
 }
 
-export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' | 'sand' | 'rock' | 'kelp' | 'fish' | 'star' | 'fan' | 'sprat') {
+export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' | 'sand' | 'rock' | 'kelp' | 'fish' | 'star' | 'fan' | 'sprat' | Species) {
+  const animal = ['shark','manta','turtle','squid'].includes(kind)
   const material = new T.MeshLambertMaterial({
     vertexColors: true,
-    side: kind === 'airframe' || kind === 'wreck' || kind === 'kelp' || kind === 'fish' ? T.DoubleSide : T.FrontSide,
+    side: animal || kind === 'airframe' || kind === 'wreck' || kind === 'kelp' || kind === 'fish' ? T.DoubleSide : T.FrontSide,
   })
   material.customProgramCacheKey = () => kind
   material.onBeforeCompile = (shader) => {
@@ -217,6 +219,7 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' 
       uniform vec3 drift;
       varying vec3 world;
       varying vec2 localDetail;
+      varying vec3 skinPoint;
     ` + shader.vertexShader.replace('#include <project_vertex>', `
       ${kind === 'kelp' ? `
         float phase = position.x * .7 + position.z * .46 + clock * .83;
@@ -228,12 +231,58 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' 
         float beat = clock * 11. + float(gl_InstanceID) + position.x * 5.;
         transformed.z += .11 * smoothstep(.0, .5, -position.x) * sin(beat);
       ` : ''}
+      ${animal ? 'skinPoint = position;' : ''}
+      ${kind === 'shark' ? `
+        float bend = smoothstep(-.9,4.6,-position.x);
+        transformed.z += bend * sin(clock * 2.28 + position.x * .82);
+        transformed.x += .17 * bend * bend;
+      ` : ''}
+      ${kind === 'manta' ? `
+        float span = max(0.,abs(position.z)-.41);
+        float beat = sin(2.21*clock-.72*span+position.x*.42);
+        transformed.y += .29*span*span*beat;
+        transformed.z *= 1.-.071*span*beat*beat;
+        transformed.y += .19*smoothstep(1.,3.,-position.x)*cos(1.6*clock+position.x);
+      ` : ''}
+      ${kind === 'turtle' ? `
+        float stroke = sin(2.91*clock-2.2*abs(position.z));
+        float tip = smoothstep(.4,1.24,abs(position.z));
+        transformed.y += tip*.49*stroke;
+        transformed.x += tip*.18*cos(2.91*clock);
+      ` : ''}
+      ${kind === 'squid' ? `
+        float curl = smoothstep(.89,4.8,position.x);
+        transformed.yz += curl*vec2(.32*sin(2.*clock+position.x*2.+position.z),.48*cos(1.4*clock+position.x));
+        transformed.yz *= 1.+.074*sin(3.*clock+position.x)*smoothstep(.0,1.,-position.x);
+      ` : ''}
       #include <project_vertex>
       world = (vec4(mvPosition.xyz, 1.) * viewMatrix).xyz + cameraPosition;
     `)
-    shader.fragmentShader = water + 'uniform sampler2D stone, grains;\nvarying vec3 world; varying vec2 localDetail;\n' + shader.fragmentShader
+    shader.fragmentShader = water + 'uniform sampler2D stone, grains;\nvarying vec3 world; varying vec2 localDetail; varying vec3 skinPoint;\n' + shader.fragmentShader
       .replace('#include <color_fragment>', `
         #include <color_fragment>
+        ${kind === 'shark' ? `
+          vec2 tile = vec2(skinPoint.x,skinPoint.y+.52*abs(skinPoint.z))*4.8;
+          tile.x += .24*sin(tile.y*.54);
+          float spot = 1.-smoothstep(.099,.17,length(fract(tile)-.5));
+          float bar = smoothstep(.463,.499,abs(fract(tile.x*.25)-.5));
+          if (vColor.b > .06 && vColor.b < .25 && skinPoint.y > -.31)
+            diffuseColor.rgb += vec3(.77,.84,.79)*(spot+.21*bar);
+        ` : ''}
+        ${kind === 'turtle' ? `
+          vec2 scute=skinPoint.xz*vec2(4.5,5.3);
+          scute.x+=.5*mod(floor(scute.y+.5),2.);
+          vec2 cell=abs(fract(scute+.5)-.5);
+          float edge=max(cell.x,.55*cell.x+.92*cell.y);
+          if(skinPoint.y>.09 && skinPoint.x<.6 && abs(skinPoint.z)<.47)
+            diffuseColor.rgb+=vec3(.39,.28,.084)*smoothstep(.44,.51,edge);
+        ` : ''}
+        ${kind === 'manta' ? `
+          float w=abs(skinPoint.z);
+          if(skinPoint.y>.01 && w>.3 && w<1.37)
+            diffuseColor.rgb += vec3(.32,.39,.42)*smoothstep(.38,.47,skinPoint.x+.24*w)
+              *(1.-smoothstep(.51,.66,skinPoint.x+.24*w));
+        ` : ''}
         vec2 coord = world.xz + world.y * vec2(.78,.42);
         vec2 uvWave = projectSun(world) * .124;
         float broad = texture2D(swell, coord * .063).r;
@@ -563,7 +612,8 @@ function rockLife(scene: T.Group, uniforms: WaterUniforms, boulder: T.BufferGeom
     stone.position.set(rock.x,rock.y,rock.z)
     stone.scale.set(rock.rx,rock.ry,rock.rz)
     stone.updateMatrixWorld()
-    if (rock.y > -3 || (Math.hypot(rock.x,rock.z)>128 && scatter()>.18)) continue
+    if (rock.y > -3 || (Math.hypot(rock.x,rock.z)>128 && scatter()>.18 &&
+      !moorings.some(m=>Math.hypot(m.x-rock.x,m.z-rock.z)<35))) continue
     const side = Math.sign(-rock.x)
     for (let i = 0; i < 3; i++) {
       const across = .38 + random() * .41
@@ -601,7 +651,9 @@ function rockLife(scene: T.Group, uniforms: WaterUniforms, boulder: T.BufferGeom
   }
   // Bright fans colonise the high-flow margins of the windows and the
   // exposed ledge beside the offshore summit. Keep their trunks in silt.
-  for (const [x,z] of [[37,-9],[57,18],[85,12],[101,-12],[-36,197],[-219,21],[-173,-3],[-13,-200]]) {
+  for (const [x,z] of [[37,-9],[57,18],[85,12],[101,-12],[-36,197],[-219,21],[-173,-3],[-13,-200],
+    [-166,12],[-159,12],[-158,5],[-153,1],[-149,-3],[-157,-9],[-164,-6],[-10,-193],
+    [-7,-199],[-8,169],[-2,163],[2,159],[-18,-8],[-22,-15],[-27,-3],[-29,7]]) {
     for (let i=0;i<7;i++) {
       const u=x+scatter()*3-1.5,v=z+scatter()*2-1
       placement.position.set(u,floorAt(u,v)-.05,v)
@@ -693,6 +745,22 @@ function kelp(scene: T.Group, uniforms: WaterUniforms) {
       const a=random()*6.28, radius=2+random()*31
       const x=m.x+Math.sin(a)*radius, z=m.z+Math.cos(a)*radius, y=floorAt(x,z)
       if (y > -20) clump(x,y-.12,z,.3+random()**3*3.6)
+    }
+  }
+  for (const [x,z] of [[-166,14],[-160,14],[-159,10],[-154,4],[-151,1],[-160,-4],[-165,-8]]) {
+    for (let i=0;i<15;i++) {
+      const u=x+random()*2-1,v=z+random()*2-1
+      clump(u,floorAt(u,v)-.14,v,1.6+random()**2*6)
+    }
+  }
+  // The shallow sill runs between the kelp channel and the western canyon.
+  // Leave lanes of sand between stands, with the tallest fronds on the edge.
+  for (let i=0;i<24;i++) {
+    const x=-39-i*4.2, z=-7+7*Math.sin(i*.57)
+    for(let j=0;j<15;j++) {
+      const u=x+random()*5-2.5, v=z+random()*6-3
+      const y=floorAt(u,v)
+      clump(u,y-.06,v,Math.min(-y-.65,.45+random()**2*4.9))
     }
   }
   const foliage = wetMaterial(uniforms, 'kelp')
@@ -802,7 +870,8 @@ function sprats(scene: T.Group, uniforms: WaterUniforms) {
   shape.setIndex(indices)
   shape.computeVertexNormals()
   const school = new T.InstancedMesh(shape, wetMaterial(uniforms, 'sprat'), 218)
-  school.boundingSphere = new T.Sphere(new T.Vector3(0,-4.99,-8.7), 5.3)
+  school.boundingSphere = new T.Sphere(new T.Vector3(), 5.3)
+  school.position.set(0,-4.99,-8.7)
   const random = randomSequence(422)
   const shoal = Array.from({ length: school.count }, () => {
     const lag = random() * 2 - 1
@@ -813,11 +882,16 @@ function sprats(scene: T.Group, uniforms: WaterUniforms) {
   })
   const pose = new T.Object3D()
   scene.add(school)
-  const shoals = [[-11,-29,-191],[-9,-54,-188],[-12,-90,-198],[-211,-71,20],
-    [-6,-57,-48],[41,-74,190],[-163,-7,10],[-172,-11,-19],[-8,-8,-192],[2,-8,165],[-36,-10,197],[-21,-8,-23],[-9,-10,-46],[38,-8,-6],[59,-9,19],[105,-8,-9]].map(([x,y,z]) => {
+  const shoals = [[-7,-16,-190],[-11,-29,-191],[-5,-41,-195],[-9,-54,-188],[-8,-68,-193],[-10,-79,-195],[-12,-90,-198],[-211,-71,20],
+    [-6,-57,-48],[-3,-23,-36],[-4,-41,-39],[-6,-8,-85],[-7,-11,-116],[-10,-10,-148],
+    [-39,-4,-7],[-66,-5,-9],[-93,-4,-3],[-121,-5,-10],[0,-4,33],[4,-6,59],[-3,-7,86],[3,-9,114],[4,-12,142],
+    [41,-74,190],[-163,-7,10],[-172,-11,-19],[-8,-8,-192],[2,-8,165],[-36,-10,197],[-21,-8,-23],[-9,-10,-46],[38,-8,-6],[59,-9,19],[105,-8,-9]].map(([x,y,z]) => {
     const fish = school.clone()
     fish.instanceMatrix = school.instanceMatrix
-    fish.position.set(x,y+4.99,z+8.7)
+    fish.position.set(x,y,z)
+    fish.rotation.y=random()*Math.PI*2
+    fish.scale.setScalar(.73+random()*.55)
+    fish.count=Math.floor((.37+random()*.63)*school.count)
     scene.add(fish)
     return fish
   })
@@ -832,10 +906,10 @@ function sprats(scene: T.Group, uniforms: WaterUniforms) {
     shoal.forEach((f, i) => {
       const a = centre - f.lag * stretch + .018 * Math.sin(f.beat + time * 2.6)
       const sin = Math.sin(a), cos = Math.cos(a)
-      const height = -4.99 + .46 * Math.sin(3 * a + .38 * time) + .53 * f.rise / stretch
+      const height = .46 * Math.sin(3 * a + .38 * time) + .53 * f.rise / stretch
       const bank = .62 * Math.sin(4 * a + time * .44) + .15 * Math.sin(f.beat + time)
       const r = f.side * .81
-      pose.position.set((3.12 + r) * sin, height, -8.7 - (1.84 + r) * cos)
+      pose.position.set((3.12 + r) * sin, height, -(1.84 + r) * cos)
       pose.rotation.set(bank, -Math.atan2(1.84 * sin, 3.12 * cos), .36 * Math.cos(3 * a + .38 * time), 'YZX')
       pose.scale.setScalar(f.size)
       pose.updateMatrix()
@@ -906,7 +980,7 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
   const submerged = new T.Group()
   scene.add(submerged)
   const updateReef = reef(submerged, uniforms)
-  const grotto = createGrotto(submerged,wetMaterial(uniforms,'rock'))
+  const grotto = createGrotto(submerged,wetMaterial(uniforms,'rock'),wetMaterial(uniforms,'fan'))
   const updateKelp = kelp(submerged, uniforms)
   const swim = shoals(submerged, uniforms)
   const school = sprats(submerged, uniforms)

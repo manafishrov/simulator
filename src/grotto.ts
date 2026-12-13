@@ -75,7 +75,7 @@ function flowstone(scene: T.Object3D, material: T.Material) {
 
 // Cold-water sponge beds in the sheltered reaches. Each colony has its own
 // palette and size distribution, from low rust-coloured cups to tall ivory tubes.
-function sponges(scene: T.Object3D) {
+function sponges(scene: T.Object3D, material:T.Material) {
   const rng = randomSequence(482)
   const profile = [[0,0],[.08,0],[.067,.36],[.123,.6],[.112,.67],[.084,.65],[.069,.52],[0,.47]]
   const shape = new T.LatheGeometry(profile.map(([x,y]) => new T.Vector2(x,y)),7)
@@ -88,9 +88,13 @@ function sponges(scene: T.Object3D) {
   shape.setAttribute('color',colors)
   const pose = new T.Object3D(), color = new T.Color()
   const beds: T.InstancedMesh[] = []
-  const material = new T.MeshLambertMaterial({vertexColors:true})
   for (const [x,z,spread,tint,size] of [[35,-4,8,0xcd7534,.71],[58,17,10,0xe19d53,1.08],
-    [65,-24,10,0xd7ccaf,1.7],[82,-4,8,0x963c25,.94],[104,-9,8,0xe3c696,1.27]]) {
+    [65,-24,10,0xd7ccaf,1.7],[82,-4,8,0x963c25,.94],[104,-9,8,0xe3c696,1.27],
+    [-160,12,6,0xe79b34,.88],[-152,0,7,0xc96347,1.4],[-166,-7,8,0xe1c890,1.3],
+    [-20,-8,11,0xec8c47,.8],[-30,6,9,0xb9735d,1.25],[-14,-193,10,0xeacc8a,1.68],
+    [-1,166,9,0xa5412b,1.52],[-7,152,12,0xd0b99e,1.83],
+    [3,37,11,0xec7742,1.14],[-2,59,14,0xeacf86,1.37],[3,83,14,0xa13d2c,1.56],
+    [-1,110,16,0xe7ae5b,1.64],[5,131,14,0xb84641,1.66]]) {
     const bed = new T.InstancedMesh(shape,material,240)
     let count=0
     for (let i=0; i<40; i++) {
@@ -112,7 +116,7 @@ function sponges(scene: T.Object3D) {
     beds.push(bed)
   }
   return (eye: T.Vector3) => {
-    for (const bed of beds) bed.visible = eye.x > 13 && eye.y < -1 && bed.boundingSphere!.distanceToPoint(eye) < 13
+    for (const bed of beds) bed.visible = eye.y < -1 && bed.boundingSphere!.distanceToPoint(eye) < 13
   }
 }
 
@@ -171,11 +175,11 @@ function plumes(scene: T.Object3D) {
   }
 }
 
-export function createGrotto(scene: T.Object3D, material: T.Material) {
+export function createGrotto(scene: T.Object3D, material: T.Material, spongeMaterial:T.Material) {
   const rocks = cliffs(scene,material)
   const ribs = flowstone(scene,material)
   const bubbles = plumes(scene)
-  const colonies = sponges(scene)
+  const colonies = sponges(scene,spongeMaterial)
   return (time: number, eye: T.Vector3) => {
     rocks(eye)
     ribs(eye)

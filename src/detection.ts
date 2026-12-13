@@ -1,6 +1,5 @@
 import { Matrix4, Vector3, type InstancedMesh, type PerspectiveCamera } from 'three'
-import { ceiling, crown, floorAt, heightAt } from './terrain'
-import { nearbyRocks } from './contacts'
+import { blocked } from './visibility'
 import type { Profile } from './profile'
 
 // The simulator knows where each shoal is. Bound the visible fish in the
@@ -17,20 +16,7 @@ export function createDetector(schools: InstancedMesh[], profile: Profile) {
     return box
   })
   const point = new Vector3(),
-    p = new Vector3(),
     instance = new Matrix4()
-  function blocked(eye: Vector3, center: Vector3) {
-    const steps = Math.ceil(eye.distanceTo(center) * 2)
-    for (let i = 1; i < steps; i++) {
-      p.lerpVectors(eye, center, i / steps)
-      const { x, y, z } = p
-      if (y < floorAt(x, z) || (y > heightAt(ceiling, x, z) && y < heightAt(crown, x, z))) return true
-      for (const r of nearbyRocks(p)) {
-        if (((x - r.x) / r.rx) ** 2 + ((y - r.y) / r.ry) ** 2 + ((z - r.z) / r.rz) ** 2 < 1) return true
-      }
-    }
-    return false
-  }
   return (camera: PerspectiveCamera) => {
     const { detection, camera: settings } = profile
     layer.hidden = !detection.enabled
@@ -40,7 +26,7 @@ export function createDetector(schools: InstancedMesh[], profile: Profile) {
     schools.forEach((school, i) => {
       const box = boxes[i]
       box.hidden = true
-      point.copy(school.boundingSphere!.center).add(school.position)
+      point.copy(school.boundingSphere!.center).applyMatrix4(school.matrixWorld)
       const distance = point.distanceTo(camera.position)
       if (!school.visible || distance > 14 || blocked(camera.position, point)) return
       let x0 = 1,
@@ -50,7 +36,7 @@ export function createDetector(schools: InstancedMesh[], profile: Profile) {
         count = 0
       for (let j = 0; j < school.count; j++) {
         school.getMatrixAt(j, instance)
-        point.setFromMatrixPosition(instance).add(school.position).project(camera)
+        point.setFromMatrixPosition(instance).applyMatrix4(school.matrixWorld).project(camera)
         if (Math.abs(point.z) > 1 || Math.abs(point.x) > 1 || Math.abs(point.y) > 1) continue
         const x = 0.5 + point.x * (flipX ? -0.5 : 0.5),
           y = 0.5 + point.y * (flipY ? 0.5 : -0.5)
