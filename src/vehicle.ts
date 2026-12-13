@@ -38,20 +38,28 @@ function addFitting(model: THREE.Group) {
 
 // Project the same wave pattern as the reef onto the unmodified app model.
 // Use the water column as a broad reflection in metal and acrylic parts.
-function underwater(material: THREE.MeshStandardMaterial, water: WaterUniforms) {
+function underwater(material: THREE.MeshStandardMaterial, water: WaterUniforms, port: THREE.Vector4) {
   const print = material.onBeforeCompile.bind(material)
   material.onBeforeCompile = (shader, renderer) => {
     print(shader, renderer)
-    Object.assign(shader.uniforms, water)
+    Object.assign(shader.uniforms, water, { port: { value: port } })
     shader.fragmentShader =
       `
       uniform sampler2D swell;
+      uniform vec4 port;
+      uniform vec3 hull;
       uniform float clock;
     ` +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
       vec3 p = cameraPosition - (vViewPosition * mat3(viewMatrix));
+      // Animated cutaway through the electronics and glass, centred on
+      // the camera axis. Leave the cap and outer shell around the opening.
+      if (port.w > 0.) {
+        vec3 q = p - hull;
+        if (length(q - dot(q, port.xyz) * port.xyz) < port.w) discard;
+      }
       vec2 uvWave = (p.xz + p.y * vec2(.48, .42) / .77) * .124;
       float caustic = texture2D(swell, uvWave + clock * vec2(.015, .005)).b;
       float surface = (reflect(-normalize(vViewPosition), normal) * mat3(viewMatrix)).y;
@@ -202,12 +210,14 @@ export async function loadVehicle(scene: THREE.Scene, water: WaterUniforms, prof
   const { scene: model } = await loader.loadAsync('/manafish.glb')
   // The app's GLB already uses metres, +Y up and -Z forward.
   applyPrintMaterials(model)
+  const port = new THREE.Vector4(0, 0, 1, 0)
+  const axis = new THREE.Vector3()
   const materials = new Set<THREE.MeshStandardMaterial>()
   model.traverse((child) => {
     if (!(child instanceof THREE.Mesh)) return
     for (const material of [child.material].flat()) {
       if (material instanceof THREE.MeshStandardMaterial && !materials.has(material)) {
-        underwater(material, water)
+        underwater(material, water, port)
         materials.add(material)
       }
       if (material instanceof THREE.MeshPhysicalMaterial && material.transmission > 0) {
@@ -270,9 +280,12 @@ export async function loadVehicle(scene: THREE.Scene, water: WaterUniforms, prof
     sim: Pick<Simulation, 'position' | 'orientation' | 'thrusters'>,
     dt: number,
     onboard: boolean,
+    aperture = 0,
   ) {
     model.visible = !onboard
     if (onboard) return
+    axis.set(0, 0, 1).applyQuaternion(sim.orientation)
+    port.set(axis.x, axis.y, axis.z, aperture)
     model.position.copy(sim.position)
     model.quaternion.copy(sim.orientation)
     for (let i = 0; i < rotors.length; i++) {

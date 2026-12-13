@@ -162,10 +162,10 @@ function waterSurface(scene: T.Scene, uniforms: WaterUniforms) {
       void main() {
         vec3 ray = normalize(direction);
         vec3 color = scatter(ray);
-        if (portHeight > 0. && ray.y <= 0.) {
-          color = mix(vec3(.014,.093,.114), atmosphere(ray), .4);
-        } else if (portHeight > 0.) {
-          color = atmosphere(ray);
+        // Downward rays see the water column through the transparent
+        // wave grid. Sampling the sky here stretches its horizon into bands.
+        if (portHeight > 0. && ray.y > -.013) {
+          color = mix(color, atmosphere(ray), smoothstep(-.013,0.,ray.y));
         } else if (ray.y > .001 && cameraPosition.y < -1.25) {
           float d = -cameraPosition.y / ray.y;
           vec2 coord = cameraPosition.xz + d * ray.xz;

@@ -161,6 +161,7 @@ export function createLaunch(
     loaded = false
   const eye = new T.Vector3()
   const port = new T.Vector3()
+  const aim = new T.Vector3()
   const attachment = new T.Vector3()
 
   function menu(paused: boolean) {
@@ -295,8 +296,8 @@ export function createLaunch(
     }
     spray(age, height, x, z)
 
-    // Fly over the starboard rail, clear the tether and lower onto the
-    // optical axis from above the nose. The hull leaves the frame below us.
+    // Pass to starboard of the tether, look down into the housing, then
+    // travel along its centreline for the last few centimetres.
     const angle = 0.7 + 0.09 * sway + 2.14 * turn
     const radius = (0.76 + 0.62 * pan - 0.69 * turn) * Math.max(1, 0.71 / aspect)
     const delay = smooth(age, -0.26, 0.24) * (1 - smooth(age, 0.24, 0.92))
@@ -308,13 +309,21 @@ export function createLaunch(
     camera.lookAt(x, rig.position.y + delay * 0.54, z)
     camera.translateX(-(1 - pan) * radius * aspect * 0.142 * (1 - portrait))
     camera.translateY(-(1 - pan) * radius * portrait * 0.16)
-    pilotPose(rig, camera.near, eye, port)
-    camera.position.lerp(port, approach)
-    const lift = Math.sin(approach * Math.PI)
-    camera.position.y += 0.27 * lift
-    camera.position.x += 0.12 * lift
-    camera.position.z -= 0.18 * lift
-    camera.quaternion.slerp(rig.orientation, approach)
+    // Sweep the section plane forward through the top rail as we enter.
+    camera.near = .015 + .023 * smooth(age, 4.25, 4.58) * (1 - smooth(age, 4.58, 4.9))
+    pilotPose(rig, .015, eye, port)
+    const enter = smooth(age, 3.1, 4.96)
+    const through = smooth(age, 4.62, 5.68)
+    aim.set(0, 0, -0.144 * enter).applyQuaternion(rig.orientation).add(rig.position)
+    camera.position.lerp(port, enter)
+    const arc = Math.sin(enter * Math.PI)
+    camera.position.x += 0.082 * arc * (1 - smooth(age, 4.2, 4.8))
+    camera.position.y += 0.052 * arc
+    camera.position.z += 0.066 * enter * (1 - through)
+    if (enter > 0) {
+      camera.lookAt(aim)
+      camera.quaternion.slerp(rig.orientation, smooth(age, 4.4, 4.96))
+    }
     camera.aspect = aspect
     camera.fov = T.MathUtils.lerp(44 + 15 * pan + portrait * 8, pilotFov, approach)
     camera.zoom = T.MathUtils.lerp(
@@ -323,8 +332,9 @@ export function createLaunch(
       approach,
     )
     camera.updateProjectionMatrix()
-    const onboard = approach > 0.96
-    return { camera, eye: onboard ? eye : camera.position, onboard, time: clock, approach }
+    const onboard = through === 1
+    const aperture = 0.017 * smooth(age, 4.25, 4.94) + .018 * through
+    return { camera, eye: onboard ? eye : camera.position, onboard, time: clock, approach, aperture }
   }
   return {
     rig,

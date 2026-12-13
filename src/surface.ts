@@ -8,7 +8,11 @@ export const daylight = /* glsl */ `
     float azimuth = atan(dir.x, -dir.z) * .15915494;
     float h = max(.0, dir.y);
     vec2 coord = vec2(.699 + azimuth, asin(min(1., h)) * .63661977);
-    vec3 light = texture2D(sky, coord).rgb * vec3(1.1, 1.19, 1.26);
+    // Wrap the gradients as well as the texture at the panorama seam.
+    vec2 dx = dFdx(coord), dy = dFdy(coord);
+    dx.x -= floor(dx.x + .5);
+    dy.x -= floor(dy.x + .5);
+    vec3 light = textureGrad(sky, coord, dx, dy).rgb * vec3(1.1, 1.19, 1.26);
     return light + vec3(.14,.16,.19) * smoothstep(.09, .45, h);
   }
 `

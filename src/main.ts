@@ -263,7 +263,7 @@ function start() {
       if (shot) {
         music.update(hud.music, false, Math.max(0, -launch.rig.position.y), 0)
         canvas.classList.remove('pilot')
-        exterior?.launch(launch.rig, seconds, shot.onboard)
+        exterior?.launch(launch.rig, seconds, shot.onboard, shot.aperture)
         draw(shot.camera, shot.eye, shot.time, shot.onboard, shot.approach)
         launch.cache(canvas)
         if (exterior) sampleFrame(seconds)
