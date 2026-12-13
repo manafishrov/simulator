@@ -4,7 +4,7 @@ import { createGrotto } from './grotto'
 import { createSurface, daylight } from './surface'
 import { waveShader } from './waves'
 import { flowAt } from './physics'
-import type { Species } from './wildlife'
+import { speciesIds, type Species } from './wildlife'
 import { columns, cover, floorAt, headland, heightAt, nearWreck, rows, randomSequence, rockRadius, rocks, shelter, skylights, wrecks } from './terrain'
 
 // One tile supplies smooth swell, fine sediment and the focusing pattern of
@@ -207,7 +207,7 @@ export type WaterUniforms = {
 }
 
 export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' | 'sand' | 'rock' | 'kelp' | 'fish' | 'star' | 'fan' | 'sprat' | Species) {
-  const animal = ['shark','manta','turtle','squid'].includes(kind)
+  const animal = speciesIds.some(id => id === kind)
   const material = new T.MeshLambertMaterial({
     vertexColors: true,
     side: animal || kind === 'airframe' || kind === 'wreck' || kind === 'kelp' || kind === 'fish' ? T.DoubleSide : T.FrontSide,
@@ -229,10 +229,27 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' 
       ` : ''}
       ${kind === 'fish' || kind === 'sprat' ? `
         localDetail = position.xy;
+        skinPoint = vec3(uv, 0.);
         float beat = clock * 11. + float(gl_InstanceID) + position.x * 5.;
         transformed.z += .11 * smoothstep(.0, .5, -position.x) * sin(beat);
       ` : ''}
       ${animal ? 'skinPoint = position;' : ''}
+      ${kind === 'orca' || kind === 'dolphin' ? `
+        float stroke = sin(clock * ${kind === 'orca' ? '2.45' : '4.1'} + position.x * 2.4);
+        transformed.y += .27 * smoothstep(.04, 1.34, -position.x) * stroke;
+      ` : ''}
+      ${kind === 'hammerhead' || kind === 'tuna' ? `
+        float beat = sin(clock * ${kind === 'tuna' ? '7.4' : '3.2'} + position.x * 2.3);
+        transformed.z += .28 * smoothstep(.07, 1.32, -position.x) * beat;
+      ` : ''}
+      ${kind === 'sunfish' ? `
+        transformed.z += .24 * smoothstep(.43,1.35,abs(position.y)) * sin(3.*clock + 2.*position.x);
+        transformed.z += .06 * smoothstep(.48,.76,-position.x) * cos(2.*clock);
+      ` : ''}
+      ${kind === 'oarfish' ? `
+        transformed.z += .11*sin(clock*1.52+position.x*1.86);
+        transformed.z += .067*sin(clock*6.3+position.x*9.)*smoothstep(.0,.08,position.y-.2*sqrt(clamp((position.x+2.7)/5.,0.,1.)));
+      ` : ''}
       ${kind === 'shark' ? `
         float bend = smoothstep(-.9,4.6,-position.x);
         transformed.z += bend * sin(clock * 2.28 + position.x * .82);
@@ -270,6 +287,20 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' 
     shader.fragmentShader = water + 'uniform sampler2D stone, grains;\nvarying vec3 world; varying vec2 localDetail; varying vec3 skinPoint;\n' + shader.fragmentShader
       .replace('#include <color_fragment>', `
         #include <color_fragment>
+        ${kind === 'orca' ? `
+          float eyePatch = length((skinPoint.xy-vec2(.657,.086))*vec2(7.8,17.));
+          float saddle = length((skinPoint.xy-vec2(-.44,.171))*vec2(5.,13.));
+          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.89,.93,.89),1.-smoothstep(.93,1.,eyePatch));
+          diffuseColor.rgb += vec3(.22,.25,.26)*(1.-smoothstep(.7,1.25,saddle));
+        ` : ''}
+        ${kind === 'tuna' || kind === 'hammerhead' ? `
+          diffuseColor.rgb += vec3(.34,.37,.37)*exp(-90.*skinPoint.y*skinPoint.y)
+            * (1.-smoothstep(.29,.62,skinPoint.x));
+        ` : ''}
+        ${kind === 'sunfish' || kind === 'oarfish' ? `
+          vec3 mottles = texture2D(swell,skinPoint.xy*.44).rgb;
+          diffuseColor.rgb *= .61+.74*mottles.r+.38*mottles.b;
+        ` : ''}
         ${kind === 'shark' ? `
           vec2 tile = vec2(skinPoint.x,skinPoint.y+.52*abs(skinPoint.z))*4.8;
           tile.x += .24*sin(tile.y*.54);
@@ -353,7 +384,14 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' 
           float eye = length(localDetail - vec2(.361,.023));
           float edge = max(fwidth(eye), .003);
           float stripe = 1. - smoothstep(.001, .008 + edge, abs(localDetail.y - .01));
-          diffuseColor.rgb += stripe * vec3(.32,.44,.37) * (1. - smoothstep(.25,.30,localDetail.x));
+          float bands = sin(localDetail.x*36.+localDetail.y*4.);
+          float pattern = skinPoint.x;
+          if (pattern < .5) diffuseColor.rgb += stripe * vec3(.32,.44,.37) * (1. - smoothstep(.25,.30,localDetail.x));
+          else if (pattern < 1.5) diffuseColor.rgb *= 1.-.71*smoothstep(.24,.66,bands)*smoothstep(-.02,.04,localDetail.y);
+          else if (pattern < 2.5) diffuseColor.rgb *= 1.-.86*smoothstep(.25,.55,bands);
+          else if (pattern < 3.5) diffuseColor.rgb += vec3(.21,.39,.48)*smoothstep(.3,.8,sin(localDetail.y*89.));
+          else diffuseColor.rgb += vec3(.56,.35,.025)*stripe;
+
           diffuseColor.rgb = mix(vec3(.92,.68,.21), diffuseColor.rgb, smoothstep(.026, .026 + edge, eye));
           diffuseColor.rgb *= smoothstep(.013, .013 + edge, eye);
         ` : ''}
@@ -814,24 +852,22 @@ function kelp(scene: T.Group, uniforms: WaterUniforms) {
   }
 }
 
-// A shoal turns around each reef. The tail narrows before the fork and beats
-// independently of the much slower changes in swimming direction.
-function shoals(scene: T.Group, uniforms: WaterUniforms) {
-  const random = randomSequence(1740)
+// One shared instance buffer drives five shoal profiles. Heights, fork
+// depth and fin shape vary independently of the markings on each flank.
+function shoalShape(marking: number, height: number, tail: number, fork: number,
+  sail: number, back: number, side: number, belly: number, fins: number) {
   const body = new T.BufferGeometry()
-  const outline = [[.5,0,0],[.36,.087,.058],[.16,.122,.072],[-.14,.091,.035],
-    [-.34,.026,.014],[-.5,.106,.005]]
+  const palette = [back, side, belly, fins].map(tint => new T.Color(tint).toArray())
+  const outline = [[.5,0,0],[.36,height*.7,.058],[.16,height,.072],[-.14,height*.77,.035],
+    [-.34,.026,.014],[-.5,tail,.005]]
   const vertices: number[] = [], colors: number[] = [], indices: number[] = []
   for (let i = 0; i < outline.length; i++) {
     const [x, h, w] = outline[i]
     for (let j = 0; j < 8; j++) {
       const angle = j * Math.PI / 4
       const y = Math.cos(angle)
-      vertices.push(x + (i === 5 ? .10 * (1 - Math.abs(y)) : 0), y * h, Math.sin(angle) * w)
-      if (i === 5) colors.push(.69, .34, .049)
-      else if (y > .3) colors.push(.038, .13, .22)
-      else if (y < -.3) colors.push(.72, .78, .79)
-      else colors.push(.23, .41, .53)
+      vertices.push(x + (i === 5 ? fork * (1 - Math.abs(y)) : 0), y * h, Math.sin(angle) * w)
+      colors.push(...palette[i === 5 ? 3 : y > .3 ? 0 : y < -.3 ? 2 : 1])
       if (i > 0) {
         const a = i * 8 + j, b = i * 8 + (j + 1) % 8
         indices.push(a - 8, a, b, a - 8, b, b - 8)
@@ -839,20 +875,33 @@ function shoals(scene: T.Group, uniforms: WaterUniforms) {
     }
   }
   const dorsal = vertices.length / 3
-  vertices.push(.17,.11,0, -.018,.189,0, -.127,.083,0)
-  colors.push(.05,.15,.21, .23,.35,.39, .05,.15,.21)
+  vertices.push(.17,height*.93,0, -.018,height+sail,0, -.127,height*.72,0)
+  colors.push(...palette[0], ...palette[3], ...palette[0])
   indices.push(dorsal, dorsal + 1, dorsal + 2)
   for (const side of [-1, 1]) {
     const fin = vertices.length / 3
     vertices.push(.257,-.011,.068 * side, .11,-.073,.117 * side, .143,-.012,.077 * side)
-    colors.push(.08,.19,.28, .59,.51,.28, .17,.33,.41)
+    colors.push(...palette[1], ...palette[3], ...palette[1])
     indices.push(fin, fin + 1, fin + 2)
   }
   body.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
   body.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   body.setIndex(indices)
   body.computeVertexNormals()
-  const fish = new T.InstancedMesh(body, wetMaterial(uniforms, 'fish'), 103)
+  body.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(vertices.length / 3 * 2).fill(marking), 2))
+  return body
+}
+
+function shoals(scene: T.Group, uniforms: WaterUniforms) {
+  const random = randomSequence(1740)
+  const shoalShapes = [
+    shoalShape(0,.122,.106,.10,.067,0x375b76,0x83abc0,0xe2e7e9,0xe19938), // scad
+    shoalShape(1,.088,.126,.13,.038,0x186762,0x8bb4be,0xe7edf2,0x485c70), // mackerel
+    shoalShape(2,.208,.122,.06,.083,0xe3b242,0xffda68,0xeae4c9,0xd78b27), // sergeant major
+    shoalShape(3,.146,.084,.018,.042,0x325633,0x349577,0xf2aa6a,0xe27348), // wrasse
+    shoalShape(4,.077,.105,.125,.037,0x175890,0x499cbd,0xe0e6d4,0xffc437), // fusilier
+  ]
+  const fish = new T.InstancedMesh(shoalShapes[0], wetMaterial(uniforms, 'fish'), 103)
   fish.boundingSphere = new T.Sphere(new T.Vector3(0,-5,0),11)
   const matrix = new T.Matrix4(), size = new T.Vector3()
   const school = Array.from({ length: fish.count }, (_, i) => ({
@@ -887,7 +936,9 @@ function shoals(scene: T.Group, uniforms: WaterUniforms) {
         group.position.set(local?0:u,local?0:4.5*scale-depth,local?0:v)
         group.rotation.y=local?0:rng()*6.28
         group.scale.setScalar(scale)
-        group.count=local?fish.count:Math.floor(54+rng()*45)
+        const species = Math.floor(rng() * shoalShapes.length)
+        group.geometry = shoalShapes[species]
+        group.count = species === 2 || species === 3 ? 32 : local ? fish.count : Math.floor(54+rng()*45)
       }
     }
     for (const group of groups) {

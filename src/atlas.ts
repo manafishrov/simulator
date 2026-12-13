@@ -45,5 +45,11 @@ export const references = {
   manta: ['Reef manta rays','Hanifaru Bay, Maldives','The rays unfurl two fins beside their mouths to funnel plankton as they feed.','https://www.mantatrust.org/updates-on-adopted-manta-rays'],
   turtle: ['Honu','Kaloko-Honokōhau, Hawaiʻi','Green sea turtles graze in the shallows along this stretch of volcanic coast.','https://www.nps.gov/kaho/learn/nature/turtles.htm'],
   squid: ['Giant squid','Ogasawara Islands, Japan','A camera crew filmed a living giant squid deep in the ocean off these islands.','https://www.smithsonianmag.com/smart-news/elusive-giant-squid-captured-on-film-for-the-first-time-540930/'],
+  orca: ['Orca','Puget Sound, Washington','Researchers recognise individuals by their dorsal fins and the pale saddle patches just behind them.','https://www.fisheries.noaa.gov/s3//dam-migration/fin_matching-508.pdf#page=3'],
+  dolphin: ['Bottlenose dolphin','Sarasota Bay, Florida','Scientists have followed generations of dolphin families in this bay for more than 50 years.','https://sarasotadolphin.org/meet-dolphins/'],
+  hammerhead: ['Scalloped hammerhead','Galápagos Marine Reserve, Ecuador','Hundreds of these sharks can gather in a single school around the islands.','https://galapagosconservation.org.uk/species/scalloped-hammerhead-shark/'],
+  sunfish: ['Ocean sunfish','Monterey Bay, California','The scalloped fringe at the back of a mola acts as a rudder. Its tall fins drive it through the water.','https://www.montereybayaquarium.org/animals-the-ocean/animals-a-to-z/ocean-sunfish'],
+  oarfish: ['Oarfish','Southern California','A long red fin runs down the back of this ribbon-shaped fish. A specimen found off the coast in 2024 is preserved at Birch Aquarium.','https://aquarium.ucsd.edu/exhibits/oarfish'],
+  tuna: ['Pacific bluefin tuna','North Pacific Ocean','These powerful swimmers keep water moving over their gills by swimming with their mouths open.','https://www.montereybayaquarium.org/animals-the-ocean/animals-a-to-z/pacific-bluefin-tuna'],
 } as const
 export type Discovery = keyof typeof references
