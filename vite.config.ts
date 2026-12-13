@@ -16,6 +16,7 @@ const alias = Object.entries(tsconfig.compilerOptions.paths)
 alias.push({ find: /^@(?=\/)/, replacement: resolve(import.meta.dirname, '.cockpit') })
 
 export default defineConfig({
+  base: './',
   plugins: [
     tailwindcss(),
     icons({ compiler: 'solid' }),

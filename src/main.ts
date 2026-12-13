@@ -55,6 +55,7 @@ function notify(message: string) {
 }
 
 async function start() {
+  THREE.DefaultLoadingManager.setURLModifier((url) => url.replace(/^\/(?!\/)/, './'))
   document.documentElement.lang = locale()
   document.title = 'Manafish ' + t('ROV Simulator')
   canvas.setAttribute('aria-label', t('Underwater view from the Manafish simulator'))

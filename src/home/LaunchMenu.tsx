@@ -121,7 +121,7 @@ export function createLaunchMenu(actions: Actions) {
           classList={{ paused: paused(), lost: phase() === 'lost', rolling: rolling() }}
         >
           <div class="brand">
-            <img src="/icon.png" alt="" />
+            <img src="./icon.png" alt="" />
             {t('ROV Simulator')}
           </div>
           <div class="titles">
