@@ -249,7 +249,7 @@ function start() {
     const seconds = Math.min(0.15, Math.max(0, now - last) / 1000)
     last = now
     if (hud.paused) {
-      music.update(hud.music, true, -sim.position.y, 0)
+      music.update(hud.music, true, sim.position, 0)
       requestAnimationFrame(frame)
       return
     }
@@ -261,7 +261,7 @@ function start() {
       if (canvas.classList.contains('pilot')) resize()
       const shot = launch.update(seconds, fit)
       if (shot) {
-        music.update(hud.music, false, Math.max(0, -launch.rig.position.y), 0)
+        music.update(hud.music, false, launch.rig.position, 0, true)
         canvas.classList.remove('pilot')
         exterior?.launch(launch.rig, seconds, shot.onboard, shot.aperture)
         draw(shot.camera, shot.eye, shot.time, shot.onboard, shot.approach)
@@ -285,7 +285,7 @@ function start() {
       hud.telemetry.update(sim, profile)
       remainder -= tick
     }
-    music.update(hud.music, false, -sim.position.y, sim.workPercent)
+    music.update(hud.music, false, sim.position, sim.workPercent)
     if (dirty || now - lastHud >= 1000 / 30) {
       hud.update()
       lastHud = now

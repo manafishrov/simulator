@@ -1,3 +1,29 @@
+import { MathUtils } from 'three'
+import { floorAt, shelter, wrecks } from './terrain.ts'
+
+type Position = { x: number; y: number; z: number }
+const { smoothstep } = MathUtils
+
+// Continuous weights let the shelf fall away under the ROV before the
+// bass takes over at depth. A wreck far below the camera stays silent.
+export function scoreMix({ x, y, z }: Position) {
+  const cave = shelter(x, y, z)
+  let site = 0
+  for (const s of wrecks) {
+    const dx = x - s.x, dz = z - s.z
+    const c = Math.cos(s.yaw), t = Math.sin(s.yaw)
+    const across = Math.max(0, Math.abs(dx * c - dz * t) - s.beam / 2)
+    const along = Math.max(0, Math.abs(dx * t + dz * c) - s.length / 2)
+    const gap = Math.hypot(across, along, Math.max(0, y - s.y - 5))
+    site = Math.max(site, 1 - smoothstep(gap, 3, 18))
+  }
+  const wreck = site * (1 - cave)
+  const water = 1 - cave - wreck
+  const deep = smoothstep(-y, 17, 52)
+  const shelf = (1 - smoothstep(-floorAt(x, z), 14, 35)) * (1 - deep)
+  return { cave, wreck, deep: deep * water, shelf: shelf * water, open: (1 - deep - shelf) * water }
+}
+
 // "Sounding" — 32 bars in D minor. Each chord is bass followed by the four
 // inner voices. Keep the upper extensions ringing across changes of bass.
 const beat = 60 / 74
@@ -79,6 +105,15 @@ function score(ctx: AudioContext) {
   const keys = ctx.createGain()
   keys.connect(tone)
   keys.connect(room)
+  // All five parts share the same bar clock and reverb. Changing the
+  // mix never cuts off an echo or restarts the phrase.
+  function layer(level = 0) {
+    const bus = ctx.createGain()
+    bus.gain.value = level
+    bus.connect(keys)
+    return bus
+  }
+  const parts = { open: layer(1), shelf: layer(), wreck: layer(), cave: layer(), deep: layer() }
   const echo = ctx.createDelay()
   echo.delayTime.value = beat * 0.75
   const repeat = ctx.createGain()
@@ -132,8 +167,8 @@ function score(ctx: AudioContext) {
       for (const [offset, note, length] of phrase) {
         const when = at(offset)
         const volume = .095 + .024 * Math.min(1, length)
-        voice(when, note, piano, volume, .033, .65 + length * 1.22, -.18, keys)
-        voice(when, note, bell, .026, .009, .39, -.24, keys)
+        voice(when, note, piano, volume, .033, .65 + length * 1.22, -.18, parts.open)
+        voice(when, note, bell, .026, .009, .39, -.24, parts.open)
       }
     }
     if (index > 1 && !bridge && index < 31) {
@@ -141,9 +176,24 @@ function score(ctx: AudioContext) {
       const pattern = index % 2 ? [2, 1, 3, 2] : [0, 2, 1, 3]
       const offsets = index % 2 ? [.75, 1.52, 2.25, 3.5] : [.5, 1.25, 2.52, 3]
       offsets.forEach((offset, i) => {
-        voice(at(offset), harmony[pattern[i]], bell, .035, .019, 1.13, .36, keys)
+        voice(at(offset), harmony[pattern[i]], bell, .035, .019, 1.13, .36, parts.open)
       })
     }
+    // Sunlit shelves get a plucked, rising answer. In the caves a high
+    // droplet rings across the stereo field, leaving space between calls.
+    const run = index % 2 ? [3, 2, 0, 1, 2] : [0, 1, 3, 2, 3]
+    for (const [i, offset] of [0, .5, 1.5, 2.25, 3].entries())
+      voice(at(offset), harmony[run[i]] + 12, piano, .087, .014, 1.15, i * .17 - .34, parts.shelf)
+    voice(at(.5), harmony[2], bell, .098, .012, 3.5, -.62, parts.cave)
+    voice(at(index % 2 ? 2.75 : 2), harmony[index % 2 ? 0 : 3], bell, .078, .04, 3.9, .52, parts.cave, -6)
+    // A slow, bowed duet over the wrecks and a pair of muffled pulses
+    // under a rising low fifth in the trenches.
+    voice(start, harmony[3] - 12, strings, .15, .63, 4, -.35, parts.wreck, -4)
+    voice(at(1.5), harmony[1], strings, .11, .54, 3.8, .33, parts.wreck, 5)
+    voice(at(3), harmony[0], piano, .08, .025, 2.6, 0, parts.wreck)
+    voice(start, root + 7, bass, .105, 1.5, 4, .12, parts.deep)
+    for (const offset of [0, .75, 2.5])
+      voice(at(offset), root + 12, piano, .132, .038, .88, -.12, parts.deep)
     if (index >= 4 && index < 30 && !bridge) {
       for (const offset of index % 2 ? [0, 1.75, 3.5] : [0, 2.5]) {
         const when = at(offset)
@@ -194,7 +244,7 @@ function score(ctx: AudioContext) {
     const notes = found === total ? [62,69,76,77,81,88] : [62,69,74+(found%5)*2]
     notes.forEach((n,i) => voice(ctx.currentTime+i*.16, n, bell, .13, .012, 2.1, 0, keys))
   }
-  return { master, tone, rhythm, schedule, plunge, chime }
+  return { master, tone, rhythm, parts, schedule, plunge, chime }
 }
 
 export function createMusic() {
@@ -244,13 +294,17 @@ export function createMusic() {
         void ctx.resume().catch(() => {})
       }
     },
-    update(enabled: boolean, paused: boolean, depth: number, effort: number) {
+    update(enabled: boolean, paused: boolean, position: Position, effort: number, launch = false) {
       wanted = enabled && !paused
       sync()
       if (!ctx || !track || !playing || ctx.currentTime - lastMix < .25) return
       lastMix = ctx.currentTime
-      track.tone.frequency.setTargetAtTime(3900 - Math.min(10, depth) * 220, lastMix, .85)
-      track.rhythm.gain.setTargetAtTime(.45 + .005 * effort, lastMix, .4)
+      const mix = launch ? { open: 1, cave: 0, wreck: 0, deep: 0, shelf: 0 } : scoreMix(position)
+      for (const name of Object.keys(mix) as (keyof typeof mix)[])
+        track.parts[name].gain.setTargetAtTime(mix[name], lastMix, 1.15)
+      const depth = Math.max(0, -position.y)
+      track.tone.frequency.setTargetAtTime(3900 - Math.min(10, depth) * 220 - 850 * mix.deep, lastMix, .85)
+      track.rhythm.gain.setTargetAtTime((.45 + .005 * effort) * (1 - .86 * mix.cave - .65 * mix.deep), lastMix, .85)
     },
   }
 }
