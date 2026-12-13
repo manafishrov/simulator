@@ -45,7 +45,7 @@ function notify(message: string) {
   return notice
 }
 
-function start() {
+async function start() {
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: devicePixelRatio < 1.4,
@@ -150,46 +150,8 @@ function start() {
     powerNotice = notify('Surface crew fitted a fresh battery · 100%')
   }
   const launch = createLaunch(scene, sim, ocean.uniforms.swell.value, music.plunge, hud, clue, replacePack)
-  let exterior: Awaited<ReturnType<typeof import('./vehicle').loadVehicle>> | undefined
+  let exterior: Awaited<ReturnType<typeof import('./vehicle').loadVehicle>>
   let dirty = true
-  async function loadExterior() {
-    try {
-      const { loadVehicle } = await import('./vehicle')
-      exterior = await loadVehicle(scene, ocean.uniforms, hud.profile)
-      await prepare(scene, view.camera)
-      // The first draw also uploads the local terrain and texture buffers.
-      // Exercise the splash and wet port before starting the launch clock.
-      const shot = launch.splashFrame()
-      exterior.launch(launch.rig, 0, false)
-      renderer.setScissor(0, 0, 1, 1)
-      renderer.setScissorTest(true)
-      try {
-        draw(shot.camera, shot.eye, shot.time, false, 0)
-        renderer.render(scene, shot.camera)
-      } finally {
-        renderer.setScissorTest(false)
-      }
-      // Replace the scissored warm-up in the same browser frame.
-      const title = launch.update(0, fit)!
-      exterior.launch(launch.rig, 0, false)
-      draw(title.camera, title.eye, title.time, false, 0)
-      launch.ready()
-    } catch (error) {
-      console.error(error)
-      if (launch.active) {
-        const button = document.querySelector<HTMLButtonElement>('#deploy')!
-        button.textContent = 'Reload model'
-        button.disabled = false
-        button.onclick = () => location.reload()
-        return
-      }
-      notify('Could not load the exterior model.')
-    } finally {
-      dirty = true
-    }
-  }
-
-  void loadExterior()
 
   // Only scale the 3D image. Keep the instrument text at native resolution.
   let quality = 1
@@ -327,10 +289,10 @@ function start() {
   }
   const settings = document.querySelector<HTMLDialogElement>('#options')!
   settings.addEventListener('close', () => {
-    if (exterior?.customize()) launch.invalidate()
+    if (exterior.customize()) launch.invalidate()
     if (hud.paused && launch.needsCache) {
       const shot = launch.update(0, () => innerWidth / innerHeight)!
-      exterior?.launch(launch.rig, 0, false)
+      exterior.launch(launch.rig, 0, false)
       tether(shot.camera, launch.rig)
       ocean.update(shot.time, shot.camera, sim.currentSpeed)
       renderer.setSize(innerWidth, innerHeight, false)
@@ -380,14 +342,14 @@ function start() {
         resize()
       }
       const camera = outside.update(sim, fit(0), shot.pullback)
-      exterior?.launch(sim, seconds, false)
+      exterior.launch(sim, seconds, false)
       draw(camera, camera.position, sim.worldTime, false, shot.light)
     }
     music.update(hud.music, false, sim.position, 0, false, 0, shot.onboard ? 0 : shot.fade)
   }
 
   function frame(now: number) {
-    if (settings.open && exterior?.customize()) launch.invalidate()
+    if (settings.open && exterior.customize()) launch.invalidate()
     const seconds = Math.min(0.15, Math.max(0, now - last) / 1000)
     last = now
     if (hud.paused) {
@@ -395,7 +357,7 @@ function start() {
       requestAnimationFrame(frame)
       return
     }
-    if (document.hidden || (settings.open && exterior)) {
+    if (document.hidden || settings.open) {
       requestAnimationFrame(frame)
       return
     }
@@ -410,10 +372,10 @@ function start() {
       if (shot) {
         music.update(hud.music, false, launch.rig.position, 0, true)
         canvas.classList.remove('pilot')
-        exterior?.launch(launch.rig, seconds, shot.onboard, shot.aperture)
+        exterior.launch(launch.rig, seconds, shot.onboard, shot.aperture)
         draw(shot.camera, shot.eye, shot.time, shot.onboard, shot.approach)
         launch.cache(canvas)
-        if (exterior) sampleFrame(seconds)
+        sampleFrame(seconds)
         requestAnimationFrame(frame)
         return
       }
@@ -471,21 +433,50 @@ function start() {
     const interval = 1000 / framerate
     nextImage = (dirty || now - nextImage > interval ? now : nextImage) + interval
     view.update(sim, fit(1), cropFov && width < 1440)
-    exterior?.instruments(sim, now)
+    exterior.instruments(sim, now)
     draw(view.camera, view.glass, sim.worldTime, true)
     journal.frame(media.afterRender())
     dirty = false
     requestAnimationFrame(frame)
   }
-  frame(last)
-  status.remove()
+
+  // Start the animation clock only once the complete opening frame is on the canvas.
+  try {
+    const { loadVehicle } = await import('./vehicle')
+    exterior = await loadVehicle(scene, ocean.uniforms, hud.profile)
+    status.textContent = 'Preparing the dive…'
+    await prepare(scene, view.camera)
+    // The first draw also uploads the local terrain and texture buffers.
+    // Exercise the splash and wet port before starting the launch clock.
+    const shot = launch.splashFrame()
+    exterior.launch(launch.rig, 0, false)
+    renderer.setScissor(0, 0, 1, 1)
+    renderer.setScissorTest(true)
+    try {
+      draw(shot.camera, shot.eye, shot.time, false, 0)
+      renderer.render(scene, shot.camera)
+    } finally {
+      renderer.setScissorTest(false)
+    }
+    // Replace the scissored warm-up in the same browser frame.
+    const title = launch.update(0, fit)!
+    exterior.launch(launch.rig, 0, false)
+    draw(title.camera, title.eye, title.time, false, 0)
+    launch.cache(canvas)
+  } catch (error) {
+    console.error(error)
+    launch.failed()
+    return
+  } finally {
+    status.remove()
+  }
+  last = performance.now()
+  requestAnimationFrame(frame)
 }
 
-try {
-  start()
-} catch (error) {
+start().catch((error) => {
   console.error(error)
   status.textContent = canvas.getContext('webgl2')
     ? 'Could not start the dive. Reload the simulator to try again.'
     : 'Manafish needs WebGL 2. Enable hardware acceleration in your browser and reload.'
-}
+})

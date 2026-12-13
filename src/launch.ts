@@ -189,8 +189,7 @@ export function createLaunch(
   const camera = new T.PerspectiveCamera(46, 1, 0.015, 95)
   let rolling = false,
     elapsed = 0,
-    waterTime = 0,
-    loaded = false
+    waterTime = 0
   const eye = new T.Vector3()
   const port = new T.Vector3()
   const aim = new T.Vector3()
@@ -199,7 +198,7 @@ export function createLaunch(
   function menu(paused: boolean) {
     hud.setAttribute('data-menu', '')
     title.hidden = false
-    title.inert = false
+    title.inert = deploy.disabled
     rolling = false
     elapsed = 0
     title.classList.remove('rolling')
@@ -263,7 +262,7 @@ export function createLaunch(
     'keydown',
     (event) => {
       if (title.hidden || event.altKey || event.ctrlKey || event.metaKey || event.code === 'Tab') return
-      if (rolling) {
+      if (title.inert) {
         event.preventDefault()
         return
       }
@@ -273,7 +272,7 @@ export function createLaunch(
         event.preventDefault()
         if (!lost) controls.togglePause()
       } else if (event.code === 'KeyM' || event.code === 'KeyH') {
-        document.getElementById(event.code === 'KeyM' ? 'music' : 'help')!.click()
+        document.getElementById(event.code === 'KeyM' ? 'music' : 'help')?.click()
       } else if (event.target === document.body && (event.code === 'Enter' || event.code === 'Space')) {
         event.preventDefault()
         if (controls.paused && !lost) controls.togglePause()
@@ -287,12 +286,12 @@ export function createLaunch(
   // Save one fully rendered opening frame while its WebGL buffer is live.
   // The pause menu can then cover the pilot feed without moving the ROV.
   function cache(canvas: HTMLCanvasElement) {
-    if (rolling || !loaded || still.dataset.ready) return
-    deploy.disabled = false
+    if (rolling || still.dataset.ready) return
     still.width = canvas.width
     still.height = canvas.height
     still.getContext('2d')!.drawImage(canvas, 0, 0)
     still.dataset.ready = 'yes'
+    title.inert = deploy.disabled = false
   }
 
   function update(dt: number, frame: (amount: number) => number) {
@@ -411,8 +410,12 @@ export function createLaunch(
     invalidate() {
       delete still.dataset.ready
     },
-    ready() {
-      loaded = true
+    failed() {
+      document.getElementById('extras')!.remove()
+      title.querySelector('#state')!.textContent = 'Could not load the model'
+      deploy.textContent = 'Reload model'
+      deploy.onclick = () => location.reload()
+      title.inert = deploy.disabled = false
     },
     get active() {
       return !title.hidden
