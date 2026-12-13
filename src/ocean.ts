@@ -126,6 +126,7 @@ const water = /* glsl */ `
     // Warm suspended matter near the surface gives way to blue-green
     // absorption. The deeper cuts in the chart have little direct sunlight.
     haze *= mix(vec3(.18,.35,.53),vec3(1.),smoothstep(-33.,-4.,cameraPosition.y));
+    haze *= mix(vec3(.018,.051,.106),vec3(1.),smoothstep(-93.,-26.,cameraPosition.y));
     if (cave < .001) return haze;
     vec3 cavern = mix(vec3(.001,.005,.014), vec3(.003,.067,.104), up);
     return mix(haze, cavern, cave*(1.-.72*daylightAt(cameraPosition)));
@@ -307,9 +308,20 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' 
         ${kind === 'wreck' || kind === 'airframe' ? `
           outgoingLight += diffuseColor.rgb*vec3(.38,.36,.28);
         ` : ''}
+        // Ambient sunlight is almost gone at the foot of the rift. Keep
+        // the vehicle lamp independent of the depth of the water column.
         float shade = shadeAt(world);
         float nearField = 1.-smoothstep(1.7,7.5,distance(hull,world));
         outgoingLight *= mix(vec3(.24,.49,.63),vec3(1.),max(surfaceLight,nearField));
+        float twilight = smoothstep(27.,93.,-world.y);
+        outgoingLight *= mix(vec3(1.),vec3(.025,.066,.105),twilight);
+        #if NUM_SPOT_LIGHTS > 0
+          vec3 toLamp = spotLights[0].position + vViewPosition;
+          float dLamp = max(.1,length(toLamp));
+          float cone = smoothstep(spotLights[0].coneCos,spotLights[0].penumbraCos,dot(toLamp/dLamp,spotLights[0].direction));
+          outgoingLight += twilight * diffuseColor.rgb * spotLights[0].color * cone
+            * (.15+.85*max(0.,dot(normal,toLamp/dLamp))) / (3.+dLamp*dLamp);
+        #endif
         if (shade > .0) {
           float beam = daylightAt(world);
           float lamp = 1.-smoothstep(.7,5.,distance(hull,world));
@@ -801,14 +813,16 @@ function sprats(scene: T.Group, uniforms: WaterUniforms) {
   })
   const pose = new T.Object3D()
   scene.add(school)
-  const shoals = [[-163,-7,10],[-172,-11,-19],[-8,-8,-192],[2,-8,165],[-36,-10,197],[-21,-8,-23],[-9,-10,-46],[38,-8,-6],[59,-9,19],[105,-8,-9]].map(([x,y,z]) => {
+  const shoals = [[-11,-29,-191],[-9,-54,-188],[-12,-90,-198],[-211,-71,20],
+    [-6,-57,-48],[41,-74,190],[-163,-7,10],[-172,-11,-19],[-8,-8,-192],[2,-8,165],[-36,-10,197],[-21,-8,-23],[-9,-10,-46],[38,-8,-6],[59,-9,19],[105,-8,-9]].map(([x,y,z]) => {
     const fish = school.clone()
     fish.instanceMatrix = school.instanceMatrix
     fish.position.set(x,y+4.99,z+8.7)
     scene.add(fish)
     return fish
   })
-  return (time: number, eye: T.Vector3) => {
+  const schools = [school,...shoals]
+  function update(time: number, eye: T.Vector3) {
     for (const fish of shoals) {
       fish.visible = fish.position.distanceToSquared(eye) < 36**2
     }
@@ -829,6 +843,7 @@ function sprats(scene: T.Group, uniforms: WaterUniforms) {
     })
     school.instanceMatrix.needsUpdate = true
   }
+  return {schools,update}
 }
 
 // Recycle the waterborne particles in a camera-centred volume. Advect them in
@@ -909,7 +924,7 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
     submerged.visible = camera.position.y < .8
     if (!submerged.visible) return
     if (camera.position.lengthSq()<34**2) swim(time)
-    school(time, camera.position)
+    school.update(time, camera.position)
     const eye = camera.position
     uniforms.cave.value = T.MathUtils.smoothstep(eye.x,14,24) * (1-T.MathUtils.smoothstep(eye.x,118,125))
       * T.MathUtils.smoothstep(eye.z,-50,-40)*(1-T.MathUtils.smoothstep(eye.z,30,40))
@@ -922,5 +937,5 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
     motes.addScaledVector(flow, dt)
     motes.y -= .014 * dt
   }
-  return { uniforms, update, submerged }
+  return { uniforms, update, submerged, schools:school.schools }
 }

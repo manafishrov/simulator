@@ -326,3 +326,14 @@
   color: var(--instrument-engaged);
   box-shadow: none;
 }
+[data-style] { position: relative; }
+[data-style] canvas, [data-style] > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+[data-style]:not([data-style=attitudeScientific]) .scientific-face,
+[data-style]:not([data-style=attitudeClassic]) .classic-face,
+[data-style]:not([data-style=attitudeModel3D]) canvas { display: none; }
+[data-style=attitudeClassic] .attitude-readings { font-family: monospace; fill: white; }
+[data-style=attitudeClassic] .attitude-readings text:first-child { transform: translate(-14px,-14px); }
+[data-style=attitudeClassic] .attitude-readings text:nth-child(2) { transform: translate(-14px,14px); }
+[data-style=attitudeClassic] .attitude-readings text:last-child { transform: translate(-1px,14px); }
+[data-style=attitudeModel3D] .attitude-readings text:first-child { transform: translateY(-5px); }
+[data-style=attitudeModel3D] .attitude-readings text:not(:first-child) { transform: translateY(5px); }

@@ -26,34 +26,25 @@ camera. Control passes to you at 6 m with both holds off. The launch always
 plays through. Press **Esc** or tap pause to return to the launch screen.
 **Resume dive** keeps the vehicle and cable where you left them. **New dive**
 plays the drop again. Every launch picks one of the four moorings at random.
-The browser saves only the IDs of discoveries, never the launch point or dive.
+The browser saves the pilot profile and discoveries locally. Each new dive
+starts with a fresh vehicle state, cable and launch point.
 
-Press **U** to level the ROV and **O** to hold depth. Pause and open
-**Achievements** to locate yourself on the chart. If you start in the kelp
-channel, use **W** to head north. You can still drift sideways in the current.
-The first wreck lies just beyond the kelp. Follow the slope northwest for
-the tug or continue north into deeper water to find the flying boat.
-Centre any wreck in the onboard camera from within 7 m to log it.
-Natural landmarks unlock as you enter them. **Achievements** on the launch
-screen shows a relief chart and clues to the remaining sites. Bearings and
-distances refer to the named launch point. Follow the link on a notification
-or in the log to read about the real location. If browser storage is blocked,
-the log lasts for the current session.
+Press **U** to level the ROV and **O** to hold depth. You can still drift
+sideways in the current. Shallow shelves give way to basins approaching 98 m.
+In deep water, use the lights and watch the cable tension and depth reading.
+A depth target below the bottom cannot move the hull through the seabed.
 
-To look for the cave, head east from the kelp channel at about 7 m depth.
-A narrow opening leads to a fork. The northern passage descends into a
-trench and branches towards a limestone gallery. The southern passage has
-skylights and sponge beds. A side passage leads to a whale skeleton. The
-inner and outer routes converge at the jellyfish chamber. Watch the line tension as you turn around
-pillars.
+Centre a wreck in the onboard camera from within 7 m to log it. Natural
+landmarks unlock as you enter them. **Achievements** lists only your finds,
+with links to the real places that inspired them. There is no site map.
+If browser storage is blocked, changes last for the current session.
 
 In open water, hold **Space** to surface. Waves can wash over the lens as the ROV bobs.
 Water drains off the glass and leaves beads that refract the view. Hold
 **Left Shift** to dive again. Photos and recordings include the wet lens.
 
-**View** switches between the app’s Piloting and Viewing presets. You can also
-hide the instruments there. Press **C** for an exterior view of the thrusters
-and tether. Drag to orbit, scroll to zoom and double-click to recenter.
+All driving uses the onboard camera. **View** switches between Piloting,
+Viewing and your saved layouts. It can also hide the instruments.
 
 The original score, *Sounding*, starts on the first click, tap or keypress.
 Its tone changes with depth and its rhythm responds to thruster effort.
@@ -69,7 +60,10 @@ Press **M** to mute it. Music, controls, achievements and settings are on the la
 | Roll left / right | Q / E |
 | Toggle stabilization / depth hold | U / O |
 | Edit the target depth | T, then ↑ / ↓ in 0.1 m steps and Enter |
-| Switch camera / toggle light | C / F |
+| Action 1 positive / negative | 1 / 2 |
+| Action 2 positive / negative | 3 / 4 |
+| Toggle simulated fish detection | V |
+| Toggle light | F |
 | Take photo / start or stop recording | P / R |
 | Toggle music | M |
 | Pause or resume / show controls | Esc / H |
@@ -87,8 +81,12 @@ hold clears it.
 
 Photos and recordings save the camera feed to your browser’s downloads without
 the instruments or soundtrack. Video capture requires MediaRecorder support.
+A recording keeps its original dimensions if you change camera presets mid-dive.
 
-In Settings you can adjust nominal current speed from 0 to 1 m/s and check
+## Settings
+
+Open **Settings** on the launch or pause screen. **General** lets you
+adjust nominal current speed from 0 to 1 m/s and check
 local flow, speed, cable length and tension. The arrow shows flow relative to the ROV’s
 heading. Automatic rendering adjusts the 3D image resolution to the frame
 rate. Performance fixes it at 65% of the full linear resolution. Full resolution
@@ -98,13 +96,42 @@ On touchscreens, use the move and turn sticks and the heave and roll sliders.
 Gamepads are off by default. Press a gamepad button so the browser can detect
 it, then choose the controller in Settings. The simulator’s standard preset maps
 movement to the left stick, yaw and pitch to the right stick, dive and rise to
-LT and RT, and roll to LB and RB. Custom app bindings stay in the app.
+LT and RT, and roll to LB and RB. In **Controls**, select a binding and hold
+a key or move a controller input for half a second. Start and end values
+set the usable range and direction. Each controller has its own bindings.
+Touch settings include stick size, left/right swap and hiding the controls
+while a selected gamepad is connected.
+
+- **Appearance** sets the colour mode and theme. **View** edits the 64 × 48
+  instrument grid. Duplicate a layout with **+**, drag instruments or use
+  arrow keys, then choose sizes and anchors. Delete removes the selection.
+  The attitude indicator has Scientific, Classic and 3D model styles.
+- **Model** sets the filament colour and material for the body, accents,
+  thruster holders and propellers. Drag the preview to rotate it.
+- **Camera** controls resolution, frame rate, crop, image processing and
+  orientation. Camera cadence is independent of physics. Browser support
+  determines the available recording codec, bitrate and keyframe control.
+  **Object Detection** uses visible simulated fish schools. Its confidence
+  estimate depends on distance and framing.
+- **Regulator** sets PID gains, rates, FPV mode and direction coefficients.
+  **Power** sets manual, action and regulator limits and battery voltages.
+  **Calibration** includes simulated motor tests, pin assignment, spin,
+  the eight-channel allocation matrix and deadzone avoidance. The supplied
+  presets and nullspace calculation come from the app.
+- **System** sets the vehicle name, water type and input smoothing. Export a
+  simulator profile here or import supported fields from a Manafish JSON
+  backup. Network, hardware, directories and scripts are excluded. The
+  importer reports how many custom capability widgets it skipped.
+- **CSV logging** records simulated blackbox readings at 10 Hz when enabled.
+  Download the files before closing or reloading the tab. Pausing a dive
+  pauses the telemetry and video recorders. A new dive starts a fresh log
+  and ends any current video recording.
 
 ## Flight controller
 
 The browser runs the unmodified Pico controller from `mcu-firmware` revision
 `fb8fe7e`, compiled to WebAssembly with the adapter in `controller/bridge.c`.
-The adapter uses the factory settings from `firmware` revision `cc11455`.
+The adapter starts with the factory settings from `firmware` revision `cc11455`.
 The checked-in `src/controller.wasm` is sufficient for normal builds and tests.
 To regenerate it, put that revision of `mcu-firmware` beside this repository
 and run `sh controller/build.sh` with Zig 0.13.0 on your PATH.
@@ -120,15 +147,17 @@ For example, equal positive sway and yaw commands cancel in the motor output.
 The eight motor readings follow that mixer. To simulate independent movement
 and turning, the hull uses the six demands before mixing, measured by running
 the same sample on a copy of the controller with an identity matrix. This can
-produce simulated motion even when those motor commands cancel.
+produce simulated motion even when those motor commands cancel. Custom
+allocations and pin directions are projected onto the same fixed hull.
+The Pico computes the motor outputs, including clipping and compensation.
+The projection approximates the resulting forces before motor saturation.
 
 ## Seabed and wrecks
 
 The simulation blends three areas of real relief with a hand-shaped shelf,
 cave passages and local silt beds. Source distances and depths are compressed
 independently. All wrecks are original approximations. Their locations,
-depths, fittings and state of preservation are fictional. The chart is
-unsuitable for navigation.
+depths, fittings and state of preservation are fictional.
 
 Elevation data comes from [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)
 on AWS, accessed 12 December 2026. Global ETOPO1 terrain data by the U.S.
@@ -148,7 +177,7 @@ with the simulator. No map service or API key is needed during a dive.
 - The [Short Sunderland Mk III](https://dykking.no/nyheter/5264-unikt-flyvrak-ved-munkholmen-2023)
   was sunk off Munkholmen near Trondheim in 1945. Its wings span 34.39 m.
   The real site is at 57–72 m. The simulated aircraft rests on a shelf
-  about 16 m below the surface.
+  about 68 m below the surface.
 - Great Lakes references from NOAA include [Ishpeming](https://thunderbay.noaa.gov/shipwrecks/ishpeming.html),
   [City of Alpena](https://thunderbay.noaa.gov/shipwrecks/city-of-alpena.html)
   and [Marine City](https://thunderbay.noaa.gov/shipwrecks/marine_city.html).
@@ -161,9 +190,10 @@ with the simulator. No map service or API key is needed during a dive.
 
 - The exterior and icon come from Manafish app revision `3ab4d3c`
   (`public/manafish.glb` and `src-tauri/icons/64x64.png`). The simulator loads
-  the model for the launch and exterior camera. Its mesh was simplified with glTF Transform
-  4.5.1 and Meshoptimizer 1.3.0 (`simplify` with ratio 0.25 and error 0.002,
-  then `meshopt`). All 207 model nodes and the eight moving rotors are preserved.
+  the original GLB once and shares the geometry across the launch, model
+  preview, calibration and 3D indicator. They use the app’s print shaders,
+  material parameters and filament colours. The launch adds a cable fitting
+  and underwater lighting.
 - The pilot feed and instruments share the app’s camera rectangle. The
   firmware defaults to 1440 × 1080. The feed preserves that 4:3 aspect
   with black bars, while the rendering resolution adapts to performance.
@@ -171,11 +201,12 @@ with the simulator. No map service or API key is needed during a dive.
   icons and touch controls. On short phones, instruments can move outside the
   frame to clear the sticks. The pause button opens the simulator menu.
 - Connection delay is zero in the local simulation. RPM, battery charge,
-  current draw and temperatures are estimates. Custom app layouts, object
-  detection and hardware connections are outside the simulator.
+  current draw and temperatures are estimates. The simulator does not run
+  native inference or Python actions, manage firmware or SD cards, or
+  connect to physical devices through the app. Profiles do not sync live.
 - Physics advances at 120 Hz. The first six inputs follow the app's order
   and signs (forward, right, down, pitch up, yaw right, roll right). The two
-  auxiliary channels (1/2 and 3/4) have no attached equipment.
+  auxiliary channels (1/2 and 3/4) are unassigned in the factory mixer.
 - Five overlapping waves drive the surface mesh, pressure readings, floating
   tether and the waterline on the camera glass. The surface response uses four
   buoyancy samples and reduces thrust as propellers emerge. The lens uses

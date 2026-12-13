@@ -21,9 +21,13 @@ function splash(scene: T.Scene, swell: T.Texture) {
   for (let i = 0; i < count; i++) positions.setXYZ(i, random(), random(), random())
   geometry.setAttribute('position', positions)
   const elapsed = { value: -1 }
-  const particles = new T.Points(geometry, new T.ShaderMaterial({
-    uniforms: { elapsed }, transparent: true, depthWrite: false,
-    vertexShader: `
+  const particles = new T.Points(
+    geometry,
+    new T.ShaderMaterial({
+      uniforms: { elapsed },
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
       uniform float elapsed;
       varying float fade;
       void main() {
@@ -44,7 +48,7 @@ function splash(scene: T.Scene, swell: T.Texture) {
         gl_Position = projectionMatrix * eye;
         gl_PointSize = clamp((1.8+8.*s*s)/max(.05,-eye.z),1.,48.);
       }`,
-    fragmentShader: `
+      fragmentShader: `
       varying float fade;
       void main() {
         vec2 p = gl_PointCoord-.5;
@@ -53,13 +57,20 @@ function splash(scene: T.Scene, swell: T.Texture) {
         float rim = smoothstep(.22,.45,d);
         gl_FragColor = vec4(.72+gleam,.91,1.,fade*(.17+.48*rim+.82*gleam)*(1.-smoothstep(.39,.5,d)));
       }`,
-  }))
+    }),
+  )
   particles.frustumCulled = false
   particles.renderOrder = 11
   scene.add(particles)
-  const foam = new T.Mesh(new T.PlaneGeometry(1,1,224,16), new T.ShaderMaterial({
-    uniforms: { elapsed, swell: { value: swell } }, transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true,
-    vertexShader: `
+  const foam = new T.Mesh(
+    new T.PlaneGeometry(1, 1, 224, 16),
+    new T.ShaderMaterial({
+      uniforms: { elapsed, swell: { value: swell } },
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+      forceSinglePass: true,
+      vertexShader: `
       uniform float elapsed;
       uniform sampler2D swell;
       varying vec2 sheet;
@@ -75,7 +86,7 @@ function splash(scene: T.Scene, swell: T.Texture) {
         opacity = (.64+.22*uv.y)*(1.-smoothstep(.21,.48,t));
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       }`,
-    fragmentShader: `
+      fragmentShader: `
       uniform sampler2D swell;
       uniform float elapsed;
       varying vec2 sheet;
@@ -89,19 +100,26 @@ function splash(scene: T.Scene, swell: T.Texture) {
         vec3 color = mix(vec3(.28,.65,.74),vec3(.97,1.,1.),foam+.35*fleck.b);
         gl_FragColor = vec4(color,opacity*film);
       }`,
-  }))
+    }),
+  )
   foam.renderOrder = 11
   scene.add(foam)
   return (age: number, height = 0, x = 0, z = 0) => {
-    foam.visible = age >= 0 && age < .65
-    foam.position.set(x,height,z)
+    foam.visible = age >= 0 && age < 0.65
+    foam.position.set(x, height, z)
     particles.position.copy(foam.position)
     particles.visible = age >= 0 && age < 2.7
     elapsed.value = age
   }
 }
 
-export function createLaunch(scene: T.Scene, sim: Simulation, swell: T.Texture, onImpact: () => void, controls: ReturnType<typeof createHud>) {
+export function createLaunch(
+  scene: T.Scene,
+  sim: Simulation,
+  swell: T.Texture,
+  onImpact: () => void,
+  controls: ReturnType<typeof createHud>,
+) {
   const hud = document.getElementById('hud')!
   const title = document.createElement('section')
   title.id = 'launch'
@@ -127,27 +145,38 @@ export function createLaunch(scene: T.Scene, sim: Simulation, swell: T.Texture, 
   title.append(document.getElementById('extras')!)
   document.body.append(still)
   let origin = moorings[0]
+  // The launch rig can be redrawn after a model edit without touching a
+  // paused vehicle, controller or cable.
+  const rig = {
+    position: new T.Vector3(),
+    orientation: new T.Quaternion(),
+    thrusters: Array<number>(8).fill(0),
+    tether: sim.tether.map(() => new T.Vector3()),
+  }
   const spray = splash(scene, swell)
-  const camera = new T.PerspectiveCamera(46, 1, .015, 95)
-  let rolling = false, elapsed = 0, waterTime = 0, loaded = false
+  const camera = new T.PerspectiveCamera(46, 1, 0.015, 95)
+  let rolling = false,
+    elapsed = 0,
+    waterTime = 0,
+    loaded = false
   const eye = new T.Vector3()
   const port = new T.Vector3()
   const attachment = new T.Vector3()
 
   function menu(paused: boolean) {
-    hud.setAttribute('data-menu','')
+    hud.setAttribute('data-menu', '')
     title.hidden = false
     title.inert = false
     rolling = false
     elapsed = 0
     title.classList.remove('rolling')
-    title.classList.toggle('paused',paused)
+    title.classList.toggle('paused', paused)
     title.querySelector('#state')!.textContent = paused ? 'Dive paused' : 'Open water'
     deploy.firstChild!.textContent = paused ? 'New dive' : 'Launch ROV'
     resume.hidden = still.hidden = !paused
     spray(-1)
   }
-  controls.onPause = paused => {
+  controls.onPause = (paused) => {
     if (paused) menu(true)
     else {
       resume.blur()
@@ -160,13 +189,13 @@ export function createLaunch(scene: T.Scene, sim: Simulation, swell: T.Texture, 
     title.hidden = true
     hud.removeAttribute('data-menu')
     spray(-1)
-    sim.reset(waterTime,origin.x,origin.z)
+    sim.reset(waterTime, origin.x, origin.z)
   }
   function start() {
     if (deploy.disabled || rolling) return
     if (controls.paused) {
+      controls.finishRecording()
       controls.togglePause()
-      controls.pilot = true
       menu(false)
     }
     origin = moorings[Math.floor(Math.random() * moorings.length)]
@@ -175,22 +204,29 @@ export function createLaunch(scene: T.Scene, sim: Simulation, swell: T.Texture, 
     title.inert = true
   }
   deploy.onclick = start
-  window.addEventListener('keydown', event => {
-    if (title.hidden || event.altKey || event.ctrlKey || event.metaKey || event.code === 'Tab') return
-    if (rolling) { event.preventDefault(); return }
-    if (document.querySelector('dialog[open]')) return
-    if (event.repeat) return
-    if (event.code==='Escape' && controls.paused) {
-      event.preventDefault()
-      controls.togglePause()
-    } else if (event.code==='KeyM' || event.code==='KeyH') {
-      document.getElementById(event.code==='KeyM' ? 'music' : 'help')!.click()
-    } else if (event.target === document.body && (event.code==='Enter' || event.code==='Space')) {
-      event.preventDefault()
-      if (controls.paused) controls.togglePause()
-      else deploy.click()
-    }
-  }, true)
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (title.hidden || event.altKey || event.ctrlKey || event.metaKey || event.code === 'Tab') return
+      if (rolling) {
+        event.preventDefault()
+        return
+      }
+      if (document.querySelector('dialog[open]')) return
+      if (event.repeat) return
+      if (event.code === 'Escape' && controls.paused) {
+        event.preventDefault()
+        controls.togglePause()
+      } else if (event.code === 'KeyM' || event.code === 'KeyH') {
+        document.getElementById(event.code === 'KeyM' ? 'music' : 'help')!.click()
+      } else if (event.target === document.body && (event.code === 'Enter' || event.code === 'Space')) {
+        event.preventDefault()
+        if (controls.paused) controls.togglePause()
+        else deploy.click()
+      }
+    },
+    true,
+  )
   menu(false)
 
   // Save one fully rendered opening frame while its WebGL buffer is live.
@@ -200,7 +236,7 @@ export function createLaunch(scene: T.Scene, sim: Simulation, swell: T.Texture, 
     deploy.disabled = false
     still.width = canvas.width
     still.height = canvas.height
-    still.getContext('2d')!.drawImage(canvas,0,0)
+    still.getContext('2d')!.drawImage(canvas, 0, 0)
     still.dataset.ready = 'yes'
   }
 
@@ -215,56 +251,92 @@ export function createLaunch(scene: T.Scene, sim: Simulation, swell: T.Texture, 
     const age = elapsed - impact
     const approach = smooth(age, 3.1, 5.65)
     const aspect = frame(approach)
-    const portrait = 1 - smooth(aspect, .85, 1.22)
+    const portrait = 1 - smooth(aspect, 0.85, 1.22)
     const pan = smooth(elapsed, 0, 1.2)
-    const turn = smooth(age, -.14, 3.76)
+    const turn = smooth(age, -0.14, 3.76)
     const settle = smooth(age, 2.8, 5.8)
     const clock = waterTime
-    const {x,z} = origin
+    const { x, z } = origin
     const height = surfaceAt(x, z, clock)
-    const hanging = .94 + .023 * Math.sin(clock*1.16)
-    const fall = Math.max(0, age + .44)
-    const depth = .67*(1 - Math.exp(-4.6*Math.max(0, age))) + 5.33*(1 - (1-Math.max(0, age)/5.8)**1.48)
-    sim.position.set(x, age < 0 ? T.MathUtils.lerp(hanging, height, (fall/.44)**2)
-      : height * (1-smooth(age,0,.45)) - depth, z)
-    const sway = Math.sin(clock*.81)
-    sim.orientation.setFromEuler(new T.Euler((1-settle) * (.048*sway - .19*Math.exp(-Math.abs(age)*1.8)),
-      (1-settle)*(.096*sway+.14*turn), (1-settle)*(.043*Math.sin(clock*1.27)+.17*Math.sin(age*5)*Math.exp(-Math.abs(age)*1.7))))
-    sim.thrusters.fill(0)
-    for (let i = 2; i <= 5; i++) sim.thrusters[i] = .24 * smooth(age,.1,.62) * (1-settle)
-    attachment.copy(connector).applyQuaternion(sim.orientation).add(sim.position)
-    for (let i = 0; i < sim.tether.length; i++) {
-      const t = i / (sim.tether.length-1)
-      sim.tether[i].copy(attachment)
-      sim.tether[i].y += (3+depth)*t
-      sim.tether[i].x += t*t*(-1.1-2*turn) + .055*t*sway
-      sim.tether[i].z += t*(.16 + 2.7*turn)
+    const hanging = 0.94 + 0.023 * Math.sin(clock * 1.16)
+    const fall = Math.max(0, age + 0.44)
+    const depth =
+      0.67 * (1 - Math.exp(-4.6 * Math.max(0, age))) + 5.33 * (1 - (1 - Math.max(0, age) / 5.8) ** 1.48)
+    rig.position.set(
+      x,
+      age < 0
+        ? T.MathUtils.lerp(hanging, height, (fall / 0.44) ** 2)
+        : height * (1 - smooth(age, 0, 0.45)) - depth,
+      z,
+    )
+    const sway = Math.sin(clock * 0.81)
+    rig.orientation.setFromEuler(
+      new T.Euler(
+        (1 - settle) * (0.048 * sway - 0.19 * Math.exp(-Math.abs(age) * 1.8)),
+        (1 - settle) * (0.096 * sway + 0.14 * turn),
+        (1 - settle) *
+          (0.043 * Math.sin(clock * 1.27) + 0.17 * Math.sin(age * 5) * Math.exp(-Math.abs(age) * 1.7)),
+      ),
+    )
+    rig.thrusters.fill(0)
+    for (let i = 2; i <= 5; i++) rig.thrusters[i] = 0.24 * smooth(age, 0.1, 0.62) * (1 - settle)
+    attachment.copy(connector).applyQuaternion(rig.orientation).add(rig.position)
+    for (let i = 0; i < rig.tether.length; i++) {
+      const t = i / (rig.tether.length - 1)
+      rig.tether[i].copy(attachment)
+      rig.tether[i].y += (3 + depth) * t
+      rig.tether[i].x += t * t * (-1.1 - 2 * turn) + 0.055 * t * sway
+      rig.tether[i].z += t * (0.16 + 2.7 * turn)
     }
     spray(age, height, x, z)
     if (previous < impact && elapsed >= impact) onImpact()
 
     // Fly over the starboard rail, clear the tether and lower onto the
     // optical axis from above the nose. The hull leaves the frame below us.
-    const angle = .7 + .09*sway + 2.14*turn
-    const radius = (.76 + .62*pan - .69*turn) * Math.max(1, .71/aspect)
-    const delay = smooth(age,-.26,.24)*(1-smooth(age,.24,.92))
-    camera.position.set(x+Math.sin(angle)*radius, sim.position.y + .16 + pan*.21 - turn*.24 + delay*.83,
-      z-Math.cos(angle)*radius)
-    camera.lookAt(x,sim.position.y+delay*.54,z)
-    camera.translateX(-(1-pan)*radius*aspect*.142*(1-portrait))
-    camera.translateY(-(1-pan)*radius*portrait*.16)
-    pilotPose(sim, camera.near, eye, port)
+    const angle = 0.7 + 0.09 * sway + 2.14 * turn
+    const radius = (0.76 + 0.62 * pan - 0.69 * turn) * Math.max(1, 0.71 / aspect)
+    const delay = smooth(age, -0.26, 0.24) * (1 - smooth(age, 0.24, 0.92))
+    camera.position.set(
+      x + Math.sin(angle) * radius,
+      rig.position.y + 0.16 + pan * 0.21 - turn * 0.24 + delay * 0.83,
+      z - Math.cos(angle) * radius,
+    )
+    camera.lookAt(x, rig.position.y + delay * 0.54, z)
+    camera.translateX(-(1 - pan) * radius * aspect * 0.142 * (1 - portrait))
+    camera.translateY(-(1 - pan) * radius * portrait * 0.16)
+    pilotPose(rig, camera.near, eye, port)
     camera.position.lerp(port, approach)
-    const lift = Math.sin(approach*Math.PI)
-    camera.position.y += .27*lift
-    camera.position.x += .12*lift
-    camera.position.z -= .18*lift
-    camera.quaternion.slerp(sim.orientation, approach)
+    const lift = Math.sin(approach * Math.PI)
+    camera.position.y += 0.27 * lift
+    camera.position.x += 0.12 * lift
+    camera.position.z -= 0.18 * lift
+    camera.quaternion.slerp(rig.orientation, approach)
     camera.aspect = aspect
-    camera.fov = T.MathUtils.lerp(44 + 15*pan + portrait*8, pilotFov, approach)
+    camera.fov = T.MathUtils.lerp(44 + 15 * pan + portrait * 8, pilotFov, approach)
+    camera.zoom = T.MathUtils.lerp(
+      1,
+      controls.profile.camera.cropFov && controls.profile.camera.width < 1440 ? 2028 / 1332 : 1,
+      approach,
+    )
     camera.updateProjectionMatrix()
-    const onboard = approach > .96
+    const onboard = approach > 0.96
     return { camera, eye: onboard ? eye : camera.position, onboard, time: clock, approach }
   }
-  return { update, cache, ready() { loaded = true }, get active() { return !title.hidden } }
+  return {
+    rig,
+    update,
+    cache,
+    get needsCache() {
+      return !still.dataset.ready
+    },
+    invalidate() {
+      delete still.dataset.ready
+    },
+    ready() {
+      loaded = true
+    },
+    get active() {
+      return !title.hidden
+    },
+  }
 }

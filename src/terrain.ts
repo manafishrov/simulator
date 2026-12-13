@@ -14,8 +14,15 @@ function bed(x: number, z: number) {
   const bank = x + 1.9 * Math.sin(z * .21)
   const sand = .33 * Math.sin(z * .41 + x * .14) + .22 * Math.sin(x * .77 + z * .16)
     + .08 * Math.cos(x * 1.31 - z * .52) + .55 * Math.sin(z * .11 - x * .21)
-  return -8.55 - 8.6*shelf + (1.1 - 1.1*Math.exp(-bank*bank*.024))*(1-east)
+  const shelfFloor = -8.55 - 8.6*shelf + (1.1 - 1.1*Math.exp(-bank*bank*.024))*(1-east)
     - east*(7 - 6*shelf + 2*Math.sin(x*.14) + 1.3*Math.cos(z*.22)) - 7*trench + sand - bathymetry(x,z)
+  // Drop-offs cut into the shelf near each mooring. Feather their walls
+  // into the surveyed relief, leaving a broad bottom for station keeping.
+  const basin = (cx:number,cz:number,rx:number,rz:number) =>
+    smooth((1-((x-cx)/rx)**2-((z-cz)/rz)**2)*1.32)
+  const pit = Math.max(basin(-8,-204,72,84),basin(-221,24,55,51),
+    basin(56,196,55,70),.67*basin(-6,-62,49,34))
+  return shelfFloor + pit*(-96 + sand + 1.1*Math.sin(x*.23+z*.17) - shelfFloor)
 }
 
 const sites = [

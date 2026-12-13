@@ -69,10 +69,10 @@
 #attitude svg { overflow: visible; }
 #recording, .overlay-connection { justify-content: flex-start; gap: 8px; }
 .measurement-label svg { width: 1.2em; height: 1.2em; display: block; }
-#battery-icon, .target-label { display: inline-flex; align-items: center; gap: 4px; }
+.measurement-label > span, .target-label { display: inline-flex; align-items: center; gap: 4px; }
 .target-label svg { width: 1.1em; height: 1.1em; }
 #battery-icon { margin-right: 4px; }
-#edit { width: 100%; text-align: left; }
+.overlay-reading-action button { width: 100%; text-align: left; }
 
 /* Simulator-only controls are kept outside the app's camera grid. */
 #toolbar, #hud dialog {
@@ -89,7 +89,7 @@
 #tools { order: 2; }
 #toolbar #scene-actions button { padding-inline: 8px; font-size: 11px; }
 #toolbar #scene-actions svg { width: 14px; height: 14px; }
-.instruments-off .overlay-cell:not([data-widget-id=recording]) { display: none; }
+.instruments-off .overlay-cell:not([data-widget-type=recording]) { display: none; }
 @media (pointer: coarse) {
   #toolbar { display: contents; }
   #toolbar .actions {
@@ -171,9 +171,9 @@
 }
 #hud dialog p { margin: 15px 0 0; color: var(--scene-muted); line-height: 1.45; }
 #hud dialog p b { font-weight: 600; margin-right: 4px; color: white; }
-#hud #options, #hud #editor { width: min(310px, 100vw - 24px); }
+#hud #editor { width: min(310px, 100vw - 24px); }
 #hud #layouts::backdrop, #hud #editor::backdrop { background: transparent; }
-#hud #options p { margin: 3px 0 15px; }
+
 #hud input { margin: 9px 0 0; width: 100%; accent-color: #88d9ff; }
 #hud select {
   width: 100%;
@@ -226,7 +226,7 @@
 #hud #instruments { width: 100%; border-top: 1px solid var(--scene-line); padding-inline: 6px; font-weight: 400; }
 
 /* Modal dialogs remain accessible while the launch menu is open. */
-#hud :is(#options,#guide,#journal)[open] {
+#hud #journal[open] {
   visibility: visible;
   background: #071f2bf7;
   border-color: #a9eaff35;
@@ -234,11 +234,9 @@
   padding: 24px;
   --instrument-engaged: #ffc16c;
 }
-#hud :is(#options,#guide,#journal)::backdrop { background: #00111da6; }
-#hud #options { width: min(380px, 100vw - 24px); }
-#hud #journal { width: min(940px, 100vw - 24px); }
-#journal .journal-body { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-#journal canvas { width: 100%; max-height: 58dvh; object-fit: contain; border-radius: 6px; }
+#hud #journal::backdrop { background: #00111da6; }
+
+#hud #journal { width: min(520px, 100vw - 24px); }
 #hud #journal p { font-size: 13px; margin: 5px 0 8px; }
 #journal ul { list-style: none; margin: 12px 0 0; padding: 0; max-height: min(52vh, 445px); overflow: auto; }
 #journal li { display: flex; gap: 10px; padding: 12px 5px 12px 0; border-top: 1px solid #97cedc2e; color: #b7d0d9; }
@@ -246,6 +244,9 @@
 #journal .logged span, #journal a, .notice a { color: #7decda; }
 #journal output { color: #ffc16c; }
 @media (max-width: 690px) {
-  #journal .journal-body { display: flex; flex-direction: column; }
   #journal ul { max-height: none; }
 }
+.camera-instruments { position: relative; }
+.detections { pointer-events: none; position: absolute; inset: 0; overflow: hidden; }
+.detections div { position: absolute; outline: 1px solid #55eda6; color: #afffd4; font-size: 12px; text-shadow: 0 1px 2px black; }
+#hud #journal { color: #fafafa; --scene-muted: #d2dce0; }

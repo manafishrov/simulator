@@ -294,8 +294,8 @@ export const presentWidgets = (
   // A crowded scene may need the edge margin to keep instruments apart and inside.
   const edge = compose(layout, { bounds: image, outer: scene, camera }, obstacles);
   const edgeProblems = problems([...edge.values()], obstacles, scene);
-  // The simulator renders water beyond the camera frame. On short phones
-  // use that space when even the app's edge layout would overlap controls.
+  // On short phones, use the black bars if the app's edge layout would
+  // otherwise overlap the touch controls.
   if (options.reference && edgeProblems > 0) {
     const full = presentWidgets(layout, scene, { obstacles });
     if (problems([...full.values()], obstacles, scene) < Math.min(innerProblems, edgeProblems)) {

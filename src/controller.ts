@@ -1,9 +1,13 @@
 import { Euler, Quaternion, Vector3 } from 'three'
 
+import { tuningValues, type Tuning } from './tuning.ts'
+
 type Bridge = {
   memory: WebAssembly.Memory
   _initialize(): void
   reset(): void
+  parameters(): number
+  configure(): void
   inputs(): number
   axes(): number
   motors(): number
@@ -19,14 +23,17 @@ type Bridge = {
 // tests load the same bytes that Vite serves in the browser.
 async function compileController() {
   const url = new URL('./controller.wasm', import.meta.url)
-  const bytes = url.protocol === 'file:'
-    ? process.getBuiltinModule('fs').readFileSync(url)
-    : await (await fetch(url)).arrayBuffer()
+  const bytes =
+    url.protocol === 'file:'
+      ? process.getBuiltinModule('fs').readFileSync(url)
+      : await (await fetch(url)).arrayBuffer()
   return WebAssembly.compile(bytes)
 }
 
 // Surface load errors inside the simulator's startup error handler.
-const module = await compileController().catch(cause => new Error('Could not load Pico controller', { cause }))
+const module = await compileController().catch(
+  (cause) => new Error('Could not load Pico controller', { cause }),
+)
 
 function instantiate() {
   if (module instanceof Error) throw module
@@ -63,21 +70,51 @@ export class Controller {
   private samples = 0
   work = 0
 
+  private parameters?: number[]
+  private stepLimit = 2
+  private pressureScale = 1
+  configure(settings: Tuning) {
+    this.parameters = tuningValues(settings)
+    this.stepLimit = settings.smoothingFactor > 1 / 60 ? 1 / (60 * settings.smoothingFactor) : 2
+    // The scene is seawater. Match the Pi's pressure conversion if the
+    // operator selects a different sensor calibration.
+    this.pressureScale = settings.fluidType === 'freshwater' ? 1029 / 997 : 1
+    this.applyParameters()
+  }
+
+  private applyParameters() {
+    if (!this.parameters) return
+    new Float32Array(this.buffer, this.pico.parameters(), this.parameters.length).set(this.parameters)
+    this.pico.configure()
+  }
+
   reset(depth: number) {
-    this.depth = depth
+    this.depth = depth * this.pressureScale
     this.attitude.set(0, 0, 0)
     this.pico.reset()
+    this.applyParameters()
     this.target.set(0, 0, 0)
     this.ticks = this.samples = this.work = this.rate = 0
   }
 
-  get targetDepth() { return this.ticks ? this.pico.target_depth() : this.depth }
-  set targetDepth(depth: number) { this.pico.set_depth(depth) }
+  get targetDepth() {
+    return this.ticks ? this.pico.target_depth() : this.depth
+  }
+  set targetDepth(depth: number) {
+    this.pico.set_depth(depth)
+  }
 
   // Advance the 20 Hz pressure sensor, 60 Hz app/Pi and 500 Hz IMU on
   // integer clocks, independently of the browser's render rate.
-  tick(input: readonly number[], stabilized: boolean, holding: boolean, depth: number,
-       inverse: Quaternion, gyro: Vector3) {
+  tick(
+    input: readonly number[],
+    stabilized: boolean,
+    holding: boolean,
+    depth: number,
+    inverse: Quaternion,
+    gyro: Vector3,
+  ) {
+    depth *= this.pressureScale
     if (this.ticks % 6 === 0) {
       if (this.ticks > 0) {
         this.rate = pressureAlpha * this.rate + (1 - pressureAlpha) * (depth - this.depth) * 20
@@ -85,9 +122,15 @@ export class Controller {
       this.depth = depth
     }
     if (this.ticks % 2 === 0) {
-      this.direction.fill(0)
-      if (input.length <= 8 && input.every(value => Number.isFinite(value) && Math.abs(value) <= 1)) {
-        this.direction.set(input)
+      // PicoControl._send_direction limits each channel at the Pi's
+      // command rate. Invalid frames bypass the ramp and go neutral.
+      if (input.length > 8 || !input.every((value) => Number.isFinite(value) && Math.abs(value) <= 1)) {
+        this.direction.fill(0)
+      } else {
+        for (let i = 0; i < 8; i++) {
+          const delta = (input[i] ?? 0) - this.direction[i]
+          this.direction[i] += Math.max(-this.stepLimit, Math.min(this.stepLimit, delta))
+        }
       }
       this.pico.command(this.depth, this.rate, +stabilized, +holding)
     }

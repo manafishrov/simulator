@@ -1,25 +1,34 @@
+import { Telemetry } from './telemetry'
 import '@fontsource-variable/geist'
 import {
-  ArrowUp, Circle, createElement, Flashlight, Keyboard, Layers, Pause, Square,
-  BookOpen, Settings, SwitchCamera, Volume2, VolumeX, X, type IconNode,
+  ArrowLeft,
+  ArrowUp,
+  Circle,
+  createElement,
+  Flashlight,
+  Keyboard,
+  Layers,
+  Pause,
+  Search,
+  Square,
+  BookOpen,
+  Settings,
+  Volume2,
+  VolumeX,
+  X,
+  type IconNode,
 } from 'lucide'
-import { directionVector, movementKeys } from './input'
+import { actions, commands, connectedPads, directionVector, normalize, padValue, type Command } from './input'
 import type { Simulation } from './physics'
 import { createInstruments, type MediaControls } from './overlay/instruments'
 import './overlay/touch.css'
 import './hud.css'
+import { storageKey, type Profile } from './profile'
+import { createSetup, keyName } from './setup'
 
 const icon = (node: IconNode) => createElement(node, { 'aria-hidden': 'true' }).outerHTML
 const button = (id: string, label: string, glyph: string, text = '') =>
   `<button id="${id}" type="button" title="${label}" aria-label="${label}">${glyph}${text ? `<span>${text}</span>` : ''}</button>`
-
-const shortcuts = [
-  ['Forward / back', 'W S'], ['Left / right', 'A D'], ['Rise / dive', 'Space Shift'],
-  ['Pitch up / down', 'I K'], ['Yaw left / right', 'J L'], ['Roll left / right', 'Q E'],
-  ['Stabilization', 'U'], ['Depth hold', 'O'], ['Edit target depth', 'T'],
-  ['Take photo', 'P'], ['Start / stop recording', 'R'], ['Switch camera', 'C'],
-  ['Lights', 'F'], ['Music', 'M'], ['Pause / resume', 'Esc'],
-]
 
 function sheet(id: string, title: string, content: string) {
   return `<dialog id="${id}" aria-labelledby="${id}-title">
@@ -67,35 +76,35 @@ function layout() {
       ${button('help', 'Controls (H)', icon(Keyboard), 'Controls')}
       ${button('music', 'Mute music (M)', icon(Volume2), 'Music')}
     </nav>
-    ${sheet('journal', 'Achievements', `
-      <div class="journal-body">
-        <div><canvas width="640" height="800" aria-label="Seabed chart with launch points and logged discoveries"></canvas>
-        <p>North up · 50 m grid<br>Amber marks launch points. Green marks discoveries. White marks your paused position.</p>
-        <p>Relief from <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen Terrain Tiles</a> · NOAA ETOPO1</p></div>
-        <div><strong>Survey log &nbsp; <output></output></strong>
-        <p>Centre a find in the pilot camera within 7 m, or enter a natural landmark. Bearings are measured clockwise from north.</p>
-        <ul></ul></div>
-      </div>`)}
-    ${sheet('layouts', 'View', `
-      <fieldset id="preset"><legend>Overlay layout</legend>
-        <label><input type="radio" name="layout" value="piloting" checked>Piloting</label>
-        <label><input type="radio" name="layout" value="viewing">Viewing</label>
-      </fieldset>
-      <button type="button" id="instruments" aria-pressed="true">Hide instruments</button>`)}
-    ${sheet('guide', 'Controls', `
-      <dl>${shortcuts.map(([label, keys]) =>
-        `<div><dt>${label}</dt><dd>${keys.split(' ').map(key => `<kbd>${key}</kbd>`).join('')}</dd></div>`
-      ).join('')}</dl>
-      <p><b>Kelp channel</b> Follow the seabed north to survey the wrecks. Centre one in the onboard camera from within 7 m to log it. Look for a break in the eastern reef.</p>
-      <p><b>Chase camera</b> Drag to orbit, scroll to zoom and double-click to center.</p>
-      <p><b>Gamepad</b> Select a controller in Settings. Move with the left stick and turn with the right. Use LT to dive, RT to rise and the bumpers to roll.</p>`)}
-    ${sheet('options', 'Simulation', `
+    ${sheet(
+      'journal',
+      'Achievements',
+      `
+      <strong>Survey log &nbsp; <output></output></strong>
+      <p>Centre a find in the pilot camera within 7 m, or enter a natural landmark to log it here.</p>
+      <ul></ul>`,
+    )}
+    ${sheet(
+      'layouts',
+      'View',
+      `
+      <fieldset id="preset"></fieldset>
+      <button type="button" id="instruments" aria-pressed="true">Hide instruments</button>`,
+    )}
+    <dialog id="options" class="settings-shell" aria-label="Settings">
+      <aside class="settings-nav">
+        <button class="settings-back" aria-label="Back" id="options-close">${icon(ArrowLeft)}<span>Back</span></button>
+        <div class="settings-nav-title">Settings</div>
+        <button class="settings-search-button" aria-label="Search settings">${icon(Search)}</button>
+        <div class="settings-search"><input type="search" placeholder="Search settings" aria-label="Search settings"></div>
+        <nav class="settings-index" aria-label="Settings sections"></nav>
+      </aside>
+      <main class="settings-main"><div class="setup-body"><div class="settings-page">
+      <h1 tabindex="-1"></h1><p id="page-description"></p><div id="control-tabs"></div>
+      <section id="simulation">
       <label for="graphics">Rendering</label>
       <select id="graphics"><option value="auto">Automatic</option><option value="speed">Performance</option><option value="full">Full resolution</option></select>
-      <div class="options-row">${button('view', 'Switch camera (C)', icon(SwitchCamera), 'Pilot')}
-        ${button('light', 'Lights (F)', icon(Flashlight), 'Lights')}</div>
-      <label for="gamepad">Gamepad</label>
-      <select id="gamepad"><option value="">Off</option></select>
+      <div class="options-row">${button('light', 'Lights (F)', icon(Flashlight), 'Lights')}</div>
       <label for="current">Current strength <output id="nominal" for="current"></output></label>
       <input type="range" id="current" min="0" max="1" step="0.01">
       <dl id="conditions">
@@ -104,8 +113,15 @@ function layout() {
         <div><dt>Tether</dt><dd><span id="payout"></span> m</dd></div>
         <div><dt>Tension</dt><dd><span id="load"></span> N</dd></div>
       </dl>
-      <p>RPM, power and temperatures are simulated estimates.</p>`)}
-    ${sheet('editor', 'Depth hold', `
+      <p>RPM, power and temperatures are simulated estimates.</p>
+      <p>Lights <kbd>F</kbd> Music <kbd>M</kbd> Controls <kbd>H</kbd> Pause <kbd>Esc</kbd></p>
+      <p>Relief from <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen Terrain Tiles</a> · NOAA ETOPO1</p>
+      </section><section id="configuration"></section></div></div>
+      <small id="save-status" role="status"></small></main></dialog>
+    ${sheet(
+      'editor',
+      'Depth hold',
+      `
       <form>
         <div class="depth-input">
           <button id="less" type="button" aria-label="Decrease target depth">−</button>
@@ -113,34 +129,19 @@ function layout() {
           <button id="more" type="button" aria-label="Increase target depth">+</button>
         </div>
         <footer><button id="release" type="button">Release</button><button id="confirm">Hold at depth</button></footer>
-      </form>`)}
+      </form>`,
+    )}
   `
 }
 
 const get = <T extends Element = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
-const textEntry = (target: EventTarget | null) => target instanceof Element &&
-  target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]')
+const textEntry = (target: EventTarget | null) =>
+  target instanceof Element &&
+  target.closest(
+    'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]',
+  )
 
-function gamepads() {
-  try {
-    return (navigator.getGamepads?.() ?? []).filter((p): p is Gamepad =>
-      !!p?.connected && p.mapping === 'standard')
-  } catch {
-    // Embedded contexts can deny the Gamepad API.
-    return []
-  }
-}
-
-function controls() {
-  const selector = get<HTMLSelectElement>('#gamepad')
-  function refreshGamepads() {
-    const selected = selector.value
-    selector.replaceChildren(new Option('Off', ''), ...gamepads().map(p => new Option(p.id, p.id)))
-    selector.value = selected
-    if (selector.selectedIndex < 0) selector.selectedIndex = 0
-  }
-  window.addEventListener('gamepadconnected', refreshGamepads)
-  window.addEventListener('gamepaddisconnected', refreshGamepads)
+function controls(profile: Profile) {
   const keys = new Set<string>()
   const touch = Array<number>(8).fill(0)
   const pads: Array<() => void> = []
@@ -164,8 +165,10 @@ function controls() {
       if (pointer !== event.pointerId) return
       const rect = node.getBoundingClientRect()
       if (!rect.width || !rect.height) return release()
-      set(horizontal === null ? 0 : ((event.clientX - rect.left) / rect.width - 0.5) / travel,
-          vertical === null ? 0 : ((event.clientY - rect.top) / rect.height - 0.5) / travel)
+      set(
+        horizontal === null ? 0 : ((event.clientX - rect.left) / rect.width - 0.5) / travel,
+        vertical === null ? 0 : ((event.clientY - rect.top) / rect.height - 0.5) / travel,
+      )
     }
     function release() {
       if (pointer !== undefined && node.hasPointerCapture(pointer)) node.releasePointerCapture(pointer)
@@ -173,7 +176,7 @@ function controls() {
       set(0, 0)
     }
     pads.push(release)
-    node.onpointerdown = e => {
+    node.onpointerdown = (e) => {
       if (pointer !== undefined) return
       e.preventDefault()
       pointer = e.pointerId
@@ -193,42 +196,94 @@ function controls() {
 
   function clear() {
     keys.clear()
-    pads.forEach(release => release())
+    pads.forEach((release) => release())
   }
   window.addEventListener('blur', clear)
-  window.addEventListener('keyup', event => keys.delete(event.code))
+  window.addEventListener('keyup', (event) => keys.delete(event.code))
 
-  document.addEventListener('focusin', event => { if (textEntry(event.target)) keys.clear() })
-  document.addEventListener('visibilitychange', () => { if (document.hidden) clear() })
-  window.addEventListener('resize', () => pads.forEach(release => release()))
+  document.addEventListener('focusin', (event) => {
+    if (textEntry(event.target)) keys.clear()
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clear()
+  })
+  window.addEventListener('resize', () => pads.forEach((release) => release()))
 
-  function axes() {
-    const pad = selector.value ? gamepads().find(p => p.id === selector.value) : undefined
-    return directionVector(keys, touch, pad)
-  }
-  return { axes, keys, clear, refreshGamepads }
+  return { keys, clear, axes: (pad?: Gamepad) => directionVector(keys, touch, pad, profile) }
 }
 
-export function createHud(sim: Simulation, media: MediaControls) {
+export function createHud(sim: Simulation, media: MediaControls, profile: Profile) {
   const root = get('#hud')
   root.innerHTML = layout()
-  const instruments = createInstruments(root, sim, media)
-  const input = controls()
+  const telemetry = new Telemetry()
+  telemetry.update(sim, profile)
+  const instruments = createInstruments(root, sim, media, profile, save, telemetry)
+  const input = controls(profile)
   const editor = get<HTMLDialogElement>('#editor')
   const meters = get<HTMLInputElement>('#meters')
   const options = get<HTMLDialogElement>('#options')
-  const guide = get<HTMLDialogElement>('#guide')
   const layouts = get<HTMLDialogElement>('#layouts')
   const journal = get<HTMLDialogElement>('#journal')
   const current = get<HTMLInputElement>('#current')
   const pause = get('#pause')
-  const camera = get('#view span')
   const flowArrow = get<SVGElement>('#conditions svg')
   const music = get('#music')
   const record = get('#record')
   let wasRecording = false
   let paused = false
-  let pilot = true
+  const setup = createSetup(options, profile, save, telemetry)
+  function save() {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(profile))
+      get('#save-status').textContent = 'Saved on this device'
+    } catch {
+      get('#save-status').textContent = 'Storage unavailable · Changes last for this session'
+    }
+    apply()
+  }
+  const bindings = {
+    autoStabilization: 'stabilize',
+    depthHold: 'hold',
+    desiredDepthEntry: 'edit',
+    record: 'record',
+    takePhoto: 'photo',
+  } as const
+  function refreshTouch() {
+    const t = profile.touchControls
+    const connected =
+      profile.selectedGamepadId && connectedPads().some((p) => p.id === profile.selectedGamepadId)
+    root.toggleAttribute('data-touch', t.enabled && !(t.hideWithGamepad && connected))
+    root.toggleAttribute('data-swap', t.swapSides)
+    root.style.setProperty('--touch-scale', String({ small: 0.8, medium: 1, large: 1.2 }[t.size]))
+    instruments.refresh()
+  }
+  const systemTheme = matchMedia('(prefers-color-scheme: dark)')
+  function theme() {
+    const { mode, theme } = profile.appearance
+    root.dataset.mode = mode === 'system' ? (systemTheme.matches ? 'dark' : 'light') : mode
+    root.dataset.theme = theme
+  }
+  systemTheme.onchange = theme
+  function apply() {
+    theme()
+    sim.controller.configure(profile)
+    telemetry.update(sim, profile)
+    refreshTouch()
+    for (const [command, id] of Object.entries(bindings)) {
+      const node = get('#' + id)
+      const key = profile.keyboard[command as Command]?.key
+      const label =
+        id === 'record'
+          ? wasRecording
+            ? 'Stop recording'
+            : 'Start recording'
+          : (node.getAttribute('aria-label') ?? 'Object detection')
+      node.title = label + (key ? ' (' + keyName(key) + ')' : '')
+    }
+  }
+  for (const event of ['gamepadconnected', 'gamepaddisconnected'])
+    window.addEventListener(event, refreshTouch)
+  apply()
 
   function setButton(node: HTMLElement, label: string, glyph: IconNode) {
     node.title = label
@@ -252,17 +307,19 @@ export function createHud(sim: Simulation, media: MediaControls) {
     input.clear()
     dialog.showModal()
   }
-  for (const dialog of [options, editor, guide, layouts, journal]) {
+  for (const dialog of [options, editor, layouts, journal]) {
     get('#' + dialog.id + '-close').onclick = () => dialog.close()
-    dialog.onclick = e => {
+    dialog.onclick = (e) => {
       if (e.target !== dialog) return
       const r = dialog.getBoundingClientRect()
-      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close()
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+        dialog.close()
     }
   }
 
   function togglePause() {
     input.clear()
+    stopRepeats()
     paused = !paused
     hud.onPause(paused)
   }
@@ -270,10 +327,23 @@ export function createHud(sim: Simulation, media: MediaControls) {
   get('#layers').onclick = () => show(layouts)
   get('#help').onclick = () => {
     if (!root.hasAttribute('data-menu') && !paused) togglePause()
-    show(guide)
+    openSettings(true)
   }
-  record.onclick = () => media.toggleRecording()
+  function feedback() {
+    activePad()
+      ?.vibrationActuator?.playEffect?.('dual-rumble', {
+        duration: 60,
+        weakMagnitude: 0.2,
+        strongMagnitude: 0.9,
+      })
+      .catch(() => {})
+  }
+  record.onclick = () => {
+    feedback()
+    media.toggleRecording()
+  }
   get('#photo').onclick = () => {
+    feedback()
     media.photo()
     pressed('photo', true)
     setTimeout(() => pressed('photo', false), 180)
@@ -284,11 +354,10 @@ export function createHud(sim: Simulation, media: MediaControls) {
     music.setAttribute('aria-pressed', String(hud.music))
   }
   music.setAttribute('aria-pressed', 'true')
-  get('#view').onclick = () => { hud.pilot = !hud.pilot }
-  get('#settings').onclick = () => {
-    input.refreshGamepads()
+  get('#settings').onclick = () => openSettings(false)
+  function openSettings(controls: boolean) {
+    setup.open(controls ? 'Controls' : 'General')
     current.value = String(sim.currentSpeed)
-    get('#view').hidden = !paused
     get('#conditions').hidden = !paused
     show(options)
     setCurrent()
@@ -299,12 +368,22 @@ export function createHud(sim: Simulation, media: MediaControls) {
     get('#nominal').textContent = sim.currentSpeed.toFixed(2) + ' m/s'
   }
   current.oninput = setCurrent
-  get('#light').onclick = () => { hud.lights = !hud.lights; pressed('light', hud.lights) }
-  get('#stabilize').onclick = () => { sim.stabilized = !sim.stabilized }
-  get('#hold').onclick = () => { sim.depthHold = !sim.depthHold }
+  get('#light').onclick = () => {
+    hud.lights = !hud.lights
+    pressed('light', hud.lights)
+  }
+  get('#stabilize').onclick = () => {
+    feedback()
+    sim.stabilized = !sim.stabilized
+  }
+  get('#hold').onclick = () => {
+    feedback()
+    sim.depthHold = !sim.depthHold
+  }
   let lastSent = 0
   let syncTimer = 0
   get('#edit').onclick = () => {
+    feedback()
     meters.value = Math.max(0, sim.depthHold ? sim.desiredDepth : sim.depth).toFixed(1)
     lastSent = meters.valueAsNumber
     get('#release').hidden = !sim.depthHold
@@ -344,7 +423,7 @@ export function createHud(sim: Simulation, media: MediaControls) {
     sim.depthHold = false
     editor.close()
   }
-  get('#editor form').onsubmit = event => {
+  get('#editor form').onsubmit = (event) => {
     event.preventDefault()
     if (!sim.depthHold) {
       // Even an unchanged draft must be sent before enabling hold.
@@ -359,65 +438,103 @@ export function createHud(sim: Simulation, media: MediaControls) {
     syncTimer = window.setTimeout(syncDepth, 75)
   }
 
-  const repeats = new Map<string, number>()
-  function stopRepeat(code: string) {
-    window.clearTimeout(repeats.get(code))
-    repeats.delete(code)
-  }
+  const held = new Set<Command>()
+  const repeats = new Map<Command, number>()
   function stopRepeats() {
-    for (const code of repeats.keys()) stopRepeat(code)
+    for (const timer of repeats.values()) window.clearTimeout(timer)
+    repeats.clear()
+    held.clear()
   }
-  function adjust(code: string, delay: number) {
-    changeDepth(code === 'ArrowUp')
-    repeats.set(code, window.setTimeout(() => adjust(code, 40), delay))
+  function adjust(command: Command, delay: number) {
+    if (!editor.open) return
+    changeDepth(command === 'desiredDepthIncrease')
+    repeats.set(
+      command,
+      window.setTimeout(() => adjust(command, 40), delay),
+    )
   }
-  window.addEventListener('keyup', e => stopRepeat(e.code))
+  function poll(pad?: Gamepad) {
+    const gamepad = pad && profile.gamepad[pad.id]
+    for (const action of commands) {
+      const key = profile.keyboard[action]
+      const down =
+        (key && normalize(+input.keys.has(key.key), key) > 0.5) ||
+        (gamepad && padValue(gamepad[action], pad) > 0.5)
+      if (!down) {
+        held.delete(action)
+        if (repeats.has(action)) {
+          window.clearTimeout(repeats.get(action))
+          repeats.delete(action)
+        }
+        continue
+      }
+      if (held.has(action)) continue
+      held.add(action)
+      if (action === 'desiredDepthIncrease' || action === 'desiredDepthDecrease') {
+        if (editor.open) adjust(action, 200)
+      } else if (action === 'desiredDepthEntry' && editor.open) editor.close()
+      else if (!editor.open && action === 'objectDetection') {
+        feedback()
+        profile.detection.enabled = !profile.detection.enabled
+        save()
+      } else if (!editor.open && action !== 'objectDetection') get('#' + bindings[action]).click()
+    }
+  }
+  function activePad() {
+    return profile.selectedGamepadId
+      ? connectedPads().find((p) => p.id === profile.selectedGamepadId)
+      : undefined
+  }
+  window.addEventListener('keyup', () => {
+    if (!root.hasAttribute('data-menu') && !layouts.open) poll(activePad())
+  })
   window.addEventListener('blur', stopRepeats)
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stopRepeats() })
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopRepeats()
+  })
   editor.onclose = () => {
-    stopRepeats()
+    for (const timer of repeats.values()) window.clearTimeout(timer)
+    repeats.clear()
     syncDepth()
   }
-
   const shortcuts: Record<string, string> = {
-    KeyC: 'view', KeyU: 'stabilize', KeyO: 'hold', KeyT: 'edit', KeyH: 'help',
-    KeyF: 'light', KeyR: 'record', KeyM: 'music', KeyP: 'photo', Escape: 'pause',
+    KeyH: 'help',
+    KeyF: 'light',
+    KeyM: 'music',
+    Escape: 'pause',
   }
-  window.addEventListener('keydown', e => {
-    if (root.hasAttribute('data-menu')) return
+  window.addEventListener('keydown', (e) => {
+    if (root.hasAttribute('data-menu') || layouts.open || options.open) return
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) {
       input.keys.clear()
       stopRepeats()
       return
     }
-    if (editor.open || guide.open || options.open || layouts.open) {
-      // As in the app, these shortcuts apply anywhere in the depth editor.
-      if (editor.open && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
-        e.preventDefault()
-        if (!e.repeat && !repeats.has(e.code)) adjust(e.code, 200)
+    if (editor.open) {
+      if (!commands.some((a) => a.startsWith('desiredDepth') && profile.keyboard[a]?.key === e.code)) return
+    } else if (textEntry(e.target)) return
+    if (actions.some((a) => profile.keyboard[a]?.key === e.code)) {
+      if (e.code === 'Space' && e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible'))
+        return
+      e.preventDefault()
+      if (!e.repeat) {
+        input.keys.add(e.code)
+        poll(activePad())
       }
-      if (!e.repeat && e.code === 'KeyH') guide.close()
-      if (!e.repeat && e.code === 'KeyT') editor.close()
-      return
-    }
-    if (textEntry(e.target)) {
-      input.keys.clear()
-      return
-    }
-    if (shortcuts[e.code]) {
+    } else if (!editor.open && shortcuts[e.code]) {
       e.preventDefault()
       if (!e.repeat) get('#' + shortcuts[e.code]).click()
-    } else if (movementKeys.has(e.code)) {
-      if (e.code === 'Space' && e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible')) return
-      e.preventDefault()
-      if (!paused && !e.repeat) input.keys.add(e.code)
     }
   })
   // Blur before showModal captures the opener. Otherwise closing a dialog
   // after a mouse click restores button focus and Space reopens it.
-  root.addEventListener('click', e => {
-    if (e.detail && e.target instanceof Element) e.target.closest('button')?.blur()
-  }, { capture: true })
+  root.addEventListener(
+    'click',
+    (e) => {
+      if (e.detail && e.target instanceof Element) e.target.closest('button')?.blur()
+    },
+    { capture: true },
+  )
 
   function readout(id: string, value: string) {
     const node = document.getElementById(id)!
@@ -425,19 +542,24 @@ export function createHud(sim: Simulation, media: MediaControls) {
   }
 
   function update() {
-    instruments()
+    instruments.update()
     if (options.open) {
       readout('flow', sim.current.length().toFixed(2))
       readout('speed', sim.velocity.length().toFixed(2))
       readout('payout', sim.payout.toFixed(1))
       readout('load', sim.tension.toFixed(1))
-      const bearing = Math.atan2(sim.current.x, -sim.current.z) * 180 / Math.PI
+      const bearing = (Math.atan2(sim.current.x, -sim.current.z) * 180) / Math.PI
       flowArrow.style.transform = `rotate(${bearing - sim.heading}deg)`
       flowArrow.style.visibility = sim.current.lengthSq() > 0 ? '' : 'hidden'
     }
     if (media.recording() !== wasRecording) {
       wasRecording = media.recording()
-      setButton(record, wasRecording ? 'Stop recording (R)' : 'Start recording (R)', wasRecording ? Square : Circle)
+      const key = profile.keyboard.record?.key
+      setButton(
+        record,
+        (wasRecording ? 'Stop recording' : 'Start recording') + (key ? ' (' + keyName(key) + ')' : ''),
+        wasRecording ? Square : Circle,
+      )
       pressed('record', wasRecording)
     }
     pressed('hold', sim.depthHold)
@@ -446,16 +568,24 @@ export function createHud(sim: Simulation, media: MediaControls) {
   }
 
   const hud = {
-    get pilot() { return pilot },
-    set pilot(value: boolean) {
-      pilot = value
-      camera.textContent = value ? 'Pilot' : 'Chase'
-    },
-    lights: true, music: true,
+    lights: true,
+    music: true,
     onPause: (_paused: boolean) => {},
     togglePause,
-    get paused() { return paused },
-    axes: () => paused || guide.open || editor.open || options.open || layouts.open ? Array(8).fill(0) : input.axes(),
+    telemetry,
+    finishRecording() {
+      if (media.recording()) media.toggleRecording()
+    },
+    get paused() {
+      return paused
+    },
+    profile,
+    axes() {
+      if (paused || options.open || layouts.open || document.hidden) return []
+      const pad = activePad()
+      poll(pad)
+      return editor.open ? [] : input.axes(pad)
+    },
     update,
   }
   update()

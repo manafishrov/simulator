@@ -34,16 +34,20 @@ export function createTether(scene: THREE.Scene, sim: Simulation) {
   const angles = Array.from({ length: sides }, (_, i) => i * Math.PI * 2 / sides)
 
   // The solver mutates these nodes in place, including on reset.
-  const nodes = sim.tether
+  let nodes = sim.tether
   path.points = [nodes[0], lead, ...nodes.slice(1)]
   const forward = new THREE.Vector3()
-  return (camera: THREE.Camera) => {
+  return (camera: THREE.Camera, vehicle:Pick<Simulation,'tether'|'orientation'>=sim) => {
+    if (nodes!==vehicle.tether) {
+      nodes=vehicle.tether
+      path.points=[nodes[0],lead,...nodes.slice(1)]
+    }
     camera.getWorldDirection(forward)
     const plane = camera.position.dot(forward) - 0.05
     cable.visible = nodes.some(node => node.dot(forward) >= plane)
     if (!cable.visible) return
-    lead.set(0, 0.03, 0).applyQuaternion(sim.orientation).add(nodes[0])
-    up.set(0, 0, 1).applyQuaternion(sim.orientation)
+    lead.set(0, 0.03, 0).applyQuaternion(vehicle.orientation).add(nodes[0])
+    up.set(0, 0, 1).applyQuaternion(vehicle.orientation)
     path.getPoint(0, point)
     // Transport each cross-section along the curve, reusing the buffers every frame.
     for (let i = 0; i <= rings; i++) {

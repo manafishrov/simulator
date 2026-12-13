@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { balances,denoise } from './video.ts'
+import type { Profile } from './profile.ts'
 import { surfaceAt, waveShader } from './waves.ts'
 
 // Timers follow simulation time so the water on the port pauses with the dive.
@@ -43,6 +45,8 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
   const quadCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   const dimensions = new T.Vector2()
   const uniforms = {
+    balance:{value:new T.Vector3()},
+    grade: {value:new T.Vector4()}, flip:{value:new T.Vector2()}, sharpen:{value:0}, wet:{value:false},
     image: { value: feed.texture }, swell: { value: swell },
     port: { value: new T.Matrix4() }, gravity: { value: new T.Vector2() },
     aspect: { value: 1 }, clock: { value: 0 }, age: { value: 0 },
@@ -52,6 +56,7 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
     uniforms, depthTest: false, depthWrite: false,
     vertexShader: waveShader + `
       uniform mat4 port;
+      uniform vec2 flip;
       uniform float clock;
       varying vec2 coord;
       varying float height;
@@ -59,7 +64,7 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
         coord = uv;
         // Project each corner onto the camera's near plane. The meniscus
         // follows the pitch and roll of the port relative to the local wave.
-        vec4 p = port * vec4(position.xy, -1., 1.);
+        vec4 p = port * vec4(position.xy*flip, -1., 1.);
         vec3 world = p.xyz / p.w;
         height = world.y - waves(world.xz, clock).x;
         gl_Position = vec4(position.xy, 0., 1.);
@@ -67,7 +72,11 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
     fragmentShader: `
       uniform sampler2D image, swell;
       uniform float aspect, clock, age, runoff, bubbles, seed;
-      uniform vec2 gravity;
+      uniform vec2 gravity, flip;
+      uniform vec4 grade;
+      uniform vec3 balance;
+      uniform float sharpen;
+      uniform bool wet;
       varying vec2 coord;
       varying float height;
 
@@ -92,7 +101,8 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
         float rim = exp(-48.*(r-.81)*(r-.81));
         return vec4(local * mask * (radius + .055), mask * glint, rim);
       }
-      void main() {
+      vec3 lens(vec2 coord) {
+        if (!wet) return texture2D(image,coord).rgb;
         vec2 stretch = vec2(aspect,1.);
         vec2 p = (coord-.5)*stretch;
         vec2 down = gravity / max(length(gravity), .01);
@@ -123,18 +133,41 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
         color *= 1.-.35*drops.w-.29*foam.w-.52*edge;
         float sheen = exp(-abs(line-.00064)*5200.);
         color += vec3(.72,.92,1.) * (.54*drops.z + .64*foam.z + .18*foam.w + .26*sheen);
-        gl_FragColor = vec4(color, 1.);
+        return color;
+      }
+      void main() {
+        vec2 uv = .5 + (coord-.5)*flip;
+        vec3 color = lens(uv);
+        if (sharpen != 0.) {
+          vec2 d = 1./vec2(textureSize(image,0));
+          vec3 mean = .25*(texture2D(image,uv+d).rgb + texture2D(image,uv-d).rgb
+            + texture2D(image,uv+vec2(d.x,-d.y)).rgb + texture2D(image,uv-vec2(d.x,-d.y)).rgb);
+          color += sharpen * (color-mean);
+        }
+        color *= balance;
+        color = mix(vec3(dot(color,vec3(.2126,.7152,.0722))),color,grade.z);
+        color = (color*grade.w-.18)*grade.y + .18 + grade.x;
+        gl_FragColor = vec4(max(color,vec3(0.)), 1.);
         #include <colorspace_fragment>
       }`,
   })))
 
-  return (scene: T.Scene, camera: T.PerspectiveCamera, glass: T.Vector3, time: number, onboard: boolean) => {
+  return (scene: T.Scene, camera: T.PerspectiveCamera, glass: T.Vector3, time: number, onboard: boolean, config:Profile['camera']) => {
     const gap = glass.y - surfaceAt(glass.x, glass.z, time)
     const active = wet.update(time, gap)
-    if (!onboard || !active) {
+    const {brightness,contrast,saturation,sharpness,exposureValue,rotation,hflip,vflip} = config
+    const x = hflip !== (rotation===180) ? -1 : 1
+    const y = vflip !== (rotation===180) ? -1 : 1
+    const adjusted = config.awb!=='auto' || config.denoise!=='off' || x<0 || y<0 || brightness || contrast!==1 || saturation!==1 || sharpness!==1 || exposureValue
+    if (!onboard || (!active && !adjusted)) {
       renderer.render(scene, camera)
       return
     }
+    uniforms.wet.value = active
+    uniforms.grade.value.set(brightness,contrast,saturation,2**exposureValue)
+    uniforms.balance.value.fromArray(balances[config.awb])
+    uniforms.sharpen.value = sharpness-1-denoise[config.denoise]
+    uniforms.flip.value.set(x,y)
     renderer.getDrawingBufferSize(dimensions)
     feed.setSize(dimensions.x, dimensions.y)
     renderer.setRenderTarget(feed)

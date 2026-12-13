@@ -176,7 +176,7 @@ export class Simulation {
   readonly thrusters = Array<number>(8).fill(0)
   currentSpeed = 0.28
   time = 0
-  private readonly controller = new Controller()
+  readonly controller = new Controller()
   get motors() { return this.controller.motors }
   get workPercent() { return this.controller.work }
 

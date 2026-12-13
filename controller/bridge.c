@@ -8,6 +8,35 @@ static control_output_t output;
 static float direction[8];
 static float demand[6];
 
+static const float allocation[8][8] = {
+    { 1,  1, 0,  0, -1,  0, 0, 0},
+    { 1, -1, 0,  0,  1,  0, 0, 0},
+    { 0,  0, 1,  1,  0,  1, 0, 0},
+    { 0,  0, 1,  1,  0, -1, 0, 0},
+    { 0,  0, 1, -1,  0,  1, 0, 0},
+    { 0,  0, 1, -1,  0, -1, 0, 0},
+    {-1, -1, 0,  0,  1,  0, 0, 0},
+    {-1,  1, 0,  0, -1,  0, 0, 0},
+};
+
+// Project each configured input onto the fixed simulated hull. Factory
+// columns have four unit entries each. Sway and yaw share a motor pattern,
+// so distinguish those two by the source channel before summing forces.
+static float response[6][8];
+static void map_hull(const control_settings_t *settings) {
+    memset(response, 0, sizeof(response));
+    for (int axis = 0; axis < 6; ++axis) {
+        for (int input = 0; input < 8; ++input) {
+            if ((axis == 1 && input == 4) || (axis == 4 && input == 1)) continue;
+            for (int pin = 0; pin < 8; ++pin) {
+                int motor = settings->identifiers[pin];
+                response[axis][input] += allocation[pin][axis] * settings->spin[pin]
+                    * settings->allocation[motor][input] * 0.25f;
+            }
+        }
+    }
+}
+
 // RovConfig defaults at firmware cc11455. control_init supplies the identity
 // pin order, positive spin directions and unit translation coefficients.
 void reset(void) {
@@ -18,22 +47,38 @@ void reset(void) {
     settings.power[0] = 30;
     settings.power[1] = 50;
     settings.power[2] = 30;
-    const float allocation[8][8] = {
-        { 1,  1, 0,  0, -1,  0, 0, 0},
-        { 1, -1, 0,  0,  1,  0, 0, 0},
-        { 0,  0, 1,  1,  0,  1, 0, 0},
-        { 0,  0, 1,  1,  0, -1, 0, 0},
-        { 0,  0, 1, -1,  0,  1, 0, 0},
-        { 0,  0, 1, -1,  0, -1, 0, 0},
-        {-1, -1, 0,  0,  1,  0, 0, 0},
-        {-1,  1, 0,  0, -1,  0, 0, 0},
-    };
     memcpy(settings.allocation, allocation, sizeof(allocation));
     control_apply_settings(&state, &settings);
+    map_hull(&state.settings);
     memset(direction, 0, sizeof(direction));
     memset(demand, 0, sizeof(demand));
     memset(&output, 0, sizeof(output));
     for (int i = 0; i < 8; ++i) output.motors[i] = 1000;
+}
+
+// Flat transfer buffer keeps the JS boundary independent of C struct padding.
+static float tuning[23 + 16 + 64 + 1 + 64];
+float *parameters(void) { return tuning; }
+
+void configure(void) {
+    control_settings_t settings = state.settings;
+    control_axis_t *axes[] = {&settings.pitch, &settings.roll, &settings.yaw, &settings.depth};
+    for (int i = 0; i < 4; ++i) {
+        const float *v = tuning + i * 4;
+        *axes[i] = (control_axis_t){v[0], v[1], v[2], v[3]};
+    }
+    memcpy(settings.coefficients, tuning + 16, sizeof(settings.coefficients));
+    memcpy(settings.power, tuning + 19, sizeof(settings.power));
+    settings.fpv_mode = tuning[22] != 0;
+    for (int i = 0; i < 8; ++i) {
+        settings.identifiers[i] = (uint8_t)tuning[23 + i];
+        settings.spin[i] = (int8_t)tuning[31 + i];
+    }
+    memcpy(settings.allocation, tuning + 39, sizeof(settings.allocation));
+    settings.nullspace_count = (uint32_t)tuning[103];
+    memcpy(settings.nullspace, tuning + 104, sizeof(settings.nullspace));
+    control_apply_settings(&state, &settings);
+    map_hull(&state.settings);
 }
 
 float *inputs(void) { return direction; }
@@ -57,9 +102,18 @@ int sample(float ax, float ay, float az, float gx, float gy, float gz) {
     control_state_t probe = state;
     control_output_t unmixed;
     memset(probe.settings.allocation, 0, sizeof(probe.settings.allocation));
-    for (int i = 0; i < 8; ++i) probe.settings.allocation[i][i] = 1;
+    probe.settings.nullspace_count = 0;
+    for (int i = 0; i < 8; ++i) {
+        probe.settings.allocation[i][i] = 1;
+        probe.settings.identifiers[i] = i;
+        probe.settings.spin[i] = 1;
+    }
     control_step(&probe, &imu, 0.002f, &unmixed);
-    for (int i = 0; i < 6; ++i) demand[i] = (unmixed.motors[i] - 1000) / 300.0f;
+    for (int i = 0; i < 6; ++i) {
+        float force = 0;
+        for (int j = 0; j < 8; ++j) force += response[i][j] * (unmixed.motors[j] - 1000);
+        demand[i] = force / 300.0f;
+    }
 
     control_step(&state, &imu, 0.002f, &output);
     return output.work_percent;
