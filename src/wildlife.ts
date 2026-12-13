@@ -9,24 +9,70 @@ const sides = [-1, 1]
 
 function eyes(m: Yard, x: number, y: number, z: number, r: number) {
   for (const s of sides) {
-    m.part(new T.SphereGeometry(r, 12, 8), 0xd6b568, [x, y, z * s])
-    m.part(new T.SphereGeometry(r * 0.82, 12, 8), ink, [x + r * 0.1, y, (z + r * 0.34) * s])
-    m.part(new T.SphereGeometry(r * 0.19, 6, 5), ivory, [x + r * 0.32, y + r * 0.31, (z + r * 1.09) * s])
+    m.part(new T.SphereGeometry(r, 16, 10), 0x876e45, [x, y, z * s])
+    m.part(new T.SphereGeometry(r * 0.87, 16, 10), 0x030b10, [x + r * 0.1, y, (z + r * 0.34) * s])
+    m.part(new T.SphereGeometry(r * 0.115, 6, 5), ivory, [x + r * 0.32, y + r * 0.31, (z + r * 1.15) * s])
   }
 }
 
-// Sections run from tail to nose along local X. Keep the pale underside
-// separate so a pass overhead looks different from a dive alongside.
+// Subdivide between profile sections with bounded cubic tangents. Clamping
+// keeps narrow fin tips and the tail stock from turning inside out.
+function curved(rows: number[][], steps = 3) {
+  const result = [rows[0]]
+  for (let i = 1; i < rows.length; i++) {
+    const a = rows[i - 2] ?? rows[i - 1],
+      b = rows[i - 1],
+      c = rows[i],
+      d = rows[i + 1] ?? c
+    for (let j = 1; j < steps; j++) {
+      const t = j / steps
+      result.push(
+        b.map((value, k) => {
+          const slope = c[k] - value
+          const tangent = (diff: number) => slope * T.MathUtils.clamp(diff / (2 * slope), 0, 1.7)
+          if (!slope) return value
+          return (
+            value +
+            slope * t * t * (3 - 2 * t) +
+            t * (1 - t) * ((1 - t) * tangent(c[k] - a[k]) - t * tangent(d[k] - value))
+          )
+        }),
+      )
+    }
+    result.push(c)
+  }
+  return result
+}
+
+// Continuous colour and normals around the girth avoid a hard seam between
+// the dark back and pale belly. Paint the vertices before welding the mesh.
 function body(m: Yard, sections: number[][], back: number, belly: number) {
+  const spine = sections.length > 32 ? sections : curved(sections)
+  const start = m.vertices.length
   m.skin(
-    sections.map(([x, y, h, w]) =>
+    spine.map(([x, y, h, w]) =>
       Array.from({ length: 32 }, (_, i): Point => {
         const a = (i * Math.PI) / 16
         return [x, y + Math.cos(a) * h, Math.sin(a) * w]
       }),
     ),
-    (_, i) => (i >= 10 && i <= 21 ? belly : back),
+    () => back,
   )
+  const rings = new Map(spine.map((s) => [s[0], s]))
+  const dark = new T.Color(back),
+    light = new T.Color(belly),
+    paint = new T.Color()
+  for (let i = start; i < m.vertices.length; i += 3) {
+    const [x, y, h] = rings.get(m.vertices[i])!
+    const v = (m.vertices[i + 1] - y) / h
+    const edge = -0.39 + 0.05 * Math.sin(x * 5)
+    const shade = T.MathUtils.smoothstep(edge - v, -0.22, 0.22)
+    paint
+      .copy(dark)
+      .multiplyScalar(1.05 - 0.24 * v)
+      .lerp(light, shade)
+      .toArray(m.colors, i)
+  }
 }
 
 function shark() {
@@ -58,19 +104,18 @@ function shark() {
       const x = 1.41 + i * 0.132
       m.rod(ink, [x, 0.34, s * (0.75 + i * 0.009)], [x - 0.092, -0.27, s * (0.833 + i * 0.012)], 0.024)
     }
-    m.skin(
+    fin(
+      m,
       [
-        [0.51, 0.93, -0.21, 0.71],
-        [1.03, 0.41, -0.32, 0.53],
-        [1.61, -0.32, -0.44, 0.31],
-        [2.07, -1.16, -0.39, 0.014],
-      ].map(([w, x, y, r]) => [
-        [x + r, y, w * s],
-        [x, y + 0.16 * r, w * s],
-        [x - r, y, w * s],
-        [x, y - 0.14 * r, w * s],
-      ]),
-      (_, i) => (i < 2 ? slate : ivory),
+        [0.51 * s, 0.93, 0.71],
+        [1.03 * s, 0.41, 0.53],
+        [1.61 * s, -0.32, 0.31],
+        [2.07 * s, -1.16, 0.014],
+      ],
+      slate,
+      true,
+      -0.27,
+      -0.1,
     )
     m.face([-1.41, -0.2, s * 0.3], [-2.1, -0.26, s * 0.79], [-1.95, -0.32, s * 0.19], slate)
   }
@@ -80,23 +125,15 @@ function shark() {
     [-3.43, 0.12, -1.02, 1.68, 0.47],
     [-3.46, 0.1, -0.82, -1.13, 0.43],
   ]) {
-    m.skin(
+    fin(
+      m,
       [
         [0, 1],
         [0.3, 0.65],
         [0.76, 0.34],
         [1, 0.025],
-      ].map(([t, k]) => {
-        const a = x + t * dx,
-          b = y + t * dy
-        return [
-          [a + w * k, b, 0],
-          [a, b, w * k * 0.23],
-          [a - w * k, b, 0],
-          [a, b, -w * k * 0.23],
-        ]
-      }),
-      () => slate,
+      ].map(([t, k]) => [y + t * dy, x + t * dx, w * k]),
+      slate,
     )
   }
   return m
@@ -119,7 +156,7 @@ function manta() {
   m.part(new T.SphereGeometry(1, 20, 10).scale(0.09, 0.124, 0.5), 0x081115, [1.025, 0, 0])
   for (const s of sides) {
     m.skin(
-      [
+      curved([
         [0.45, 0.92, -1.12],
         [0.81, 0.88, -0.98],
         [1.15, 0.71, -0.85],
@@ -127,7 +164,7 @@ function manta() {
         [1.93, 0.19, -0.72],
         [2.25, -0.14, -0.68],
         [2.62, -0.68, -0.71],
-      ].map(([z, front, rear]) => {
+      ]).map(([z, front, rear]) => {
         const r = front - rear
         return [
           [front, 0, z * s],
@@ -180,20 +217,19 @@ function turtle() {
     ivory,
   )
   for (const s of sides) {
-    m.skin(
+    fin(
+      m,
       [
-        [0.21, 0.4, 0.24],
-        [0.47, 0.34, 0.18],
-        [0.68, 0.18, 0.15],
-        [0.89, -0.02, 0.104],
-        [1.02, -0.27, 0.018],
-      ].map(([z, x, r]) => [
-        [x + r, 0, s * z],
-        [x, 0.058, s * z],
-        [x - r, 0, s * z],
-        [x, -0.042, s * z],
-      ]),
-      (_, j) => (j < 2 ? olive : ivory),
+        [s * 0.21, 0.4, 0.24],
+        [s * 0.47, 0.34, 0.18],
+        [s * 0.68, 0.18, 0.15],
+        [s * 0.89, -0.02, 0.104],
+        [s * 1.02, -0.27, 0.018],
+      ],
+      olive,
+      true,
+      0,
+      -0.087,
     )
     m.part(new T.SphereGeometry(1, 10, 6).scale(0.28, 0.059, 0.117).rotateY(s * 0.63), olive, [
       -0.52,
@@ -204,7 +240,11 @@ function turtle() {
   m.rod(olive, [0.43, 0, 0], [0.7, 0.08, 0], 0.119)
   m.part(new T.SphereGeometry(1, 16, 10).scale(0.202, 0.147, 0.157), olive, [0.746, 0.089, 0])
   m.part(new T.SphereGeometry(1, 16, 10).scale(0.161, 0.054, 0.123), ivory, [0.783, 0.023, 0])
-  eyes(m, 0.822, 0.124, 0.124, 0.039)
+  eyes(m, 0.822, 0.124, 0.124, 0.031)
+  for (const s of sides) {
+    m.part(new T.SphereGeometry(1, 8, 6).scale(0.012, 0.007, 0.007), ink, [0.929, 0.119, s * 0.038])
+    m.rod(ink, [0.836, 0.054, s * 0.134], [0.935, 0.064, s * 0.051], 0.004)
+  }
   return m
 }
 
@@ -228,7 +268,19 @@ function squid() {
   )
   eyes(m, 0.57, 0.025, 0.348, 0.212)
   for (const s of sides)
-    m.panel([-2.52, 0.07, 0], [-2.15, 0, s * 0.46], [-1.7, -0.03, s * 0.78], [-0.91, 0, s * 0.28], copper)
+    fin(
+      m,
+      [
+        [0.04 * s, -1.77, 0.76],
+        [0.35 * s, -1.75, 0.51],
+        [0.61 * s, -1.69, 0.27],
+        [0.74 * s, -1.64, 0.018],
+      ],
+      copper,
+      true,
+      0.033,
+      -0.09,
+    )
   for (let i = 0; i < 10; i++) {
     const a = i * 0.628,
       length = i < 2 ? 4.46 : 1.6 + 0.52 * Math.sin(i * 4.5)
@@ -240,23 +292,35 @@ function squid() {
       arm.push(
         Array.from({ length: 7 }, (_, k) => [
           0.83 + length * t,
-          r * Math.sin(a) + w * Math.sin(k * 0.898) - t * t * 0.64,
-          r * Math.cos(a) + w * Math.cos(k * 0.898) + 0.19 * t * Math.sin(7 * t + i),
+          r * Math.sin(a) + w * Math.sin(a + k * 0.898) - t * t * 0.64,
+          r * Math.cos(a) + w * Math.cos(a + k * 0.898) + 0.19 * t * Math.sin(7 * t + i),
         ]),
       )
     }
-    m.skin(arm, (_, k) => (k === 4 ? ivory : copper))
+    m.skin(arm, (_, k) => (k === 3 ? 0xffb188 : copper))
+    // Paired cups on the inner face of the arms and on the two clubs.
+    for (let j = i < 2 ? 20 : 3; j < 24; j++) {
+      const r = i < 2 ? 0.026 : 0.025 * (1 - j / 28)
+      for (const k of [3, 4]) {
+        const [x, y, z] = arm[j][k]
+        m.part(new T.IcosahedronGeometry(r, 0), 0xf6d7af, [x, y, z])
+      }
+    }
   }
   return m
 }
 
 // Tapered fins with a curved leading edge. Stations are distance from
 // the spine, chord centre and half-chord, in metres.
-function fin(m: Yard, stations: number[][], color: number, horizontal = false, offset = 0) {
+function fin(m: Yard, stations: number[][], color: number, horizontal = false, offset = 0, sweep = 0) {
   m.skin(
-    stations.map(([d, x, r]) => {
-      const p = (u: number, v: number): Point => (horizontal ? [x + u, offset + v, d] : [x + u, d, v])
-      return [p(r, 0), p(r * 0.32, r * 0.19), p(-r, 0), p(r * 0.32, -r * 0.19)]
+    curved(stations).map(([d, x, r]) => {
+      const p = (u: number, v: number): Point =>
+        horizontal ? [x + u, offset + sweep * Math.abs(d) + v, d] : [x + u, d, v]
+      return Array.from({ length: 10 }, (_, i) => {
+        const a = (i * Math.PI) / 5
+        return p(r * Math.cos(a), r * 0.18 * Math.sin(a) * (1 + 0.4 * Math.cos(a)))
+      })
     }),
     () => color,
   )
@@ -276,10 +340,22 @@ function cetacean(orca: boolean) {
       [0.24, 0.02, 0.244, 0.212],
       [0.59, 0.02, 0.232, 0.2],
       [0.85, 0.012, 0.185, 0.161],
-      [1, 0.005, 0.125, 0.128],
-      [1.06, -0.018, 0.068, 0.091],
-      [orca ? 1.1 : 1.26, -0.033, 0.034, 0.055],
-      [orca ? 1.11 : 1.28, -0.031, 0.017, 0.025],
+      ...(orca
+        ? [
+            [0.947, 0.006, 0.157, 0.137],
+            [1.034, -0.016, 0.112, 0.101],
+            [1.098, -0.045, 0.058, 0.062],
+            [1.112, -0.042, 0.017, 0.019],
+          ]
+        : [
+            [0.95, 0.014, 0.159, 0.138],
+            [1.015, 0.016, 0.121, 0.111],
+            [1.052, -0.003, 0.078, 0.093],
+            [1.078, -0.041, 0.049, 0.071],
+            [1.196, -0.037, 0.04, 0.061],
+            [1.26, -0.033, 0.034, 0.055],
+            [1.282, -0.033, 0.009, 0.017],
+          ]),
     ],
     coat,
     ivory,
@@ -289,7 +365,8 @@ function cetacean(orca: boolean) {
     [
       [0.17, -0.1, 0.22],
       [0.29, -0.13, 0.121],
-      [0.41, -0.19, 0.064],
+      [0.375, -0.151, orca ? 0.112 : 0.077],
+      [orca ? 0.64 : 0.467, orca ? -0.195 : -0.218, orca ? 0.054 : 0.046],
       [orca ? 0.75 : 0.51, -0.27, 0.005],
     ],
     coat,
@@ -316,10 +393,34 @@ function cetacean(orca: boolean) {
       ],
       coat,
       true,
-      -0.117,
+      -0.058,
+      orca ? -0.42 : -0.34,
     )
   }
-  eyes(m, 0.836, 0.006, 0.158, 0.017)
+  eyes(m, 0.836, 0.006, 0.157, 0.012)
+  const mouth = orca
+    ? [
+        [0.84, -0.034, 0.157],
+        [0.95, -0.056, 0.124],
+        [1.043, -0.061, 0.089],
+        [1.107, -0.05, 0.037],
+      ]
+    : [
+        [0.857, -0.042, 0.153],
+        [0.958, -0.067, 0.119],
+        [1.055, -0.062, 0.078],
+        [1.15, -0.048, 0.064],
+        [1.257, -0.04, 0.054],
+        [1.28, -0.038, 0.017],
+      ]
+  for (const side of sides) {
+    for (let i = 1; i < mouth.length; i++) {
+      const [x, y, z] = mouth[i - 1],
+        [u, v, w] = mouth[i]
+      m.rod(ink, [x, y, z * side], [u, v, w * side], 0.0036)
+    }
+  }
+  m.part(new T.SphereGeometry(1, 12, 6).scale(0.016, 0.005, 0.036), ink, [0.61, 0.251, 0])
   return m
 }
 
@@ -341,19 +442,22 @@ function hammerhead() {
   )
   for (const s of sides) {
     m.skin(
-      [
-        [0, 1.07, 0.133],
-        [0.16, 1.043, 0.122],
-        [0.29, 1.012, 0.117],
-        [0.44, 0.953, 0.147],
-        [0.49, 0.926, 0.123],
-      ].map(([w, x, r]) => [
-        [x + r, 0, w * s],
-        [x, 0.075, w * s],
-        [x - r, 0, w * s],
-        [x, -0.047, w * s],
-      ]),
-      (_, i) => (i < 2 ? slate : ivory),
+      curved([
+        [0, 1.036, 0.132],
+        [0.067, 1.061, 0.143],
+        [0.17, 1.033, 0.129],
+        [0.22, 1.027, 0.144],
+        [0.318, 0.996, 0.134],
+        [0.418, 0.95, 0.159],
+        [0.471, 0.925, 0.145],
+        [0.496, 0.93, 0.09],
+      ]).map(([w, x, r]) =>
+        Array.from({ length: 16 }, (_, i): Point => {
+          const a = (i * Math.PI) / 8
+          return [x + r * Math.cos(a), 0.013 + 0.057 * Math.sin(a) * (1 - 0.31 * w), w * s]
+        }),
+      ),
+      (_, i) => (i < 8 ? slate : ivory),
     )
     fin(
       m,
@@ -365,7 +469,8 @@ function hammerhead() {
       ],
       slate,
       true,
-      -0.092,
+      -0.053,
+      -0.21,
     )
     for (let i = 0; i < 5; i++)
       m.rod(
@@ -375,7 +480,7 @@ function hammerhead() {
         0.006,
       )
   }
-  eyes(m, 1.014, 0.012, 0.49, 0.028)
+  eyes(m, 0.966, 0.012, 0.494, 0.019)
   fin(
     m,
     [
@@ -541,9 +646,15 @@ function oarfish() {
     m.panel([x, h, 0], [u, v, 0], [u, v * 1.42, 0], [x, h * 1.42, 0], red)
   }
   for (let i = 0; i < 5; i++) {
-    const x = 2.1 + i * 0.065
-    m.rod(red, [x, 0.175, 0], [x - 0.23, 0.57 + i * 0.054, 0], 0.011)
-    m.rod(red, [x - 0.23, 0.57 + i * 0.054, 0], [x - 0.54, 0.59 + i * 0.055, 0], 0.008)
+    const plume = new T.CatmullRomCurve3(
+      curved([
+        [2.1 + i * 0.065, 0.175, 0],
+        [2.045 + i * 0.05, 0.39 + i * 0.036, 0.024 * Math.sin(i)],
+        [1.92 + i * 0.06, 0.55 + i * 0.057, 0.015],
+        [1.49 + i * 0.069, 0.55 + i * 0.06, 0.03 * Math.cos(i)],
+      ]).map(([x, y, z]) => new T.Vector3(x, y, z)),
+    )
+    m.part(new T.TubeGeometry(plume, 18, 0.009, 5, false), red, [0, 0, 0])
   }
   for (const s of sides) m.rod(red, [2.23, -0.13, 0.04 * s], [1.52, -0.62, 0.156 * s], 0.012)
   eyes(m, 2.44, 0.036, 0.079, 0.05)
@@ -624,19 +735,27 @@ export function createWildlife(scene: T.Object3D, material: (species: Species) =
     const mesh = template.clone()
     mesh.scale.setScalar(scale)
     scene.add(mesh)
-    return { id, mesh, x, y, z, rx, rz, speed, phase }
+    const heave = id === 'dolphin' || id === 'orca' ? 0.98 : id === 'turtle' ? 0.26 : 0.6
+    const frequency = id === 'oarfish' || id === 'sunfish' ? 0.18 : 0.33
+    return { id, mesh, x, y, z, rx, rz, speed, phase, heave, frequency }
   })
   function update(t: number, eye: T.Vector3) {
-    for (const { mesh, x, y, z, rx, rz, speed, phase } of animals) {
+    for (const { mesh, x, y, z, rx, rz, speed, phase, heave, frequency } of animals) {
       const a = t * speed + phase,
-        h = t * 0.33 + phase
-      mesh.position.set(x + rx * Math.sin(a), y + 0.6 * Math.sin(h), z + rz * Math.cos(a))
+        h = t * frequency + phase
+      const sin = Math.sin(a),
+        cos = Math.cos(a)
+      mesh.position.set(x + rx * sin, y + heave * Math.sin(h), z + rz * cos)
       mesh.visible = mesh.position.distanceToSquared(eye) < 30 ** 2
       if (!mesh.visible) continue
+      // Pitch along the vertical velocity and bank into the tighter
+      // part of the turn. The body follows the path even at low speed.
+      const forward = Math.hypot(rx * cos, rz * sin) * speed
+      const turn = (rx * rz * speed ** 3) / (forward * forward)
       mesh.rotation.set(
-        0.19 * Math.sin(a + 0.76),
-        Math.atan2(rz * Math.sin(a), rx * Math.cos(a)),
-        0.14 * Math.cos(h),
+        0.046 * Math.sin(h * 1.7) + Math.atan((forward * turn) / 2.6),
+        Math.atan2(rz * sin, rx * cos),
+        Math.atan2(heave * frequency * Math.cos(h), forward),
         'YZX',
       )
     }

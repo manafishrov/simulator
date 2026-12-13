@@ -210,7 +210,7 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' 
   const animal = speciesIds.some(id => id === kind)
   const material = new T.MeshLambertMaterial({
     vertexColors: true,
-    side: animal || kind === 'airframe' || kind === 'wreck' || kind === 'kelp' || kind === 'fish' ? T.DoubleSide : T.FrontSide,
+    side: animal || kind === 'sprat' || kind === 'airframe' || kind === 'wreck' || kind === 'kelp' || kind === 'fish' ? T.DoubleSide : T.FrontSide,
   })
   material.customProgramCacheKey = () => kind
   material.onBeforeCompile = (shader) => {
@@ -230,48 +230,60 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' 
       ${kind === 'fish' || kind === 'sprat' ? `
         localDetail = position.xy;
         skinPoint = vec3(uv, 0.);
-        float beat = clock * 11. + float(gl_InstanceID) + position.x * 5.;
-        transformed.z += .11 * smoothstep(.0, .5, -position.x) * sin(beat);
+        float individual = float(gl_InstanceID);
+        float beat = clock * (10.6 + 1.4*sin(individual)) + individual + position.x * 5.;
+        float bend = smoothstep(-.08, .5, -position.x);
+        transformed.z += .091 * bend * sin(beat);
+        transformed.x += .022 * bend * sin(beat)*sin(beat);
+        localDetail.y += .003 * sin(individual*2.);
       ` : ''}
-      ${animal ? 'skinPoint = position;' : ''}
+      ${animal ? `
+        skinPoint = position;
+        float swimTime = clock + 8.9*length(modelMatrix[0].xyz);
+      ` : ''}
       ${kind === 'orca' || kind === 'dolphin' ? `
-        float stroke = sin(clock * ${kind === 'orca' ? '2.45' : '4.1'} + position.x * 2.4);
-        transformed.y += .27 * smoothstep(.04, 1.34, -position.x) * stroke;
+        float stroke = sin(swimTime * ${kind === 'orca' ? '2.45' : '4.1'} + position.x * 2.4);
+        float flex = smoothstep(.04, 1.34, -position.x);
+        transformed.y += .24 * flex * stroke;
+        transformed.x += .065 * flex * stroke * stroke;
+        transformed.y -= .11 * smoothstep(.15,.48,abs(position.z)) * smoothstep(.0,.32,position.x) * cos(swimTime*1.67);
       ` : ''}
       ${kind === 'hammerhead' || kind === 'tuna' ? `
-        float beat = sin(clock * ${kind === 'tuna' ? '7.4' : '3.2'} + position.x * 2.3);
-        transformed.z += .28 * smoothstep(.07, 1.32, -position.x) * beat;
+        float beat = sin(swimTime * ${kind === 'tuna' ? '7.4' : '3.2'} + position.x * 2.3);
+        float flex = smoothstep(.07, 1.32, -position.x);
+        transformed.z += .28 * flex * beat;
+        transformed.x += .056 * flex * beat * beat;
       ` : ''}
       ${kind === 'sunfish' ? `
-        transformed.z += .24 * smoothstep(.43,1.35,abs(position.y)) * sin(3.*clock + 2.*position.x);
-        transformed.z += .06 * smoothstep(.48,.76,-position.x) * cos(2.*clock);
+        transformed.z += .24 * smoothstep(.43,1.35,abs(position.y)) * sin(3.*swimTime + 2.*position.x);
+        transformed.z += .06 * smoothstep(.48,.76,-position.x) * cos(2.*swimTime);
       ` : ''}
       ${kind === 'oarfish' ? `
-        transformed.z += .11*sin(clock*1.52+position.x*1.86);
-        transformed.z += .067*sin(clock*6.3+position.x*9.)*smoothstep(.0,.08,position.y-.2*sqrt(clamp((position.x+2.7)/5.,0.,1.)));
+        transformed.z += .11*sin(swimTime*1.52+position.x*1.86);
+        transformed.z += .067*sin(swimTime*6.3+position.x*9.)*smoothstep(.0,.08,position.y-.2*sqrt(clamp((position.x+2.7)/5.,0.,1.)));
       ` : ''}
       ${kind === 'shark' ? `
         float bend = smoothstep(-.9,4.6,-position.x);
-        transformed.z += bend * sin(clock * 2.28 + position.x * .82);
+        transformed.z += bend * sin(swimTime * 2.28 + position.x * .82);
         transformed.x += .17 * bend * bend;
       ` : ''}
       ${kind === 'manta' ? `
         float span = max(0.,abs(position.z)-.41);
-        float beat = sin(2.21*clock-.72*span+position.x*.42);
-        transformed.y += .29*span*span*beat;
+        float beat = sin(2.21*swimTime-.72*span+position.x*.42);
+        transformed.y += .235*span*span*beat;
         transformed.z *= 1.-.071*span*beat*beat;
-        transformed.y += .19*smoothstep(1.,3.,-position.x)*cos(1.6*clock+position.x);
+        transformed.y += .19*smoothstep(1.,3.,-position.x)*cos(1.6*swimTime+position.x);
       ` : ''}
       ${kind === 'turtle' ? `
-        float stroke = sin(2.91*clock-2.2*abs(position.z));
+        float stroke = sin(2.91*swimTime-2.2*abs(position.z));
         float tip = smoothstep(.4,1.24,abs(position.z));
         transformed.y += tip*.49*stroke;
-        transformed.x += tip*.18*cos(2.91*clock);
+        transformed.x += tip*.18*cos(2.91*swimTime);
       ` : ''}
       ${kind === 'squid' ? `
         float curl = smoothstep(.89,4.8,position.x);
-        transformed.yz += curl*vec2(.32*sin(2.*clock+position.x*2.+position.z),.48*cos(1.4*clock+position.x));
-        transformed.yz *= 1.+.074*sin(3.*clock+position.x)*smoothstep(.0,1.,-position.x);
+        transformed.yz += curl*vec2(.32*sin(2.*swimTime+position.x*2.+position.z),.48*cos(1.4*swimTime+position.x));
+        transformed.yz *= 1.+.074*sin(3.*swimTime+position.x)*smoothstep(.0,1.,-position.x);
       ` : ''}
       #include <project_vertex>
       ${kind === 'fish' ? `
@@ -279,49 +291,114 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' 
         // a close pass cannot stretch the head away from the tail.
         vec3 centre = (modelViewMatrix * instanceMatrix[3]).xyz;
         float gap = length(centre);
-        mvPosition.xyz += centre * (1. - smoothstep(.25,2.3,gap)) / max(.01,gap);
+        float avoid = 1. - smoothstep(.25,2.3,gap);
+        mvPosition.xyz += centre * avoid / max(.01,gap);
+        mvPosition.xy += avoid * vec2(.49*sin(individual*17.), .32*cos(individual*11.));
         gl_Position = projectionMatrix * mvPosition;
       ` : ''}
       world = (vec4(mvPosition.xyz, 1.) * viewMatrix).xyz + cameraPosition;
     `)
     shader.fragmentShader = water + 'uniform sampler2D stone, grains;\nvarying vec3 world; varying vec2 localDetail; varying vec3 skinPoint;\n' + shader.fragmentShader
+      // A finite lamp aperture prevents close subjects from turning white.
+      .replace('#include <lights_pars_begin>', T.ShaderChunk.lights_pars_begin.replace(
+        'return distanceFalloff;', 'return distanceFalloff / (1. + 2.2 * distanceFalloff);'))
       .replace('#include <color_fragment>', `
         #include <color_fragment>
+        ${animal ? `
+          // Project a fine mottled layer in the undeformed animal's frame.
+          vec3 hide = skinPoint;
+          vec2 grainUV = hide.xy + hide.z*vec2(.37,.92);
+          vec3 grain = texture2D(swell, grainUV*.57).rgb;
+          float flecks = texture2D(swell, grainUV*1.83).r;
+          float pigment = .78 + .26*grain.r + .18*flecks;
+          diffuseColor.rgb *= pigment;
+        ` : ''}
         ${kind === 'orca' ? `
-          float eyePatch = length((skinPoint.xy-vec2(.657,.086))*vec2(7.8,17.));
-          float saddle = length((skinPoint.xy-vec2(-.44,.171))*vec2(5.,13.));
-          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.89,.93,.89),1.-smoothstep(.93,1.,eyePatch));
-          diffuseColor.rgb += vec3(.22,.25,.26)*(1.-smoothstep(.7,1.25,saddle));
+          vec2 p = hide.xy-vec2(.653,.081);
+          p.y += p.x*.22;
+          float eyePatch = length(p*vec2(7.3,17.7));
+          float saddle = length((hide.xy-vec2(-.406,.172))*vec2(5.5,12.));
+          float flank = length((hide.xy-vec2(-.39,-.123))*vec2(2.75,13.));
+          float blaze = min(eyePatch,flank+.19*sin(hide.x*11.));
+          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.83,.88,.83)*pigment,1.-smoothstep(.92,1.02,blaze));
+          diffuseColor.rgb += vec3(.19,.22,.23)*(1.-smoothstep(.7,1.25,saddle));
+        ` : ''}
+        ${kind === 'dolphin' ? `
+          float stripe = smoothstep(-.043,.12,hide.y+.035*sin(hide.x*4.3)-.02);
+          diffuseColor.rgb *= 1.-.39*stripe;
+          float cheek = abs(hide.y-.064*(hide.x-.8));
+          diffuseColor.rgb *= 1.-.45*(1.-smoothstep(.004,.025,cheek))*smoothstep(.49,.83,hide.x);
         ` : ''}
         ${kind === 'tuna' || kind === 'hammerhead' ? `
-          diffuseColor.rgb += vec3(.34,.37,.37)*exp(-90.*skinPoint.y*skinPoint.y)
-            * (1.-smoothstep(.29,.62,skinPoint.x));
+          float flank = exp(-70.*hide.y*hide.y) * (1.-smoothstep(.28,.68,hide.x));
+          diffuseColor.rgb += vec3(.25,.29,.32)*flank;
+          float gill = abs(hide.x-.43+1.9*hide.y*hide.y);
+          ${kind === 'tuna' ? `
+            diffuseColor.rgb *= 1.-.53*(1.-smoothstep(.002,.009,gill))*smoothstep(.12,.16,abs(hide.z));
+            diffuseColor.rgb += vec3(.14,.21,.24)*smoothstep(.82,1.,sin(121.*hide.x)) * flank * smoothstep(.02,.10,-hide.y);
+          ` : `
+            diffuseColor.rgb *= 1.-.48*smoothstep(.16,.33,hide.y);
+          `}
         ` : ''}
-        ${kind === 'sunfish' || kind === 'oarfish' ? `
-          vec3 mottles = texture2D(swell,skinPoint.xy*.44).rgb;
-          diffuseColor.rgb *= .61+.74*mottles.r+.38*mottles.b;
+        ${kind === 'sunfish' ? `
+          diffuseColor.rgb *= .56+.62*grain.r+.45*grain.b;
+          float rays = abs(sin(64.*(hide.x+.34*abs(hide.y))));
+          diffuseColor.rgb *= 1.-.29*rays*smoothstep(.55,.89,abs(hide.y));
+          float slit = abs(hide.x-.29+.63*hide.y*hide.y);
+          diffuseColor.rgb *= 1.-.71*(1.-smoothstep(.003,.014,slit))*(1.-smoothstep(.07,.12,abs(hide.y)));
+        ` : ''}
+        ${kind === 'oarfish' ? `
+          if (vColor.b>.36) {
+            float rib = sin(147.*hide.x+9.*hide.y);
+            float bar = smoothstep(.79,.98,sin(hide.x*13.+1.6*grain.r));
+            diffuseColor.rgb *= .94+.11*rib-.33*bar-.23*smoothstep(.72,.89,flecks);
+          }
         ` : ''}
         ${kind === 'shark' ? `
-          vec2 tile = vec2(skinPoint.x,skinPoint.y+.52*abs(skinPoint.z))*4.8;
-          tile.x += .24*sin(tile.y*.54);
-          float spot = 1.-smoothstep(.099,.17,length(fract(tile)-.5));
-          float bar = smoothstep(.463,.499,abs(fract(tile.x*.25)-.5));
-          if (vColor.b > .06 && vColor.b < .25 && skinPoint.y > -.31)
-            diffuseColor.rgb += vec3(.77,.84,.79)*(spot+.21*bar);
+          // A cylindrical coordinate carries the spots over the shoulders
+          // without stretching them into stripes on the spine.
+          float girth = atan(abs(hide.z),hide.y+.001);
+          vec2 tile = vec2(hide.x,girth*.82)*5.3;
+          tile.x += .28*sin(tile.y*.58)+.12*grain.r;
+          tile.y += .15*sin(hide.x*5.)+.17*flecks;
+          float spot = 1.-smoothstep(.08,.17,length(fract(tile)-.5));
+          float bar = smoothstep(.45,.5,abs(fract(tile.x*.25)-.5));
+          if (vColor.b>.035 && vColor.b<.32 && hide.y>-.31)
+            diffuseColor.rgb += vec3(.55,.64,.57)*(spot+.16*bar)*pigment;
         ` : ''}
         ${kind === 'turtle' ? `
-          vec2 scute=skinPoint.xz*vec2(4.5,5.3);
+          vec2 scute=hide.xz*vec2(4.7,6.2);
           scute.x+=.5*mod(floor(scute.y+.5),2.);
+          scute+=.046*(grain.rb-.5);
           vec2 cell=abs(fract(scute+.5)-.5);
           float edge=max(cell.x,.55*cell.x+.92*cell.y);
-          if(skinPoint.y>.09 && skinPoint.x<.6 && abs(skinPoint.z)<.47)
-            diffuseColor.rgb+=vec3(.39,.28,.084)*smoothstep(.44,.51,edge);
+          if(hide.y>.09 && hide.x<.58 && abs(hide.z)<.47) {
+            float growth = sin(55.*edge+grain.r*6.);
+            diffuseColor.rgb *= .72+.55*grain.b+.34*flecks+.13*growth;
+            diffuseColor.rgb += vec3(.24,.17,.058)*smoothstep(.456,.496,edge);
+          } else if (vColor.g>.08 && vColor.b<.2) {
+            vec2 scaleCell = (hide.xy+hide.z*vec2(.46,.76))*20.+.21*grain.rb;
+            scaleCell.x += .5*mod(floor(scaleCell.y),2.);
+            float border = length(fract(scaleCell)-.5);
+            diffuseColor.rgb *= .54+.75*smoothstep(.32,.55,border);
+          }
         ` : ''}
         ${kind === 'manta' ? `
-          float w=abs(skinPoint.z);
-          if(skinPoint.y>.01 && w>.3 && w<1.37)
-            diffuseColor.rgb += vec3(.32,.39,.42)*smoothstep(.38,.47,skinPoint.x+.24*w)
-              *(1.-smoothstep(.51,.66,skinPoint.x+.24*w));
+          float w=abs(hide.z);
+          float blaze=hide.x+.33*w+.055*grain.r;
+          if(hide.y>.0 && w>.3) {
+            diffuseColor.rgb += vec3(.5,.56,.56)*smoothstep(.29,.53,blaze)
+              *(1.-smoothstep(.71,.86,blaze))*(1.-smoothstep(.81,1.56,w));
+            diffuseColor.rgb += vec3(.14,.18,.19)*smoothstep(1.9,2.67,w);
+          } else if (vColor.r>.3) {
+            diffuseColor.rgb *= 1.-.65*smoothstep(.68,.79,flecks);
+          }
+        ` : ''}
+        ${kind === 'squid' ? `
+          if (vColor.r>.25) {
+            float freckle = smoothstep(.58,.83,grain.b+.36*flecks);
+            diffuseColor.rgb *= vec3(.91,.82,.74)+vec3(.24,.43,.52)*grain.r-.42*freckle;
+          }
         ` : ''}
         vec2 coord = world.xz + world.y * vec2(.78,.42);
         vec2 uvWave = projectSun(world) * .124;
@@ -360,8 +437,12 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' 
             : 'mix(vec3(.094,.026,.008),vec3(.53,.151,.034),pits)'};
           diffuseColor.rgb = mix(diffuseColor.rgb,oxide,rust*(.68+.31*streak));
           diffuseColor.rgb *= .56+.74*streak+.59*texture2D(swell,plate*.87).g;
+          float patina = texture2D(stone,plate*.78).r;
+          float exposed = smoothstep(.5,.82,broad*.46+patina*.54+.12*pits);
+          diffuseColor.rgb *= .66+.79*patina;
+          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.116,.144,.077)*(.5+pits),exposed*paint*.55);
           float seam = smoothstep(.465,.5,abs(fract(world.y*1.5)-.5));
-          diffuseColor.rgb *= 1.-.38*seam;
+          diffuseColor.rgb *= 1.-.24*seam;
           diffuseColor.rgb = mix(vec3(.008,.019,.018),diffuseColor.rgb,.22+.78*paint);
         ` : ''}
         ${kind === 'rock' ? `
@@ -380,11 +461,20 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' 
           diffuseColor.rgb *= (.13+4.15*stoneColor*stoneColor)*(1.-.29*seam);
           diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.26,.23,.16),silt*.42);
         ` : ''}
-        ${kind === 'fish' ? `
+        ${kind === 'star' || kind === 'fan' ? `
+          float pores = texture2D(swell,(world.xy+.62*world.zy)*2.7).r;
+          diffuseColor.rgb *= .61+.81*pores;
+          diffuseColor.rgb += vec3(.35,.23,.16)*smoothstep(.77,.93,pores);
+        ` : ''}
+        ${kind === 'fish' || kind === 'sprat' ? `
           float eye = length(localDetail - vec2(.361,.023));
           float edge = max(fwidth(eye), .003);
           float stripe = 1. - smoothstep(.001, .008 + edge, abs(localDetail.y - .01));
-          float bands = sin(localDetail.x*36.+localDetail.y*4.);
+          float bands = sin(localDetail.x*34.+localDetail.y*4.+.6*sin(22.*localDetail.y));
+          float detail = 1.-smoothstep(.015,.048,edge);
+          vec2 scales = localDetail*vec2(56.,71.);
+          scales.x += .5*mod(floor(scales.y),2.);
+          diffuseColor.rgb *= 1.-.14*detail*smoothstep(.39,.51,length(fract(scales)-.5));
           float pattern = skinPoint.x;
           if (pattern < .5) diffuseColor.rgb += stripe * vec3(.32,.44,.37) * (1. - smoothstep(.25,.30,localDetail.x));
           else if (pattern < 1.5) diffuseColor.rgb *= 1.-.71*smoothstep(.24,.66,bands)*smoothstep(-.02,.04,localDetail.y);
@@ -392,25 +482,53 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' 
           else if (pattern < 3.5) diffuseColor.rgb += vec3(.21,.39,.48)*smoothstep(.3,.8,sin(localDetail.y*89.));
           else diffuseColor.rgb += vec3(.56,.35,.025)*stripe;
 
-          diffuseColor.rgb = mix(vec3(.92,.68,.21), diffuseColor.rgb, smoothstep(.026, .026 + edge, eye));
-          diffuseColor.rgb *= smoothstep(.013, .013 + edge, eye);
+          float operculum = abs(localDetail.x-.278+2.3*localDetail.y*localDetail.y);
+          diffuseColor.rgb *= 1.-.56*(1.-smoothstep(.002,.008+edge,operculum))*(1.-smoothstep(.047,.105,abs(localDetail.y)));
+          float jaw = abs(localDetail.y+.011-.19*(localDetail.x-.445));
+          diffuseColor.rgb *= 1.-.64*detail*(1.-smoothstep(.001,.006+edge,jaw))*smoothstep(.411,.454,localDetail.x);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.53,.37,.11), detail*(1.-smoothstep(.024, .026 + edge, eye)));
+          diffuseColor.rgb *= 1.-detail*(1.-smoothstep(.013, .013 + edge, eye));
         ` : ''}
         ${kind === 'kelp' ? `
           float midrib = 1. - smoothstep(.015,.085,abs(localDetail.x));
           float ribs = sin(localDetail.y * 145. - abs(localDetail.x) * 4.);
           float spots = texture2D(swell, localDetail * vec2(.19, .68)).r;
+          float veins = sin(91.*localDetail.x+3.*spots+5.*localDetail.y);
+          diffuseColor.rgb *= 1.-.08*veins*(1.-smoothstep(.02,.11,fwidth(localDetail.x)));
           diffuseColor.rgb *= .57 + .88 * spots + .60 * midrib + .10 * ribs;
           diffuseColor.rgb += vec3(.045,.034,.006) * midrib;
+        ` : ''}
+      `)
+      .replace('#include <normal_fragment_maps>', `
+        #include <normal_fragment_maps>
+        ${['rock','sand','wreck','airframe'].includes(kind) ? `
+          // Local relief from the same texture sample used for colour.
+          // Fine detail fades to the geometry normal in the distance.
+          float relief = ${kind==='rock' ? 'stoneColor.g*.033' : kind==='sand' ? 'grain*.013' : '(patina+.16*pits)*.011'};
+          vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
+          vec3 across = cross(dy,normal), along = cross(normal,dx);
+          float area = dot(across,dx);
+          vec3 slopeDetail = (dFdx(relief)*across + dFdy(relief)*along)*sign(area)/max(abs(area),.0000001);
+          float weight = (1.-smoothstep(3.,13.,length(vViewPosition)))/max(1.,length(slopeDetail)*1.7);
+          normal = normalize(normal - slopeDetail*weight);
         ` : ''}
       `)
       .replace('#include <opaque_fragment>', `
         // A soft projected hull shadow helps judge the last few centimetres
         // of a landing. It disperses as the vehicle leaves the bottom.
+        ${animal || kind === 'fish' ? `
+          // Wet skin picks up a broad reflection at grazing angles.
+          vec3 sight = normalize(vViewPosition);
+          float rim = pow(1.-clamp(dot(normal,sight),0.,1.),3.);
+          vec3 halfLight = normalize(sight + mat3(viewMatrix)*sun);
+          float sheen = pow(max(0.,dot(normal,halfLight)), ${kind==='tuna'||kind==='fish'||kind==='oarfish'?'49.':'23.'});
+          outgoingLight += vec3(.49,.81,.94) * (.058*rim+${kind==='turtle' ? '.038' : '.126'}*sheen) * (.38+.62*surfaceLight);
+        ` : ''}
         ${kind === 'sprat' ? `
           // The silver flanks flash together as the school banks.
           vec3 bisector = normalize(mat3(viewMatrix) * sun + normalize(vViewPosition));
           float glint = pow(max(0., dot(normal, bisector)), 21.);
-          outgoingLight += vec3(.65,.96,1.) * (.095 + 2.35 * glint);
+          outgoingLight += vec3(.65,.96,1.) * (.037 + 1.54 * glint);
         ` : ''}
         float gap = max(0., hull.y - world.y);
         vec2 offset = projectSun(world - hull) / (.19 + .18 * gap);
@@ -438,6 +556,9 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' 
           outgoingLight *= mix(vec3(1.),vec3(.22,.39,.51),shade*(1.-max(beam,.81*lamp)));
           outgoingLight += shade * (.32+caustic) * (beam*vec3(.12,.44,.36)+vec3(.005,.016,.022));
         }
+        // Roll bright reflections off together to retain pigment and detail.
+        float peak = max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+        if (peak > .49) outgoingLight *= (.49 + .51*(peak-.49)/(peak+.02))/peak;
         float dist = length(world - cameraPosition);
         vec3 transmittance = exp(-dist * vec3(.254,.135,.115));
         outgoingLight = outgoingLight * transmittance + (1. - transmittance) * scatter((world - cameraPosition) / max(.001, dist));
@@ -644,17 +765,28 @@ function seaFan() {
 // Seat each colony on the visible surface, using the same deformed rock
 // geometry that gets drawn.
 function rockLife(scene: T.Group, uniforms: WaterUniforms, boulder: T.BufferGeometry) {
-  const vertices = [0, .24, 0], shades = [1, .84, .72], indices: number[] = []
+  // Rounded, tapering arms with a raised central ridge. The last couple
+  // of rings curve down to meet the rock rather than ending in flat spikes.
+  const vertices: number[] = [], shades: number[] = [], indices: number[] = []
   for (let i = 0; i < 5; i++) {
-    const angle = i * Math.PI * .4
+    const angle = i*Math.PI*.4
     const x = Math.cos(angle), z = Math.sin(angle)
-    const k = vertices.length / 3
-    for (const [r, h, w] of [[.2, .025, -.145], [.57, .06, -.092], [.54, .16, 0],
-      [.96, 0, .028], [.57, .06, .094], [.2, .025, .145]]) {
-      vertices.push(r * x - w * z, h, r * z + w * x)
-      shades.push(.72 + h, .56 + h, .58 + h)
+    for (let j=0;j<=8;j++) {
+      const t=j/8
+      const r=t*(.94+.06*Math.sin(4*i))
+      const radius=.188*Math.sqrt(1-t)*(.97-.39*t)+.008
+      const bend=.052*t*t*Math.cos(5*t+i)
+      for(let k=0;k<9;k++) {
+        const a=k*Math.PI/8
+        const w=radius*Math.cos(a)+bend
+        const h=.012 + radius*Math.sin(a)*(.83+.19*Math.cos(8*a))-.037*t*t
+        const v=vertices.length/3
+        vertices.push(r*x-w*z,h,r*z+w*x)
+        const ridge=.61+.39*Math.sin(a)
+        shades.push(ridge,ridge*.84,ridge*.68)
+        if(j && k) indices.push(v-10,v,v-9,v-10,v-1,v)
+      }
     }
-    indices.push(0,k+2,k, k,k+2,k+1, k+1,k+2,k+3, k+3,k+2,k+4, k+4,k+2,k+5, k+5,k+2,0)
   }
   const shape = new T.BufferGeometry()
   shape.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
@@ -663,10 +795,10 @@ function rockLife(scene: T.Group, uniforms: WaterUniforms, boulder: T.BufferGeom
   shape.computeVertexNormals()
   const random = randomSequence(701)
   const material = wetMaterial(uniforms, 'star')
-  material.emissive.set(0x651e06)
+  material.emissive.set(0x310f04)
   const stars = new T.InstancedMesh(shape, material, rocks.length * 3)
   const branches = wetMaterial(uniforms, 'fan')
-  branches.emissive.set(0x50180c)
+  branches.emissive.set(0x310e04)
   const fans = new T.InstancedMesh(seaFan(), branches, rocks.length * 2)
   const stone = new T.Mesh(boulder)
   const probe = new T.Raycaster()
@@ -858,26 +990,31 @@ function shoalShape(marking: number, height: number, tail: number, fork: number,
   sail: number, back: number, side: number, belly: number, fins: number) {
   const body = new T.BufferGeometry()
   const palette = [back, side, belly, fins].map(tint => new T.Color(tint).toArray())
-  const outline = [[.5,0,0],[.36,height*.7,.058],[.16,height,.072],[-.14,height*.77,.035],
-    [-.34,.026,.014],[-.5,tail,.005]]
+  const outline = [[.5,0,0],[.449,height*.37,.034],[.36,height*.72,.058],[.16,height,.072],
+    [-.074,height*.86,.052],[-.235,height*.51,.032],[-.34,.026,.014],[-.5,tail,.005]]
   const vertices: number[] = [], colors: number[] = [], indices: number[] = []
   for (let i = 0; i < outline.length; i++) {
     const [x, h, w] = outline[i]
     for (let j = 0; j < 8; j++) {
       const angle = j * Math.PI / 4
       const y = Math.cos(angle)
-      vertices.push(x + (i === 5 ? fork * (1 - Math.abs(y)) : 0), y * h, Math.sin(angle) * w)
-      colors.push(...palette[i === 5 ? 3 : y > .3 ? 0 : y < -.3 ? 2 : 1])
+      vertices.push(x + (i === outline.length - 1 ? fork * (1 - Math.abs(y)) : 0), y * h, Math.sin(angle) * w)
+      colors.push(...palette[i === outline.length - 1 ? 3 : y > .3 ? 0 : y < -.3 ? 2 : 1])
       if (i > 0) {
         const a = i * 8 + j, b = i * 8 + (j + 1) % 8
         indices.push(a - 8, a, b, a - 8, b, b - 8)
       }
     }
   }
-  const dorsal = vertices.length / 3
-  vertices.push(.17,height*.93,0, -.018,height+sail,0, -.127,height*.72,0)
-  colors.push(...palette[0], ...palette[3], ...palette[0])
-  indices.push(dorsal, dorsal + 1, dorsal + 2)
+  for (const sign of [-1,1]) {
+    const root = sign>0 ? .15 : -.056
+    const base = height*sign*(sign>0 ? .95 : .78)
+    const tip = base+sail*(sign>0 ? 1 : -.64)
+    const i = vertices.length/3
+    vertices.push(root,base,0, root-.096,tip,0, root-.168,tip-.19*sail*sign,0, root-.294,base*.71,0)
+    colors.push(...palette[0],...palette[3],...palette[3],...palette[1])
+    indices.push(i,i+1,i+2, i,i+2,i+3)
+  }
   for (const side of [-1, 1]) {
     const fin = vertices.length / 3
     vertices.push(.257,-.011,.068 * side, .11,-.073,.117 * side, .143,-.012,.077 * side)
@@ -889,7 +1026,20 @@ function shoalShape(marking: number, height: number, tail: number, fork: number,
   body.setIndex(indices)
   body.computeVertexNormals()
   body.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(vertices.length / 3 * 2).fill(marking), 2))
-  return body
+  // Distant schools share the same buffers, colours and normals. Skip
+  // intermediate rings and fine fins once the fish are only a few pixels.
+  const coarse: number[] = []
+  const rings = [0, 2, 3, 5, 6, 7]
+  for (let i=1;i<rings.length;i++) {
+    for (let j=0;j<8;j+=2) {
+      const a = rings[i-1]*8, b = rings[i]*8, k = (j+2)%8
+      coarse.push(a+j,b+j,b+k,a+j,b+k,a+k)
+    }
+  }
+  const distant = new T.BufferGeometry()
+  for (const [name, attribute] of Object.entries(body.attributes)) distant.setAttribute(name, attribute)
+  distant.setIndex(coarse)
+  return { near:body, far:distant }
 }
 
 function shoals(scene: T.Group, uniforms: WaterUniforms) {
@@ -901,7 +1051,7 @@ function shoals(scene: T.Group, uniforms: WaterUniforms) {
     shoalShape(3,.146,.084,.018,.042,0x325633,0x349577,0xf2aa6a,0xe27348), // wrasse
     shoalShape(4,.077,.105,.125,.037,0x175890,0x499cbd,0xe0e6d4,0xffc437), // fusilier
   ]
-  const fish = new T.InstancedMesh(shoalShapes[0], wetMaterial(uniforms, 'fish'), 103)
+  const fish = new T.InstancedMesh(shoalShapes[0].near, wetMaterial(uniforms, 'fish'), 103)
   fish.boundingSphere = new T.Sphere(new T.Vector3(0,-5,0),11)
   const matrix = new T.Matrix4(), size = new T.Vector3()
   const school = Array.from({ length: fish.count }, (_, i) => ({
@@ -937,14 +1087,16 @@ function shoals(scene: T.Group, uniforms: WaterUniforms) {
         group.rotation.y=local?0:rng()*6.28
         group.scale.setScalar(scale)
         const species = Math.floor(rng() * shoalShapes.length)
-        group.geometry = shoalShapes[species]
+        group.userData.species = species
         group.count = species === 2 || species === 3 ? 32 : local ? fish.count : Math.floor(54+rng()*45)
       }
     }
     for (const group of groups) {
       const {x,z}=group.position
-      group.visible=eye.y>-24 && (eye.x-x)**2+(eye.z-z)**2<32**2 &&
-        !(x>10 && x<130 && z>-56 && z<46)
+      const distance = (eye.x-x)**2+(eye.z-z)**2
+      group.visible=eye.y>-24 && distance<32**2 && !(x>10 && x<130 && z>-56 && z<46)
+      const profile = shoalShapes[group.userData.species]
+      group.geometry = distance < 18**2 ? profile.near : profile.far
     }
     if (eye.y<=-24) return
     school.forEach((f, i) => {
@@ -961,30 +1113,11 @@ function shoals(scene: T.Group, uniforms: WaterUniforms) {
 // A compact school follows a shared elliptical path. A delay along its
 // length carries turns and changes in depth from the leaders to the tail.
 function sprats(scene: T.Group, uniforms: WaterUniforms) {
-  const shape = new T.BufferGeometry()
-  const outline = [[.5,0], [.22,.091], [-.17,.063], [-.32,.02], [-.5,.085],
-    [-.43,0], [-.5,-.085], [-.32,-.02], [-.12,-.061], [.24,-.08]]
-  const vertices: number[] = [], indices: number[] = [], colors: number[] = []
-  // Separate the two flanks at the dorsal ridge so their normals stay
-  // reflective even on fish that only cover a handful of pixels.
-  for (const side of [-1, 1]) {
-    const start = vertices.length / 3
-    vertices.push(.05,0,.021 * side)
-    colors.push(.8,.91,1)
-    outline.forEach(([x,y], i) => {
-      vertices.push(x,y,0)
-      const shade = y > 0 ? .07 : .78
-      colors.push(.72 * shade, .87 * shade, shade)
-      const a = start + i + 1, b = start + (i + 1) % outline.length + 1
-      if (side > 0) indices.push(start, a, b)
-      else indices.push(start, b, a)
-    })
-  }
-  shape.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
-  shape.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  shape.setIndex(indices)
-  shape.computeVertexNormals()
-  const school = new T.InstancedMesh(shape, wetMaterial(uniforms, 'sprat'), 218)
+  // Give even the small silver baitfish full flanks, forked tails and
+  // fins when the camera passes through a school.
+  const shape = shoalShape(0,.083,.095,.097,.037,0x355464,0x86a8b6,0xd6e0e6,0x80909a)
+  shape.near.scale(1,1,.63)
+  const school = new T.InstancedMesh(shape.near, wetMaterial(uniforms, 'sprat'), 218)
   school.boundingSphere = new T.Sphere(new T.Vector3(), 5.3)
   school.position.set(0,-4.99,-8.7)
   const random = randomSequence(422)
@@ -1012,10 +1145,12 @@ function sprats(scene: T.Group, uniforms: WaterUniforms) {
   })
   const schools = [school,...shoals]
   function update(time: number, eye: T.Vector3) {
-    for (const fish of shoals) {
-      fish.visible = fish.position.distanceToSquared(eye) < 36**2
+    for (const fish of schools) {
+      const distance = fish.position.distanceToSquared(eye)
+      fish.visible = distance < 36**2
+      fish.geometry = distance < 11**2 ? shape.near : shape.far
     }
-    if (eye.lengthSq()>36**2 && !shoals.some(s=>s.visible)) return
+    if (!schools.some(s=>s.visible)) return
     const centre = time * .31 + .17
     const stretch = .67 + .18 * Math.sin(time * .82)
     shoal.forEach((f, i) => {

@@ -319,3 +319,27 @@ test('wildlife has to be visible, close and in front of the camera, and only cou
     hidden(camera, [shark])
   }
 })
+
+test('animals face along their routes and share a finite mesh per species', () => {
+  const life = createWildlife(new Scene(), () => new MeshBasicMaterial())
+  const heading = new Vector3(), delta = new Vector3(), centre = new Vector3()
+  for (const id of speciesIds) {
+    const group = life.animals.filter((a) => a.id === id)
+    const geometry = group[0].mesh.geometry
+    for (const attribute of ['position', 'normal', 'color'])
+      assert(geometry.getAttribute(attribute).array.every(Number.isFinite), id + ' ' + attribute)
+    for (const animal of group) {
+      const { mesh, x, y, z } = animal
+      assert.equal(mesh.geometry, geometry)
+      centre.set(x, y, z)
+      for (const t of [0, 7, 16, 31, 45]) {
+        life.update(t, centre)
+        delta.copy(mesh.position)
+        heading.set(1, 0, 0).applyQuaternion(mesh.quaternion)
+        life.update(t + 0.01, centre)
+        delta.subVectors(mesh.position, delta).normalize()
+        assert(heading.dot(delta) > 0.999, id + ' swims sideways')
+      }
+    }
+  }
+})

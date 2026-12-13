@@ -33,6 +33,21 @@ export function addJellies(scene: T.Object3D, water: WaterUniforms) {
       }
     }
   }
+  // Fine marginal tentacles taper independently of the broader oral arms.
+  // Each pair starts on the same scalloped edge as the bell.
+  for (let j=0;j<48;j++) {
+    const a=j*turn/48, dx=Math.cos(a), dz=Math.sin(a)
+    const reach=.18+.19*(.5+.5*Math.sin(j*18.3))
+    for (let i=0;i<=5;i++) {
+      const t=i/5
+      const r=Math.sin(1.8)*(1-.03*Math.cos(a*8))+.062*Math.sin(t*3.3)
+      const y=.54*Math.cos(1.8)+.041*Math.sin(a*16)-reach*t
+      for (const side of [-1,1]) {
+        const w=.008*side*(1-.73*t)+.041*t*Math.sin(5*t+j)
+        vertex(r*dx-w*dz,y,r*dz+w*dx,side,-3-t,2,i>0 && side===1)
+      }
+    }
+  }
   bell.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   bell.setAttribute('uv', new T.Float32BufferAttribute(coords, 2))
   bell.setIndex(faces)
@@ -51,7 +66,8 @@ export function addJellies(scene: T.Object3D, water: WaterUniforms) {
         float cycle = clock * (2.8 + .23 * sin(phase)) + phase;
         float squeeze = pow(.5 + .5 * cos(cycle), 3.);
         float tail = max(0., -p.y);
-        p.xz *= 1. - .23 * squeeze;
+        p.xz *= 1. - (.12+.15*smoothstep(.03,.91,length(position.xz))) * squeeze;
+        p.y += .075*squeeze*smoothstep(.4,.98,length(position.xz));
         p.y += .17 * squeeze * p.y + .31 * sin(cycle - .7);
         p.xz += tail * (.13 * vec2(sin(cycle - tail),cos(cycle - tail)) + drift.xz);
         vec4 world = instanceMatrix * vec4(p, 1.);
@@ -67,17 +83,21 @@ export function addJellies(scene: T.Object3D, water: WaterUniforms) {
         float d = length(eye);
         float t = local.y;
         float alpha;
-        if (t < 0.) {
-          alpha = (.12 + .26 * pow(abs(local.x), 3.)) * smoothstep(-2., -1.6, t);
+        if (t < -2.5) {
+          alpha = .42*smoothstep(-4.,-3.2,t);
+        } else if (t < 0.) {
+          alpha = (.095 + .22 * pow(abs(local.x), 3.)) * smoothstep(-2., -1.6, t);
         } else {
           vec3 n = normalize(cross(dFdx(eye), dFdy(eye)));
           float rim = 1. - abs(dot(n, normalize(eye)));
           float rays = pow(.5 + .5 * cos(local.x * 32. + sin(t * 6.)), 8.);
           vec2 lobe = abs(vec2(sin(local.x), cos(local.x))) * t;
           float ring = 1. - smoothstep(.012, .045, abs(length(lobe - .18) - .122));
-          alpha = .046 + .47 * rim * rim + .17 * rays * t + .28 * ring + .31 * smoothstep(.88, .99, t);
+          float branches = pow(.5+.5*cos(64.*local.x+.65*sin(t*15.+local.x*8.)),12.);
+          alpha = .033 + .33 * rim * rim + .105 * rays * t + .31 * ring
+            + .17 * smoothstep(.88, .99, t) + .07*branches*smoothstep(.48,.89,t);
         }
-        vec3 pearl = mix(vec3(.74,.31,.81), vec3(.42,.88,1.), smoothstep(-.7,1.,t));
+        vec3 pearl = mix(vec3(.78,.56,.68), vec3(.54,.84,.89), smoothstep(-.7,1.,t));
         gl_FragColor = vec4(pearl, alpha * smoothstep(.1,.65,d) * exp(-.09*d));
       }`,
   })
