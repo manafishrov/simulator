@@ -8,9 +8,13 @@
     "build": "bun scripts/sync.ts && tsc --noEmit && vite build",
     "test": "bun scripts/sync.ts && vitest run",
     "preview": "vite preview",
-    "sync": "bun scripts/sync.ts --update && bun run check:upstream && bun run test && bun run build",
+    "sync": "bun scripts/sync.ts --update && bun run check:upstream && bun run check",
     "check:upstream": "bun scripts/sync.ts --upstream",
-    "sync:controller": "bun scripts/sync.ts --controller"
+    "sync:controller": "bun scripts/sync.ts --controller",
+    "fmt": "oxfmt --write",
+    "fmt:check": "oxfmt --check",
+    "lint": "bun scripts/sync.ts && oxlint --type-aware --deny-warnings",
+    "check": "bun run fmt:check && bun run lint && bun run test && bun run build"
   },
   "dependencies": {
     "@manafishrov/ui": "1.6.2",
@@ -19,12 +23,17 @@
     "@tanstack/solid-router": "1.170.43",
     "lucide": "^0.577.0",
     "solid-js": "1.9.20",
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@iconify-json/material-symbols": "1.2.101",
     "@types/node": "^24",
     "@types/three": "0.187.0",
+    "happy-dom": "20.10.6",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "unplugin-auto-import": "21.1.0",

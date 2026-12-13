@@ -59,7 +59,7 @@ test('a missing wildlife pin can be logged on resighting without awarding a dupl
     sightings = loadSightings(found, storage)
   const observe = createLog(models, () => assert.fail('duplicate award'), found, storage, sightings)
   wildlife.update(0, new Vector3(x, y, z))
-  const first = { ...mesh.position }
+  const first = { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z }
   camera.position.copy(mesh.position)
   camera.position.z -= 3
   observe(

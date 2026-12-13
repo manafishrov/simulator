@@ -9,7 +9,7 @@ desktop app.
 
 ## Run
 
-Install Bun and Node.js 24 or newer. From this repository, run
+Install Bun 1.3.13, Node.js 24 or newer and tar. From this repository, run
 
 ```sh
 bun install --frozen-lockfile
@@ -18,7 +18,9 @@ bun run dev
 
 Open the local URL printed by Vite. Run `bun run test` for the Vitest suite and
 `bun run build` to type-check the project and build the static site in `dist/`.
-All three commands verify the checked-in Manafish files against `manafish.lock.json`.
+Dev, test and build verify the checked-in Manafish files against `manafish.lock.json`.
+Run `bun run check` for the complete CI suite, including Oxfmt and type-aware Oxlint.
+Use `bun run fmt` to format local changes.
 A standalone checkout includes everything needed after dependency installation.
 
 ## First dive
@@ -199,12 +201,16 @@ set the usable range and direction. Each controller has its own bindings.
 Touch settings include stick size, left/right swap and hiding the controls
 while a selected gamepad is connected.
 
-- **Appearance** sets the colour mode and theme. **View** edits the 64 × 48
+- **Appearance** sets the colour mode, theme and language. Choose English or
+  Norwegian Bokmål. Applying a language reloads the simulator. Save any
+  recordings and CSV files first. Some historical descriptions remain in English.
+- **View** edits the 64 × 48
   instrument grid. Duplicate a layout with **+**, drag instruments or use
   arrow keys, then choose sizes and anchors. Delete removes the selection.
   The attitude indicator has Scientific, Classic and 3D model styles.
 - **Model** sets the filament colour and material for the body, accents,
-  thruster holders and propellers. Drag the preview to rotate it.
+  thruster holders and propellers. Drag the preview to rotate it. The launch,
+  exterior camera and 3D attitude indicator use the same model and colours.
 - **Camera** controls resolution, frame rate, crop, image processing and
   orientation. Camera cadence is independent of physics. Browser support
   determines the available recording codec, bitrate and keyframe control.
@@ -226,19 +232,29 @@ while a selected gamepad is connected.
 
 ## Keeping the simulator in sync
 
-The cockpit uses the desktop app’s SolidJS sticks, touch settings and measurement
-widgets with Tailwind and `@manafishrov/ui`. The app also supplies the cockpit
-geometry, camera settings, RPM and current calculations, and calibration math.
-`src/app-bridge.tsx` connects these components to the browser profile and gamepads.
-The Three.js scene, simulation loop and remaining menus run independently of Tauri.
+The desktop app owns a private SolidJS source package, `@manafishrov/cockpit`.
+The simulator ships a pinned copy in `vendor/cockpit.tgz` and extracts it into
+`.cockpit/` during setup. Edit the original app sources and refresh the package
+to change shared behaviour. The simulator builds those sources with Tailwind
+and `@manafishrov/ui`. No registry publish or desktop installation is required.
+
+`src/virtual/` connects the app’s keyboard, gamepad and touch controls, settings
+forms and camera overlay to the simulated vehicle. The app’s 60 Hz input loop
+drives the controller. The simulator publishes readings and health through the
+app’s capability stores. The shared editor can place those readings on the
+live feed. Browser storage and file downloads take the place of Tauri services.
+Zod validates imports and vehicle settings before applying them to a dive.
+The launch menu, journal and chart use SolidJS. Three.js owns the world and
+the camera, independently of UI rendering.
 
 `manafish.lock.json` records the source commits and SHA-256 hashes of the imported
 files. Change shared code in its source repository. To refresh everything, place
 clean checkouts of `app`, `firmware` and `mcu-firmware` beside `simulator`, check
 out the commits you want to use, install Nix with flakes enabled, then run
-`bun run sync` in `simulator`. It copies the app sources, exports the Pi’s
+`bun run sync` in `simulator`. It packs the app from its committed Git tree,
+imports the model, English messages and Rust keyboard defaults, exports the Pi’s
 `RovConfig` defaults to `src/factory.json`, rebuilds and verifies the controller,
-then runs the simulator tests and production build. Review the diff and commit the
+then runs the full simulator checks. Review the diff and commit the
 updated files together with the lockfile. Use `bun run check:upstream` to check
 the local files and adjacent revisions without updating anything.
 

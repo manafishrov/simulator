@@ -1,3 +1,4 @@
+import { locale, t } from './i18n'
 import { createLossCamera, lossFrame, PressureLimit, type LossCause } from './loss'
 import { createLeak } from './leak'
 import { conditions, waveScale } from './waves'
@@ -15,7 +16,15 @@ import { references, type Discovery } from './atlas'
 import { createJournal } from './journal'
 import { createClue } from './clues'
 import { createChart } from './chart'
-import { caveIds, caveProgress, createLog, loadFinds, loadSightings, placeLink, total } from './discoveries'
+import {
+  caveIds,
+  caveProgress,
+  createLog,
+  loadFinds,
+  loadSightings,
+  placeLink,
+  total,
+} from './discoveries'
 import { pigment } from './caverns'
 import { createTrails } from './trails'
 import { createWildlife, speciesIds } from './wildlife'
@@ -46,6 +55,10 @@ function notify(message: string) {
 }
 
 async function start() {
+  document.documentElement.lang = locale()
+  document.title = 'Manafish ' + t('ROV Simulator')
+  canvas.setAttribute('aria-label', t('Underwater view from the Manafish simulator'))
+  status.textContent = t('Loading Manafish…')
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: devicePixelRatio < 1.4,
@@ -73,8 +86,8 @@ async function start() {
   const hud = createHud(sim, media, profile)
   const fit = cameraFrame(canvas, document.querySelector('[data-camera-frame]')!)
   const music = createMusic()
-  window.addEventListener('pointerdown', music.unlock)
-  window.addEventListener('keydown', music.unlock, true)
+  window.addEventListener('pointerdown', () => music.unlock())
+  window.addEventListener('keydown', () => music.unlock(), true)
 
   const mineral = wetMaterial(ocean.uniforms, 'mineral')
   const airframe = wetMaterial(ocean.uniforms, 'airframe')
@@ -90,8 +103,15 @@ async function start() {
   mural.map = pigment()
   const crystal = wetMaterial(ocean.uniforms, 'gypsum')
   const trails = createTrails(ocean.submerged, airframe, sim.wrecks, mineral, crystal, mural)
-  const destinations = createDestinations(ocean.submerged, sim.wrecks, mineral, airframe,
-    wetMaterial(ocean.uniforms, 'wreck'), crystal, wetMaterial(ocean.uniforms, 'kelp'))
+  const destinations = createDestinations(
+    ocean.submerged,
+    sim.wrecks,
+    mineral,
+    airframe,
+    wetMaterial(ocean.uniforms, 'wreck'),
+    crystal,
+    wetMaterial(ocean.uniforms, 'kelp'),
+  )
   const scenery = [...models, ...trails, ...destinations]
   // The tower and life support buoy are visible from the launch camera
   // even while the rest of the seabed is culled above the waves.
@@ -99,13 +119,24 @@ async function start() {
     mesh.geometry.computeBoundingBox()
     if (mesh.geometry.boundingBox!.max.y > 0) scene.add(mesh)
   }
-  const wildlife = createWildlife(ocean.submerged, id => wetMaterial(ocean.uniforms, id), scenery, mineral)
+  const wildlife = createWildlife(
+    ocean.submerged,
+    (id) => wetMaterial(ocean.uniforms, id),
+    scenery,
+    mineral,
+  )
   const ink = createInk(wildlife.animals, lamp, scenery)
   ocean.uniforms.ink.value = ink.cloud
-  const silt=createSilt()
-  ocean.uniforms.silt.value=silt.cloud
-  const masks=(eye:THREE.Vector3,target:THREE.Vector3)=>silt.masks(eye,target)||ink.masks(eye,target)
-  const feeding = createFeeding(ocean.submerged, wildlife.animals, ocean.sprats.shape, ocean.sprats.material)
+  const silt = createSilt()
+  ocean.uniforms.silt.value = silt.cloud
+  const masks = (eye: THREE.Vector3, target: THREE.Vector3) =>
+    silt.masks(eye, target) || ink.masks(eye, target)
+  const feeding = createFeeding(
+    ocean.submerged,
+    wildlife.animals,
+    ocean.sprats.shape,
+    ocean.sprats.material,
+  )
   const detect = createDetector([...ocean.schools, ...feeding.schools], hud.profile, masks)
   const found = loadFinds()
   const sightings = loadSightings(found)
@@ -117,7 +148,7 @@ async function start() {
     document.querySelector<HTMLDialogElement>('#journal[open], #chart[open]')?.close()
     launch.start(point)
   }
-  document.getElementById('log')!.onclick = journal.show
+  document.getElementById('log')!.onclick = () => journal.show()
   const observe = createLog(
     models,
     (id, count) => {
@@ -125,9 +156,16 @@ async function start() {
       music.chime(count, total, caves === 1 || caves === caveIds.size)
       const toast = notify(references[id][0] + ' · ' + count + ' / ' + total)
       toast.classList.add('achievement')
-      let label = speciesIds.some((species) => species === id) ? 'Wildlife achievement unlocked' : 'Achievement unlocked'
+      let label = speciesIds.some((species) => species === id)
+        ? t('Wildlife achievement unlocked')
+        : t('Achievement unlocked')
       if (caves) {
-        const title = caves === 1 ? 'Cave system discovered' : caves === caveIds.size ? 'Cave survey complete' : 'Cave discovery'
+        const title =
+          caves === 1
+            ? t('Cave system discovered')
+            : caves === caveIds.size
+              ? t('Cave survey complete')
+              : t('Cave discovery')
         label = title + ' · ' + caves + ' / ' + caveIds.size
       }
       toast.insertAdjacentHTML('afterbegin', `<small>${label}</small>`)
@@ -138,8 +176,8 @@ async function start() {
     undefined,
     sightings,
     masks,
-    journal.sight,
-    id => media.photoPending || journal.needsSight(id),
+    (...args) => journal.sight(...args),
+    (id) => media.photoPending || journal.needsSight(id),
   )
   const clue = createClue(found, wildlife.animals)
   let initialFinds = found.size
@@ -147,9 +185,17 @@ async function start() {
   function replacePack() {
     hud.telemetry.replacePack()
     powerNotice?.remove()
-    powerNotice = notify('Surface crew fitted a fresh battery · 100%')
+    powerNotice = notify(t('Surface crew fitted a fresh battery · 100%'))
   }
-  const launch = createLaunch(scene, sim, ocean.uniforms.swell.value, music.plunge, hud, clue, replacePack)
+  const launch = createLaunch(
+    scene,
+    sim,
+    ocean.uniforms.swell.value,
+    () => music.plunge(),
+    hud,
+    clue,
+    replacePack,
+  )
   let exterior: Awaited<ReturnType<typeof import('./vehicle').loadVehicle>>
   let dirty = true
 
@@ -158,13 +204,15 @@ async function start() {
   const weather = document.querySelector<HTMLSelectElement>('#weather')!
   weather.onchange = () => {
     const [waves, light, warmth] = conditions[weather.value as keyof typeof conditions]
-    waveScale.value=waves
-    ocean.uniforms.sunlight.value=light
-    ocean.uniforms.warmth.value=warmth
+    waveScale.value = waves
+    ocean.uniforms.sunlight.value = light
+    ocean.uniforms.warmth.value = warmth
     launch.invalidate()
   }
   const sound = document.querySelector<HTMLSelectElement>('#sound')!
-  sound.onchange = () => { music.sound = sound.value === 'on' }
+  sound.onchange = () => {
+    music.sound = sound.value === 'on'
+  }
   const graphics = document.querySelector<HTMLSelectElement>('#graphics')!
   graphics.onchange = () => {
     quality = graphics.value === 'speed' ? 0.65 : 1
@@ -238,7 +286,10 @@ async function start() {
     ocean.uniforms.hull.value = vehicle.position
     lamp.intensity = hud.lights ? 32 * light : 0
     lamp.position.set(0, 0, -0.18).applyQuaternion(vehicle.orientation).add(vehicle.position)
-    lamp.target.position.set(0, -0.26, -1.18).applyQuaternion(vehicle.orientation).add(vehicle.position)
+    lamp.target.position
+      .set(0, -0.26, -1.18)
+      .applyQuaternion(vehicle.orientation)
+      .add(vehicle.position)
     ocean.update(time, camera, sim.currentSpeed)
     const diveTime = launch.active ? launch.diveTime : sim.time + (loss?.elapsed ?? 0)
     if (launch.active) {
@@ -255,14 +306,25 @@ async function start() {
     jellies(launch.active ? -1 : diveTime, camera.position)
     feeding.update(diveTime, camera.position)
     for (const mesh of scenery)
-      mesh.visible = (mesh.geometry.boundingBox ?? mesh.geometry.boundingSphere!).distanceToPoint(camera.position) < (mesh.parent === scene && camera.position.y > -2.6 ? 95 : 30)
+      mesh.visible =
+        (mesh.geometry.boundingBox ?? mesh.geometry.boundingSphere!).distanceToPoint(
+          camera.position,
+        ) < (mesh.parent === scene && camera.position.y > -2.6 ? 95 : 30)
     if (onboard && !loss && !launch.active && (sim.time >= nextSurvey || media.photoPending)) {
       chart.sample(sim.position)
       observe(camera, wildlife.animals, scenery)
       nextSurvey = sim.time + 0.1
     }
     // The tracking camera follows the ROV through the surface after impact.
-    render(scene, camera, glass, time, onboard || (launch.active && glass.y < 0.14), hud.profile.camera, flood)
+    render(
+      scene,
+      camera,
+      glass,
+      time,
+      onboard || (launch.active && glass.y < 0.14),
+      hud.profile.camera,
+      flood,
+    )
     if (!launch.active && !loss) detect(camera)
   }
 
@@ -326,12 +388,12 @@ async function start() {
       launch.endDive(loss.cause, loss.depth, chart.distance, found.size - initialFinds)
       loss = undefined
       fade.style.opacity = '0'
-      fade.animate([{opacity: 1}, {opacity: 0}], { duration: 1050, easing: 'ease-out' })
+      fade.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1050, easing: 'ease-out' })
       return
     }
     if (flooded) leak(sim, loss.elapsed)
     if (shot.onboard) {
-      const {cropFov, width} = hud.profile.camera
+      const { cropFov, width } = hud.profile.camera
       view.update(sim, fit(1), cropFov && width < 1440)
       draw(view.camera, view.glass, sim.worldTime, true, shot.light, shot.flood)
     } else {
@@ -408,18 +470,36 @@ async function start() {
       }
       if (depth) {
         pressureNotice?.remove()
-        if (depth === 'approach') pressureNotice = notify('Approaching the simulated 100 m housing limit.')
-        if (depth === 'ascend') pressureNotice = notify('Over 100 m · Ascend now to prevent flooding.')
+        if (depth === 'approach')
+          pressureNotice = notify(t('Approaching the simulated 100 m housing limit.'))
+        if (depth === 'ascend')
+          pressureNotice = notify(t('Over 100 m · Ascend now to prevent flooding.'))
       }
       if (event === 'recovered') replacePack()
       else if (event) {
         powerNotice?.remove()
-        const action = atSurface(sim) ? 'Pause' : event <= 15 ? 'Surface now and pause' : 'Surface and pause'
-        powerNotice = notify(`Battery ${event}% · ${action} to swap batteries.`)
+        const action = atSurface(sim)
+          ? 'Pause'
+          : event <= 15
+            ? 'Surface now and pause'
+            : 'Surface and pause'
+        powerNotice = notify(
+          t('Battery {charge}% · {action} to swap batteries.', {
+            charge: event,
+            action: t(action),
+          }),
+        )
       }
     }
     const reserve = 1 - THREE.MathUtils.smoothstep(hud.telemetry.charge, 0, 15)
-    music.update(hud.music, false, sim.position, sim.workPercent, false, Math.max(proximity, reserve))
+    music.update(
+      hud.music,
+      false,
+      sim.position,
+      sim.workPercent,
+      false,
+      Math.max(proximity, reserve),
+    )
     if (dirty || now - lastHud >= 1000 / 30) {
       hud.update()
       launch.updateHint()
@@ -434,7 +514,7 @@ async function start() {
     const interval = 1000 / framerate
     nextImage = (dirty || now - nextImage > interval ? now : nextImage) + interval
     view.update(sim, fit(1), cropFov && width < 1440)
-    exterior.instruments(sim, now)
+    exterior.instruments()
     draw(view.camera, view.glass, sim.worldTime, true)
     journal.frame(media.afterRender())
     dirty = false
@@ -445,7 +525,7 @@ async function start() {
   try {
     const { loadVehicle } = await import('./vehicle')
     exterior = await loadVehicle(scene, ocean.uniforms, hud.profile)
-    status.textContent = 'Preparing the dive…'
+    status.textContent = t('Preparing the dive…')
     await prepare(scene, view.camera)
     // The first draw also uploads the local terrain and texture buffers.
     // Exercise the splash and wet port before starting the launch clock.
@@ -478,6 +558,6 @@ async function start() {
 start().catch((error) => {
   console.error(error)
   status.textContent = canvas.getContext('webgl2')
-    ? 'Could not start the dive. Reload the simulator to try again.'
-    : 'Manafish needs WebGL 2. Enable hardware acceleration in your browser and reload.'
+    ? t('Could not start the dive. Reload the simulator to try again.')
+    : t('Manafish needs WebGL 2. Enable hardware acceleration in your browser and reload.')
 })

@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import { recordingFormat } from './video'
 import type { Profile } from './profile'
 
@@ -34,7 +35,7 @@ export function createCapture(
       return
     }
     if (!window.MediaRecorder || !canvas.captureStream) {
-      notify('This browser cannot record the camera feed.')
+      notify(t('This browser cannot record the camera feed.'))
       return
     }
     const { framerate, bitrate, keyframeInterval } = profile.camera
@@ -65,16 +66,16 @@ export function createCapture(
             new Blob(chunks, { type: video.mimeType }),
             video.mimeType.includes('mp4') ? 'mp4' : 'webm',
           )
-        } else notify('The recording contained no frames.')
+        } else notify(t('The recording contained no frames.'))
       }
-      video.onerror = () => notify('Camera recording interrupted.')
+      video.onerror = () => notify(t('Camera recording interrupted.'))
       video.start(1000)
       recorder = video
       pausedAt = 0
       start = performance.now()
     } catch {
       cleanup()
-      notify('This browser could not start a recording.')
+      notify(t('This browser could not start a recording.'))
     }
   }
 
@@ -108,7 +109,7 @@ export function createCapture(
       photo.drawImage(canvas, 0, 0, photo.canvas.width, photo.canvas.height)
       photo.canvas.toBlob((blob) => {
         if (blob) download(blob, 'png')
-        else notify('The camera frame could not be saved.')
+        else notify(t('The camera frame could not be saved.'))
       })
       return true
     },

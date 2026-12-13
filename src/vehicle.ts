@@ -1,22 +1,12 @@
 import * as THREE from 'three'
-import { applyPrintMaterials, applyModelAppearance } from './rovModel/printMaterial'
+import { applyPrintMaterials, applyModelAppearance } from '@/features/rovModel/printMaterial'
+import { THRUSTER_ROTORS } from '@/features/rovModel/thrusters'
+import { MODEL_URL } from '@/features/rovModel/constants'
 import type { Profile } from './profile'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import type { WaterUniforms } from './ocean'
 import { connector, type Simulation } from './physics'
-
-// Same chart order as the app, independent of the ESC pin order in the model.
-const rotorNames = [
-  'front_left_horizontal',
-  'front_right_horizontal',
-  'front_left_vertical',
-  'front_right_vertical',
-  'rear_left_vertical',
-  'rear_right_vertical',
-  'rear_left_horizontal',
-  'rear_right_horizontal',
-]
 
 // The yellow jacket exits vertically through a gland on the centre rail.
 function addFitting(model: THREE.Group) {
@@ -38,7 +28,11 @@ function addFitting(model: THREE.Group) {
 
 // Project the same wave pattern as the reef onto the unmodified app model.
 // Use the water column as a broad reflection in metal and acrylic parts.
-function underwater(material: THREE.MeshStandardMaterial, water: WaterUniforms, port: THREE.Vector4) {
+function underwater(
+  material: THREE.MeshStandardMaterial,
+  water: WaterUniforms,
+  port: THREE.Vector4,
+) {
   const print = material.onBeforeCompile.bind(material)
   material.onBeforeCompile = (shader, renderer) => {
     print(shader, renderer)
@@ -86,7 +80,8 @@ function batchFittings(model: THREE.Group, rotors: THREE.Object3D[]) {
   model.updateMatrixWorld()
   model.traverse((node) => {
     if (!(node instanceof THREE.Mesh) || node.material.transparent) return
-    for (let parent = node.parent; parent; parent = parent.parent) if (rotors.includes(parent)) return
+    for (let parent = node.parent; parent; parent = parent.parent)
+      if (rotors.includes(parent)) return
     const key = node.geometry.uuid + node.material.uuid
     const batch = groups.get(key)
     if (batch) batch.push(node)
@@ -140,35 +135,16 @@ function modelPreview(model: THREE.Group, profile: Profile) {
   let previous: HTMLCanvasElement | undefined
   let dirty = true
   const previewRotation = new THREE.Quaternion()
-  const rotors = rotorNames.map((name) => sample.getObjectByName('thruster_' + name + '_rotor')!)
-  return (canvas: HTMLCanvasElement, change: boolean, sim?: Simulation) => {
+  const rotors = THRUSTER_ROTORS.map((name) => sample.getObjectByName(name)!)
+  return (canvas: HTMLCanvasElement, change: boolean) => {
     if (change) applyModelAppearance(sample, profile.modelAppearance)
     const now = performance.now()
     const dt = Math.min(0.1, (now - last) / 1000)
     last = now
-    if (sim || canvas.classList.contains('model-sample')) {
-      // The app faces the stern and shows yaw error only under stabilization.
-      camera.fov = 50
-      camera.position.set(0, 0, (bounds.radius * 3.5) / 1.45)
-      camera.lookAt(0, 0, 0)
-      if (sim) {
-        const yaw = sim.stabilized ? ((sim.desiredHeading - sim.heading + 540) % 360) - 180 : 0
-        pose.rotation.set((sim.pitch * Math.PI) / 180, (yaw * Math.PI) / 180, (-sim.roll * Math.PI) / 180)
-        rotors.forEach((rotor, i) => {
-          const pin = profile.thrusterPinSetup.identifiers.indexOf(i)
-          rotor.rotateY(Math.abs(sim.thrusters[pin] ?? 0) * 10 * Math.PI * dt)
-        })
-        dirty = true
-      } else pose.quaternion.identity()
-    } else {
-      camera.fov = 37
-      camera.position.set(0.38, 0.26, -0.44)
-      camera.lookAt(0, 0, 0)
-      pose.quaternion.copy(previewRotation)
-      if (canvas.dataset.pin !== undefined) {
-        rotors[Number(canvas.dataset.pin)].rotateY(Math.PI * dt * Number(canvas.dataset.spin))
-        dirty = true
-      }
+    pose.quaternion.copy(previewRotation)
+    if (canvas.dataset.pin !== undefined) {
+      rotors[Number(canvas.dataset.pin)].rotateY(Math.PI * dt * Number(canvas.dataset.spin))
+      dirty = true
     }
     if (canvas !== previous) {
       previous = canvas
@@ -188,8 +164,8 @@ function modelPreview(model: THREE.Group, profile: Profile) {
       }
       dirty = true
     }
-    const w = sim ? 112 : canvas.clientWidth,
-      h = sim ? 112 : canvas.clientHeight
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight
     if (!w || !h || (!change && !dirty && canvas.width === w * 2 && canvas.height === h * 2)) return
     camera.aspect = w / h
     camera.updateProjectionMatrix()
@@ -209,7 +185,7 @@ function modelPreview(model: THREE.Group, profile: Profile) {
 
 export async function loadVehicle(scene: THREE.Scene, water: WaterUniforms, profile: Profile) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  const { scene: model } = await loader.loadAsync('/manafish.glb')
+  const { scene: model } = await loader.loadAsync(MODEL_URL)
   // The app's GLB already uses metres, +Y up and -Z forward.
   applyPrintMaterials(model)
   const port = new THREE.Vector4(0, 0, 1, 0)
@@ -231,21 +207,15 @@ export async function loadVehicle(scene: THREE.Scene, water: WaterUniforms, prof
       }
     }
   })
-  const rotors = rotorNames.map((name) => model.getObjectByName('thruster_' + name + '_rotor')!)
+  const rotors = THRUSTER_ROTORS.map((name) => model.getObjectByName(name)!)
   batchFittings(model, rotors)
   addFitting(model)
   scene.add(model)
   let preview: ReturnType<typeof modelPreview> | undefined
   let finish = ''
   let previewFinish = ''
-  let lastDraw = 0
-  function customize(sim?: Simulation) {
-    const canvases = document.querySelectorAll<HTMLCanvasElement>(
-      sim
-        ? '[data-overlay-grid] .overlay-cell:not([hidden]) [data-style=attitudeModel3D] canvas'
-        : '#options[open] #model-preview, #options[open] [data-style=attitudeModel3D] .model-sample',
-    )
-    const canvas = canvases[0]
+  function customize() {
+    const canvas = document.querySelector<HTMLCanvasElement>('#options[open] #model-preview')
     if (canvas && !preview) {
       preview = modelPreview(model, profile)
     }
@@ -254,29 +224,14 @@ export async function loadVehicle(scene: THREE.Scene, water: WaterUniforms, prof
     if (changed) applyModelAppearance(model, profile.modelAppearance)
     finish = key
     if (canvas && canvas.clientWidth) {
-      preview?.(canvas, key !== previewFinish, sim)
+      preview?.(canvas, key !== previewFinish)
       previewFinish = key
-      for (let i = 1; i < canvases.length; i++) {
-        const copy = canvases[i]
-        copy.width = canvas.width
-        copy.height = canvas.height
-        copy.getContext('2d')!.drawImage(canvas, 0, 0)
-      }
     }
     return changed
   }
   customize()
-  function instruments(sim: Simulation, now: number) {
+  function instruments() {
     model.visible = false
-    if (
-      now - lastDraw > 66 &&
-      profile.overlay.layouts
-        .find((l) => l.id === profile.overlay.activeLayoutId)
-        ?.widgets.some((w) => w.type === 'attitudeModel3D')
-    ) {
-      lastDraw = now
-      customize(sim)
-    }
   }
   function launch(
     sim: Pick<Simulation, 'position' | 'orientation' | 'thrusters'>,

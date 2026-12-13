@@ -39,7 +39,7 @@ const columns = [
 type Log = { name: string; rows: string[]; started: number }
 export class Telemetry {
   readonly files: Log[] = []
-  private active?: Log
+  private active: Log | undefined
   private sequence = 0
   private chargeUsed = 0
   private warning = 0
@@ -68,7 +68,8 @@ export class Telemetry {
     const charge = this.charge
     if (charge === 0) return atSurface(sim) ? 'recovered' : 'lost'
     let crossed
-    while (this.warning < warnings.length && charge <= warnings[this.warning]) crossed = warnings[this.warning++]
+    while (this.warning < warnings.length && charge <= warnings[this.warning])
+      crossed = warnings[this.warning++]
     return crossed
   }
   remove(file: Log) {
@@ -88,7 +89,7 @@ export class Telemetry {
     }
     this.chargeUsed += (this.amps * dt) / 3600
     const { minBatteryVoltage, maxBatteryVoltage } = profile.power
-    const voltage = 16 + 4.5 * this.charge / 100
+    const voltage = 16 + (4.5 * this.charge) / 100
     this.battery = Math.max(
       voltage > minBatteryVoltage ? 1 : 0,
       Math.min(
@@ -106,7 +107,8 @@ export class Telemetry {
     const now = new Date().toISOString()
     if (!this.active || sim.time - this.active.started >= 3600) {
       const stamp = now.replace(/[-:Z]/g, '').replace(/[T.]/g, '-')
-      const name = 'blackbox_recording_' + String(++this.sequence).padStart(12, '0') + '_' + stamp + '.csv'
+      const name =
+        'blackbox_recording_' + String(++this.sequence).padStart(12, '0') + '_' + stamp + '.csv'
       this.active = { name, rows: [columns.join(',')], started: sim.time }
       this.files.unshift(this.active)
     }

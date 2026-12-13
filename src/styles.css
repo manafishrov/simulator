@@ -1,17 +1,8 @@
-@layer theme, base, components, utilities;
-@import 'tailwindcss/theme.css' layer(theme);
-@import 'tailwindcss/utilities.css' layer(utilities);
+@import 'tailwindcss';
 @import '@manafishrov/ui/theme';
-
-.touch-controls { display: none; }
-#hud[data-touch] .touch-controls { display: block; }
-/* Limit the reset to the shared components. The camera and other simulator
-   panels already define their own native-control and canvas sizing. */
-@layer base {
-  .touch-pad, .touch-knob, .touch-settings * { border: 0 solid; }
-}
-#hud #configuration .touch-settings label {
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-start;
-}
+@import '../.cockpit/features/cockpit/tokens.css';
+@import '../.cockpit/features/header/header.css';
+@import '../.cockpit/features/cockpit/cockpit.css';
+@import '../.cockpit/features/touchControls/touchControls.css';
+@import '../.cockpit/features/overlay/depthEditor.css';
+@source '../.cockpit';

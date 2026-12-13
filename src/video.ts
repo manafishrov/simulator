@@ -1,4 +1,10 @@
-import { BITRATE_BPS_PER_MBPS, computeAutomaticBitrateMbps, getMaxFramerate, RESOLUTION_OPTIONS } from './app/features/settings/forms/camera/constants'
+import { defaultRovConfig } from '@/stores/rovConfig'
+import {
+  BITRATE_BPS_PER_MBPS,
+  computeAutomaticBitrateMbps,
+  getMaxFramerate,
+  RESOLUTION_OPTIONS,
+} from '@/features/settings/forms/camera/constants'
 
 // IMX477 sensor modes and level-4 encoder budget used by the app.
 export const profiles = { baseline: '42E0', main: '4D40', high: '6400' }
@@ -23,25 +29,7 @@ export function maxRate(width: number, crop: boolean) {
 export function bitrate(width: number, fps: number) {
   return computeAutomaticBitrateMbps(width, width * 0.75, fps) * BITRATE_BPS_PER_MBPS
 }
+const camera = { ...defaultRovConfig.camera }
 export function cameraDefaults() {
-  return {
-    profile: 'baseline' as keyof typeof profiles,
-    level: '4.2' as keyof typeof levels,
-    width: 1440,
-    height: 1080,
-    framerate: 30,
-    cropFov: false,
-    bitrate: 13996800,
-    keyframeInterval: 30,
-    awb: 'auto' as keyof typeof balances,
-    denoise: 'off' as keyof typeof denoise,
-    brightness: 0,
-    contrast: 1,
-    saturation: 1,
-    sharpness: 1,
-    exposureValue: 0,
-    rotation: 0,
-    hflip: false,
-    vflip: false,
-  }
+  return { ...camera }
 }

@@ -8,6 +8,7 @@ import { connector, type Simulation } from './physics'
 import { randomSequence } from './terrain'
 import { atSurface } from './telemetry'
 import { surfaceAt } from './waves'
+import { createLaunchMenu, type DiveReport } from './home/LaunchMenu'
 import './launch.css'
 
 const impact = 1.16
@@ -126,76 +127,26 @@ export function createLaunch(
   replacePack: () => void,
 ) {
   const hud = document.getElementById('hud')!
-  const title = document.createElement('section')
-  title.id = 'launch'
-  title.innerHTML = `
-    <div class="brand"><img src="/icon.png" alt="">ROV Simulator</div>
-    <div class="titles">
-      <div class="location"><span id="state">Open water</span></div>
-      <h1>Manafish</h1>
-      <p id="report" hidden></p>
-      <div id="clue" hidden aria-live="polite"><strong></strong><p></p></div>
-      <div class="launch-actions">
-      <button id="resume" hidden>Resume dive</button>
-      <button id="swap" hidden>Swap battery</button>
-      <button id="deploy" disabled>Launch ROV
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <path d="M12 3v17m-7-7 7 7 7-7"/>
-        </svg>
-      </button>
-      <button id="hint" role="switch" aria-checked="false" aria-controls="clue pilot-clue">
-        <span aria-hidden="true"></span>Dive hints
-      </button>
-      </div>
-    </div>`
-  document.body.append(title)
-  const deploy = title.querySelector<HTMLButtonElement>('#deploy')!
-  const resume = title.querySelector<HTMLButtonElement>('#resume')!
-  const swap = title.querySelector<HTMLButtonElement>('#swap')!
-  const report = title.querySelector<HTMLElement>('#report')!
-  let lost: LossCause | undefined
-  let lossDepth = 0
-  const hint = title.querySelector<HTMLButtonElement>('#hint')!
-  const panel = title.querySelector<HTMLElement>('#clue')!
-  const pilotClue = hud.querySelector<HTMLElement>('#pilot-clue')!
-  const arrow = pilotClue.querySelector('i')!
-  const course = pilotClue.querySelector('strong')!
-  const description = pilotClue.querySelector('p')!
-  let hints = false
+  const menu = createLaunchMenu({
+    start: () => start(),
+    resume: () => controls.togglePause(),
+    swap() {
+      replacePack()
+      controls.togglePause()
+    },
+    preview: () => clue.read(sim.position),
+    resetClue: clue.reset,
+  })
+  const { still } = menu
+  let report: DiveReport | undefined
   let nextHint = 0
 
-  function showClue() {
-    // The drop point isn't final until launch. Only preview an active dive.
-    const preview = hints && controls.paused && !lost
-    panel.hidden = !preview
-    title.querySelector('h1')!.hidden = preview
-    if (preview) {
-      const { course, text } = clue.read(sim.position)
-      panel.querySelector('strong')!.textContent = course
-      panel.querySelector('p')!.textContent = text
-    }
-  }
-  hint.onclick = () => {
-    hints = !hints
-    hint.setAttribute('aria-checked', String(hints))
-    if (!hints) clue.reset()
-    showClue()
-  }
   function updateHint() {
-    if (!hints || sim.time < nextHint) return
+    if (!menu.hints() || sim.time < nextHint) return
     nextHint = sim.time + 0.1
-    const reading = clue.read(sim.position, sim.heading)
-    if (course.textContent !== reading.course) course.textContent = reading.course
-    if (description.textContent !== reading.text) description.textContent = reading.text
-    arrow.hidden = reading.turn === undefined
-    if (reading.turn !== undefined) arrow.style.rotate = reading.turn + 'deg'
-    pilotClue.hidden = false
+    menu.guide(clue.read(sim.position, sim.heading))
   }
 
-  const still = document.createElement('canvas')
-  still.id = 'postcard'
-  title.append(document.getElementById('extras')!)
-  document.body.append(still)
   let origin = randomDrop()
   let overhead = false
   // The launch rig can be redrawn after a model edit without touching a
@@ -208,119 +159,75 @@ export function createLaunch(
   }
   const spray = splash(scene, swell)
   const camera = new T.PerspectiveCamera(46, 1, 0.015, 95)
-  let rolling = false,
-    elapsed = 0,
+  let elapsed = 0,
     waterTime = 0
   const eye = new T.Vector3()
   const port = new T.Vector3()
   const aim = new T.Vector3()
   const attachment = new T.Vector3()
 
-  function menu(paused: boolean) {
+  function prepare() {
     hud.setAttribute('data-menu', '')
-    title.hidden = false
-    title.inert = deploy.disabled
-    rolling = false
     elapsed = 0
-    title.classList.remove('rolling')
-    const canResume = paused && !lost
-    title.classList.toggle('paused', canResume)
-    title.classList.toggle('lost', !!lost)
-    title.querySelector('#state')!.textContent = lost
-      ? `${lost === 'battery' ? 'Battery depleted' : 'Housing flooded'} at ${lossDepth.toFixed(1)} m`
-      : paused ? `Dive paused · ${Math.ceil(controls.telemetry.charge)}% charge` : 'Open water'
-    deploy.firstChild!.textContent = paused ? 'New dive' : 'Launch ROV'
-    report.hidden = !lost
-    still.hidden = !paused
-    resume.hidden = !canResume
-    swap.hidden = !canResume || !atSurface(sim)
-    pilotClue.hidden = true
     nextHint = 0
-    showClue()
     spray(-1)
   }
   controls.onPause = (paused) => {
-    if (paused) menu(true)
-    else {
-      resume.blur()
-      title.hidden = still.hidden = true
+    if (paused) {
+      prepare()
+      menu.show(
+        report
+          ? { phase: 'lost', report }
+          : {
+              phase: 'paused',
+              surface: atSurface(sim),
+              charge: Math.ceil(controls.telemetry.charge),
+            },
+      )
+    } else {
+      menu.show({ phase: 'pilot' })
       hud.removeAttribute('data-menu')
     }
   }
-  resume.onclick = controls.togglePause
-  swap.onclick = () => {
-    replacePack()
-    controls.togglePause()
-  }
   function endDive(cause: LossCause, depth: number, distance: number, finds: number) {
-    lost = cause
-    lossDepth = depth
-    const duration = Math.floor(sim.time + 1e-8)
-    const seconds = String(duration % 60).padStart(2, '0')
-    report.textContent = `${Math.floor(duration / 60)}:${seconds} underwater · ${Math.round(distance)} m travelled · ${finds} new ${finds === 1 ? 'find' : 'finds'}`
+    report = { cause, depth, distance, finds, seconds: Math.floor(sim.time + 1e-8) }
     controls.togglePause()
   }
   function done() {
-    title.hidden = true
+    menu.show({ phase: 'pilot' })
     hud.removeAttribute('data-menu')
     spray(-1)
     sim.reset(waterTime, origin.x, origin.z, overhead)
   }
   function start(point?: { x: number; z: number }) {
-    if (deploy.disabled || rolling) return
+    if (!menu.ready()) return
     if (controls.paused) {
-      lost = undefined
+      report = undefined
       controls.finishRecording()
       controls.togglePause()
-      menu(false)
+      prepare()
       origin = point ?? randomDrop()
     } else if (point) origin = point
     clue.reset()
     overhead = !!point
-    rolling = true
-    title.classList.add('rolling')
-    title.inert = true
+    menu.show({ phase: 'rolling' })
   }
-  deploy.onclick = () => start()
-  window.addEventListener(
-    'keydown',
-    (event) => {
-      if (title.hidden || event.altKey || event.ctrlKey || event.metaKey || event.code === 'Tab') return
-      if (title.inert) {
-        event.preventDefault()
-        return
-      }
-      if (document.querySelector('dialog[open]')) return
-      if (event.repeat) return
-      if (event.code === 'Escape' && controls.paused) {
-        event.preventDefault()
-        if (!lost) controls.togglePause()
-      } else if (event.code === 'KeyM' || event.code === 'KeyH') {
-        document.getElementById(event.code === 'KeyM' ? 'music' : 'help')?.click()
-      } else if (event.target === document.body && (event.code === 'Enter' || event.code === 'Space')) {
-        event.preventDefault()
-        if (controls.paused && !lost) controls.togglePause()
-        else deploy.click()
-      }
-    },
-    true,
-  )
-  menu(false)
+  prepare()
 
   // Save one fully rendered opening frame while its WebGL buffer is live.
   // The pause menu can then cover the pilot feed without moving the ROV.
   function cache(canvas: HTMLCanvasElement) {
-    if (rolling || still.dataset.ready) return
+    if (menu.rolling() || still.dataset.ready) return
     still.width = canvas.width
     still.height = canvas.height
     still.getContext('2d')!.drawImage(canvas, 0, 0)
     still.dataset.ready = 'yes'
-    title.inert = deploy.disabled = false
+    if (!menu.ready()) menu.show({ phase: 'ready' })
   }
 
   function update(dt: number, frame: (amount: number) => number) {
     const previous = elapsed
-    if (rolling) elapsed += dt
+    if (menu.rolling()) elapsed += dt
     if (elapsed >= finish) {
       done()
       return
@@ -344,7 +251,8 @@ export function createLaunch(
     const hanging = 0.94 + 0.023 * Math.sin(clock * 1.16)
     const fall = Math.max(0, age + 0.44)
     const depth =
-      0.67 * (1 - Math.exp(-4.6 * Math.max(0, age))) + 5.33 * (1 - (1 - Math.max(0, age) / 5.8) ** 1.48)
+      0.67 * (1 - Math.exp(-4.6 * Math.max(0, age))) +
+      5.33 * (1 - (1 - Math.max(0, age) / 5.8) ** 1.48)
     rig.position.set(
       x,
       age < 0
@@ -358,7 +266,8 @@ export function createLaunch(
         (1 - settle) * (0.048 * sway - 0.19 * Math.exp(-Math.abs(age) * 1.8)),
         (1 - settle) * (0.096 * sway + 0.14 * turn),
         (1 - settle) *
-          (0.043 * Math.sin(clock * 1.27) + 0.17 * Math.sin(age * 5) * Math.exp(-Math.abs(age) * 1.7)),
+          (0.043 * Math.sin(clock * 1.27) +
+            0.17 * Math.sin(age * 5) * Math.exp(-Math.abs(age) * 1.7)),
       ),
     )
     rig.thrusters.fill(0)
@@ -394,11 +303,14 @@ export function createLaunch(
     camera.translateX(-(1 - pan) * radius * aspect * 0.142 * (1 - portrait))
     camera.translateY(-(1 - pan) * radius * portrait * 0.16)
     // Sweep the section plane forward through the top rail as we enter.
-    camera.near = .015 + .023 * smooth(age, 4.25, 4.58) * (1 - smooth(age, 4.58, 4.9))
-    pilotPose(rig, .015, eye, port)
+    camera.near = 0.015 + 0.023 * smooth(age, 4.25, 4.58) * (1 - smooth(age, 4.58, 4.9))
+    pilotPose(rig, 0.015, eye, port)
     const enter = smooth(age, 3.1, 4.96)
     const through = smooth(age, 4.62, 5.68)
-    aim.set(0, 0, -0.144 * enter).applyQuaternion(rig.orientation).add(rig.position)
+    aim
+      .set(0, 0, -0.144 * enter)
+      .applyQuaternion(rig.orientation)
+      .add(rig.position)
     camera.position.lerp(port, enter)
     const arc = Math.sin(enter * Math.PI)
     camera.position.x += 0.082 * arc * (1 - smooth(age, 4.2, 4.8))
@@ -417,18 +329,27 @@ export function createLaunch(
     )
     camera.updateProjectionMatrix()
     const onboard = through === 1
-    const aperture = 0.017 * smooth(age, 4.25, 4.94) + .018 * through
-    return { camera, eye: onboard ? eye : camera.position, onboard, time: clock, approach, aperture }
+    const aperture = 0.017 * smooth(age, 4.25, 4.94) + 0.018 * through
+    return {
+      camera,
+      eye: onboard ? eye : camera.position,
+      onboard,
+      time: clock,
+      approach,
+      aperture,
+    }
   }
   return {
     rig,
     start,
     endDive,
     updateHint,
-    splashFrame: () => shotAt(impact + .44, () => innerWidth / innerHeight),
+    splashFrame: () => shotAt(impact + 0.44, () => innerWidth / innerHeight),
     update,
     cache,
-    get diveTime() { return elapsed - finish },
+    get diveTime() {
+      return elapsed - finish
+    },
     get needsCache() {
       return !still.dataset.ready
     },
@@ -436,15 +357,10 @@ export function createLaunch(
       delete still.dataset.ready
     },
     failed() {
-      hint.remove()
-      document.getElementById('extras')!.remove()
-      title.querySelector('#state')!.textContent = 'Could not load the model'
-      deploy.textContent = 'Reload model'
-      deploy.onclick = () => location.reload()
-      title.inert = deploy.disabled = false
+      menu.show({ phase: 'failed' })
     },
     get active() {
-      return !title.hidden
+      return menu.active()
     },
   }
 }

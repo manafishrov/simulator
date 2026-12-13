@@ -1,3 +1,5 @@
+import { locale, t } from './i18n'
+import { hintsNb } from './home/nb'
 import { destinationHints } from './destinationSites.ts'
 import type { Discovery } from './atlas.ts'
 import { caveIds, caveProgress, landmarks, type Location } from './discoveries.ts'
@@ -7,7 +9,8 @@ import type { createWildlife } from './wildlife.ts'
 
 const hints: Record<Discovery, string> = {
   ...destinationHints,
-  thunderhawk: 'Follow the mooring down to splintered wooden ribs. Look for a bent post between the frames.',
+  thunderhawk:
+    'Follow the mooring down to splintered wooden ribs. Look for a bent post between the frames.',
   humpback: 'Look up for very long white flippers. Keep clear of the tail.',
   seal: 'Watch the lanes between the kelp blades for a pair of dark eyes.',
   octopus: 'Approach slowly. Look for arms curling over the rocks at the entrance to a den.',
@@ -62,7 +65,10 @@ const sites: Lead[] = [
   ...landmarks,
   ...wrecks.map((s) => ({
     ...s,
-    y: Math.min(-2, s.y + (s.id === 'oriskany' ? 30 : s.id === 'titanic' ? 19 : s.id === 'blucher' ? 22 : 3)),
+    y: Math.min(
+      -2,
+      s.y + (s.id === 'oriskany' ? 30 : s.id === 'titanic' ? 19 : s.id === 'blucher' ? 22 : 3),
+    ),
   })),
 ]
 
@@ -70,7 +76,13 @@ const sites: Lead[] = [
 function intercept(p: Location, a: Animal): Lead {
   if (a.bait) return { id: a.id, animal: a, x: a.bait.x, y: a.y, z: a.bait.z }
   const angle = Math.atan2((p.x - a.x) / a.rx, (p.z - a.z) / a.rz)
-  return { id: a.id, animal: a, x: a.x + Math.sin(angle) * a.rx, y: a.y, z: a.z + Math.cos(angle) * a.rz }
+  return {
+    id: a.id,
+    animal: a,
+    x: a.x + Math.sin(angle) * a.rx,
+    y: a.y,
+    z: a.z + Math.cos(angle) * a.rz,
+  }
 }
 
 function compass(degrees: number) {
@@ -79,7 +91,8 @@ function compass(degrees: number) {
 
 function closest(p: Location, found: Set<Discovery>, animals: Animal[]) {
   const progress = caveProgress(found)
-  const exploring = progress > 0 && progress < caveIds.size && p.y < -4 && heightAt(cover, p.x, p.z) > 0.5
+  const exploring =
+    progress > 0 && progress < caveIds.size && p.y < -4 && heightAt(cover, p.x, p.z) > 0.5
   let best: Lead | undefined
   let distance = Infinity
   for (const site of [...sites, ...animals.map((a) => intercept(p, a))]) {
@@ -90,7 +103,9 @@ function closest(p: Location, found: Set<Discovery>, animals: Animal[]) {
     // reach than waiting half an orbit for a slow swimmer to return.
     const a = site.animal
     const wait =
-      a && Math.max(a.rx, a.rz) > 4 && a.mesh.position.distanceToSquared(p) > 12 ** 2 ? Math.PI / a.speed : 0
+      a && Math.max(a.rx, a.rz) > 4 && a.mesh.position.distanceToSquared(p) > 12 ** 2
+        ? Math.PI / a.speed
+        : 0
     const score = Math.hypot(site.x - p.x, site.y - p.y, site.z - p.z) + wait
     if (score < distance) {
       best = site
@@ -104,24 +119,31 @@ export function createClue(found: Set<Discovery>, animals: Animal[]) {
   let lead: Lead | undefined
   function read(p: Location, heading = 0) {
     if (!lead || found.has(lead.id)) lead = closest(p, found, animals)
-    if (!lead) return { course: 'Log complete', text: 'You’ve found every site and species.' }
+    if (!lead) return { course: t('Log complete'), text: t('You’ve found every site and species.') }
     const { id, animal } = lead
     let target: Location = lead
-    let text = hints[id]
+    let text = locale() === 'nb' ? hintsNb[id] : hints[id]
     // The fossil pit is sealed above. Descend through the neighbouring
     // skylight before turning under the sill to reach the lower gallery.
-    if ((id === 'fossil' && (p.y > -32 || Math.hypot(p.x - 66, p.z + 5) > 16)) || id === 'angelita') {
+    if (
+      (id === 'fossil' && (p.y > -32 || Math.hypot(p.x - 66, p.z + 5) > 16)) ||
+      id === 'angelita'
+    ) {
       target = { x: 76, y: id === 'fossil' ? -35 : -27, z: -8 }
-      if (p.y > -16) text = 'Find a hole in the limestone roof and descend through it toward the mist.'
-      else if (id === 'fossil') text = 'Descend through the mist and look west for a low passage.'
+      if (p.y > -16)
+        text = t('Find a hole in the limestone roof and descend through it toward the mist.')
+      else if (id === 'fossil')
+        text = t('Descend through the mist and look west for a low passage.')
     }
     if (id === 'fossil' && p.x < 57 && p.y < -32 && Math.abs(p.z + 5) < 6) {
       target = lead
-      text = 'Follow the blue sparks east under the rock. Look for tusks on the floor beyond.'
+      text = t('Follow the blue sparks east under the rock. Look for tusks on the floor beyond.')
     }
     if ((id === 'sparks' && p.y > -29) || (id === 'ochre' && p.y > -4)) {
       target = { x: 36, y: id === 'sparks' ? -35 : -10, z: -8 }
-      text = 'Look for a wide opening in the limestone above a school of silver fish. Descend through it.'
+      text = t(
+        'Look for a wide opening in the limestone above a school of silver fish. Descend through it.',
+      )
     }
     if (animal) {
       const nearby = Math.hypot(p.x - lead.x, p.z - lead.z, p.y - lead.y) < 6
@@ -133,22 +155,25 @@ export function createClue(found: Set<Discovery>, animals: Animal[]) {
         const angle = Math.atan2((lead.x - x) / rx, (lead.z - z) / rz) - 0.55
         const incoming = bearing(p, { x: x + rx * Math.sin(angle), z: z + rz * Math.cos(angle) })
         return {
-          course: 'Face ' + compass(incoming.degrees) + ' · ' + Math.round(-lead.y) + ' m deep',
+          course: t('Face {heading} · {depth} m deep', {
+            heading: compass(incoming.degrees),
+            depth: Math.round(-lead.y),
+          }),
           turn: incoming.degrees - heading,
           text,
         }
       } else if (animal.bait) {
-        text = 'Find the ball of silver fish. ' + text
+        text = t('Find the ball of silver fish. {hint}', { hint: text })
       }
     }
     const { degrees, metres } = bearing(p, target)
     const direction =
       metres < 2
-        ? 'Close by'
+        ? t('Close by')
         : compass(degrees) + ' · ~' + (metres < 5 ? metres : Math.round(metres / 5) * 5) + ' m'
     const depth = Math.max(2, Math.round(-target.y))
     return {
-      course: direction + ' · ' + depth + ' m deep',
+      course: t('{direction} · {depth} m deep', { direction, depth }),
       turn: metres < 2 ? undefined : degrees - heading,
       text,
     }

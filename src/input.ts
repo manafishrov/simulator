@@ -1,101 +1,26 @@
-// Physical key codes and channel signs from Manafish KeyboardBindings and
-// computeDirectionVector. Each side of a stick is a separate calibrated input.
-export const directions = [
-  ['surgeForward', 'surgeBackward'],
-  ['swayRight', 'swayLeft'],
-  ['heaveDown', 'heaveUp'],
-  ['pitchUp', 'pitchDown'],
-  ['yawRight', 'yawLeft'],
-  ['rollRight', 'rollLeft'],
-  ['action1Positive', 'action1Negative'],
-  ['action2Positive', 'action2Negative'],
-] as const
-export const commands = [
-  'autoStabilization',
-  'depthHold',
-  'desiredDepthEntry',
-  'desiredDepthIncrease',
-  'desiredDepthDecrease',
-  'record',
-  'objectDetection',
-  'takePhoto',
-] as const
-export type Command = (typeof commands)[number]
-export const actions = [...directions.flat(), ...commands]
-export type Action = (typeof actions)[number]
-export const defaultCodes: Record<Action, string> = {
-  surgeForward: 'KeyW',
-  surgeBackward: 'KeyS',
-  swayRight: 'KeyD',
-  swayLeft: 'KeyA',
-  heaveDown: 'ShiftLeft',
-  heaveUp: 'Space',
-  pitchUp: 'KeyI',
-  pitchDown: 'KeyK',
-  yawRight: 'KeyL',
-  yawLeft: 'KeyJ',
-  rollRight: 'KeyE',
-  rollLeft: 'KeyQ',
-  action1Positive: 'Digit1',
-  action1Negative: 'Digit2',
-  action2Positive: 'Digit3',
-  action2Negative: 'Digit4',
-  autoStabilization: 'KeyU',
-  depthHold: 'KeyO',
-  desiredDepthEntry: 'KeyT',
-  desiredDepthIncrease: 'ArrowUp',
-  desiredDepthDecrease: 'ArrowDown',
-  record: 'KeyR',
-  objectDetection: 'KeyV',
-  takePhoto: 'KeyP',
-}
-export const labels: Record<Action, string> = {
-  surgeForward: 'Surge forward',
-  surgeBackward: 'Surge backward',
-  swayRight: 'Sway right',
-  swayLeft: 'Sway left',
-  heaveDown: 'Heave down',
-  heaveUp: 'Heave up',
-  pitchUp: 'Pitch up',
-  pitchDown: 'Pitch down',
-  yawRight: 'Yaw right',
-  yawLeft: 'Yaw left',
-  rollRight: 'Roll right',
-  rollLeft: 'Roll left',
-  action1Positive: 'Action 1 positive',
-  action1Negative: 'Action 1 negative',
-  action2Positive: 'Action 2 positive',
-  action2Negative: 'Action 2 negative',
-  autoStabilization: 'Auto stabilization',
-  depthHold: 'Depth hold',
-  desiredDepthEntry: 'Desired depth popup',
-  desiredDepthIncrease: 'Increase desired depth',
-  desiredDepthDecrease: 'Decrease desired depth',
-  record: 'Record',
-  objectDetection: 'Object detection',
-  takePhoto: 'Take photo',
-}
+import { computeDirectionVectorForPad } from '@/input/directionVector'
+import { createTouchAxes } from '@/input/touch'
+import { readGamepadInput, getConnectedGamepads } from '@/input/gamepad'
+import type {
+  GamepadBindings,
+  KeyboardBindings,
+  Config,
+  GamepadInput,
+  KeyboardKey,
+} from '@/stores/configTypes'
+import keyCodes from '../vendor/keyboard.json' with { type: 'json' }
 
-type Range = { minValue: number; maxValue: number }
-export type KeyboardInput = Range & { key: string }
-export type GamepadInput = Range & { input: { Axis: number } | { Button: number } }
-export type Keyboard = Record<Action, KeyboardInput | null>
-export type Pad = Record<Action, GamepadInput | null>
-export type Controls = {
-  keyboard: Keyboard
-  selectedGamepadId: string | null
-  gamepad: Record<string, Pad>
-  touchControls: {
-    enabled: boolean
-    hideWithGamepad: boolean
-    swapSides: boolean
-    size: 'small' | 'medium' | 'large'
-  }
-}
-export function keyboardDefaults(): Keyboard {
+export type Controls = Pick<Config, 'keyboard' | 'gamepad' | 'selectedGamepadId' | 'touchControls'>
+export type Action = keyof KeyboardBindings
+export const actions = Object.keys(keyCodes) as Action[]
+type Pad = GamepadBindings
+export function keyboardDefaults(): KeyboardBindings {
   return Object.fromEntries(
-    actions.map((a) => [a, { key: defaultCodes[a], minValue: 0, maxValue: 1 }]),
-  ) as Keyboard
+    actions.map((action) => [
+      action,
+      { key: keyCodes[action] as KeyboardKey, minValue: 0, maxValue: 1 },
+    ]),
+  ) as KeyboardBindings
 }
 export function padDefaults(standard = true): Pad {
   const bindings = Object.fromEntries(actions.map((a) => [a, null])) as Pad
@@ -127,37 +52,20 @@ export function controlDefaults(touch = false): Controls {
     touchControls: { enabled: touch, hideWithGamepad: true, swapSides: false, size: 'medium' },
   }
 }
-export function normalize(value: number, binding: Range) {
-  const width = binding.maxValue - binding.minValue
-  return width ? Math.max(0, Math.min(1, (value - binding.minValue) / width)) : 0
-}
+
+export const connectedPads = getConnectedGamepads
 export function padValue(bind: GamepadInput | null, pad?: Gamepad) {
-  if (!bind || !pad) return 0
-  const raw = 'Axis' in bind.input ? pad.axes[bind.input.Axis] : pad.buttons[bind.input.Button]?.value
-  return raw === undefined ? 0 : normalize(raw, bind)
-}
-const factory = controlDefaults()
-const standard = padDefaults()
-export function directionVector(
-  keys: ReadonlySet<string>,
-  touch: readonly number[],
-  pad?: Gamepad,
-  config = factory,
-) {
-  const bindings = pad && (config.gamepad[pad.id] ?? (config === factory ? standard : undefined))
-  function read(action: Action) {
-    const kb = config.keyboard[action]
-    return (kb ? normalize(+keys.has(kb.key), kb) : 0) + (bindings ? padValue(bindings[action], pad) : 0)
-  }
-  return directions.map(([positive, negative], i) =>
-    Math.max(-1, Math.min(1, read(positive) - read(negative) + (touch[i] ?? 0))),
-  )
+  return readGamepadInput(bind, pad ?? null)
 }
 
-export function connectedPads() {
-  try {
-    return [...(navigator.getGamepads?.() ?? [])].filter((pad): pad is Gamepad => !!pad?.connected)
-  } catch {
-    return []
-  }
+// Explicit samples also allow deterministic input replay without browser devices.
+export function directionVector(
+  keys: Set<string>,
+  touch: readonly number[],
+  pad?: Gamepad,
+  config = controlDefaults(),
+) {
+  const touchAxes = createTouchAxes()
+  touchAxes.forEach((_, i) => (touchAxes[i] = touch[i] ?? 0))
+  return computeDirectionVectorForPad(config, { pressedKeys: keys, touchAxes }, pad ?? null)
 }

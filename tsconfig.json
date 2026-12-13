@@ -4,6 +4,7 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "strict": true,
+    "exactOptionalPropertyTypes": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
@@ -11,32 +12,72 @@
     "noUnusedParameters": true,
     "types": [
       "vite/client",
-      "node"
+      "node",
+      "unplugin-icons/types/solid"
     ],
     "jsx": "preserve",
     "jsxImportSource": "solid-js",
     "resolveJsonModule": true,
     "paths": {
-      "@/stores/directionVector": [
-        "./src/app/stores/directionVector.ts"
+      "@/*": [
+        "./.cockpit/*"
       ],
       "@/paraglide/messages": [
-        "./src/app/messages.ts"
-      ],
-      "@/input": [
-        "./src/app-bridge.tsx"
+        "./.cockpit/messages.ts"
       ],
       "@/lib/platform": [
-        "./src/app-bridge.tsx"
+        "./src/virtual/platform.ts"
       ],
       "@/lib/log": [
-        "./src/app-bridge.tsx"
+        "./src/virtual/platform.ts"
       ],
-      "@/stores/config": [
-        "./src/app-bridge.tsx"
+      "@/tauri/updater": [
+        "./src/virtual/platform.ts"
       ],
-      "@/features/settings/search/SettingAnchor": [
-        "./src/app-bridge.tsx"
+      "@tauri-apps/plugin-opener": [
+        "./src/virtual/platform.ts"
+      ],
+      "@/tauri": [
+        "./src/virtual/transport.ts"
+      ],
+      "@/tauri/rovConfig": [
+        "./src/virtual/transport.ts"
+      ],
+      "@/tauri/desiredDepth": [
+        "./src/virtual/transport.ts"
+      ],
+      "@/tauri/stabilization": [
+        "./src/virtual/transport.ts"
+      ],
+      "@/tauri/photo": [
+        "./src/virtual/transport.ts"
+      ],
+      "@/tauri/capabilities": [
+        "./src/virtual/transport.ts"
+      ],
+      "@/features/detection/controller": [
+        "./src/virtual/transport.ts"
+      ],
+      "@/tauri/gamepad": [
+        "./src/virtual/transport.ts"
+      ],
+      "@tauri-apps/api/core": [
+        "./src/virtual/core.ts"
+      ],
+      "@/tauri/thrusterTest": [
+        "./src/settings/thrusterTest.ts"
+      ],
+      "@/tauri/files": [
+        "./src/settings/files.ts"
+      ],
+      "@/features/videoStream": [
+        "./src/overlay/video.tsx"
+      ],
+      "@/features/videoStream/CameraFrame": [
+        "./src/overlay/video.tsx"
+      ],
+      "@/features/videoStream/Session": [
+        "./src/overlay/video.tsx"
       ]
     }
   },
@@ -44,6 +85,7 @@
     "src",
     "tests",
     "scripts/*.ts",
-    "vite.config.ts"
+    "vite.config.ts",
+    ".cockpit/autoImports.d.ts"
   ]
 }

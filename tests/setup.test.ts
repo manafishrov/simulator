@@ -1,7 +1,24 @@
+import { defaultRovConfig } from '@/stores/rovConfig'
 import { createCamera } from '../src/camera.ts'
 import { bitrate, maxRate } from '../src/video.ts'
-import { computeNullspaceFromAllocation } from '../src/nullspaceComputation.ts'
-import { presets } from '../src/presets.ts'
+import { computeNullspaceFromAllocation } from '@/features/settings/forms/calibration/nullspaceComputation'
+import {
+  THRUSTER_PRESETS,
+  type ThrusterPresetRow,
+} from '@/features/settings/forms/calibration/thrusterPresets'
+const order: (keyof ThrusterPresetRow)[] = [
+  'surge',
+  'sway',
+  'heave',
+  'pitch',
+  'yaw',
+  'roll',
+  'action1',
+  'action2',
+]
+const presets = THRUSTER_PRESETS.map(({ rows }) =>
+  Array.from({ length: 8 }, (_, i) => order.map((key) => rows[key]?.[i] ?? 0)),
+)
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import { actions, directionVector, padDefaults, padValue } from '../src/input.ts'
@@ -18,15 +35,23 @@ test('the app channels combine calibrated gamepad, reassigned keys and touch', (
   const bindings = (config.gamepad.stick = padDefaults(false))
   bindings.surgeForward = { input: { Axis: 0 }, minValue: -0.25, maxValue: -0.75 }
   bindings.depthHold = { input: { Button: 1 }, minValue: 0.25, maxValue: 0.75 }
-  const pad = { id: 'stick', axes: [-0.5], buttons: [{ value: 0 }, { value: 0.75 }] } as unknown as Gamepad
+  const pad = {
+    id: 'stick',
+    axes: [-0.5],
+    buttons: [{ value: 0 }, { value: 0.75 }],
+  } as unknown as Gamepad
   assert.equal(padValue(bindings.depthHold, pad), 1)
   assert.equal(padValue(bindings.depthHold), 0)
   assert.deepEqual(
     directionVector(new Set(['KeyW', 'KeyA']), [-0.25, 0.2], pad, config),
     [0.25, 0.2, 0, 0, 0, 0, 0, 0],
   )
-  assert.deepEqual(directionVector(new Set(['KeyX', 'KeyD']), [], pad, config), [1, 1, 0, 0, 0, 0, 0, 0])
-  assert.equal(directionVector(new Set(), [], { ...pad, id: 'different' }, config)[0], 0)
+  assert.deepEqual(
+    directionVector(new Set(['KeyX', 'KeyD']), [], pad, config),
+    [1, 1, 0, 0, 0, 0, 0, 0],
+  )
+  const otherPad = { id: 'different', axes: pad.axes, buttons: pad.buttons } as Gamepad
+  assert.equal(directionVector(new Set(), [], otherPad, config)[0], 0)
 })
 
 test('supported app settings round trip without vehicle, network or dive state', () => {
@@ -53,7 +78,10 @@ test('supported app settings round trip without vehicle, network or dive state',
   assert.throws(() => parseProfile({ touchControls: { size: 'huge' } }, p))
   assert.throws(() => parseProfile({ power: { minBatteryVoltage: 21 } }, p))
   assert.throws(() =>
-    parseProfile({ keyboard: { ...p.keyboard, record: { key: 'Escape', minValue: 0, maxValue: 1 } } }, p),
+    parseProfile(
+      { keyboard: { ...p.keyboard, record: { key: 'Escape', minValue: 0, maxValue: 1 } } },
+      p,
+    ),
   )
 })
 
@@ -91,7 +119,8 @@ test('custom power and depth rate reach the compiled Pico and survive launch', (
 
 test('the tether pays out past 90 m and depth hold returns to 6 m in current', () => {
   const sim = new Simulation()
-  const x = -8, z = -183
+  const x = -8,
+    z = -183
   assert(floorAt(x, z) < -96)
   sim.reset(0, x, z)
   sim.stabilized = sim.depthHold = true
@@ -155,7 +184,7 @@ test('calibration maps actions, power, pin identifiers and spin through the real
     sim.reset()
     sim.step(1 / 120, direction)
   }
-  profile.thrusterAllocation = structuredClone(presets.Zero)
+  profile.thrusterAllocation = structuredClone(presets[0])
   apply([1, 1, 1, 1, 1, 1, 1, 1])
   assert.deepEqual([...sim.motors], Array(8).fill(1000))
   assert.deepEqual([...sim.controller.axes], Array(6).fill(0))
@@ -168,7 +197,7 @@ test('calibration maps actions, power, pin identifiers and spin through the real
   assert.deepEqual([...sim.motors], [600, 1200, 1000, 1000, 1000, 1000, 1000, 1000])
   assert(Math.abs(sim.controller.axes[0] + 1 / 6) < 1e-5)
   assert.deepEqual(parseProfile(profile, defaults()), profile)
-  for (const preset of Object.values(presets)) {
+  for (const preset of presets) {
     profile.thrusterAllocation = structuredClone(preset)
     apply([1, 1, 1, 1, 1, 1, 1, 1])
     assert(sim.controller.axes.every(Number.isFinite))
@@ -253,4 +282,21 @@ test('a vehicle backup with script widgets still imports its model, calibration 
   const skipped: string[] = []
   assert.deepEqual(parseProfile(backup, defaults(), skipped), p)
   assert.deepEqual(skipped, ['sensor-1'])
+})
+
+test('desktop backups with factory appearance and layouts restore over a customised profile', () => {
+  const base = defaults()
+  base.overlay.activeLayoutId = 'viewing'
+  base.modelAppearance.parts.body.color = '#123456'
+  const snapshot = JSON.parse(JSON.stringify(defaultRovConfig))
+  assert.equal(snapshot.overlay, null)
+  assert.equal(snapshot.modelAppearance, null)
+  const restored = parseProfile(snapshot, base)
+  assert.deepEqual(restored.overlay, defaults().overlay)
+  assert.deepEqual(restored.modelAppearance, defaults().modelAppearance)
+  assert.equal(restored.camera.bitrate, snapshot.camera.bitrate)
+  assert(!Object.hasOwn(restored, 'ipAddress'))
+  assert.equal(base.overlay.activeLayoutId, 'viewing')
+  restored.overlay.layouts[0].name = ''
+  assert.equal(parseProfile(restored, base).overlay.layouts[0].name, '')
 })

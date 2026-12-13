@@ -3,6 +3,7 @@ import type { Simulation } from './physics.ts'
 
 const key = 'manafish.diveLog.v1'
 type Store = Pick<Storage, 'getItem' | 'setItem'>
+type DiveSample = Pick<Simulation, 'position' | 'time' | 'depth'>
 
 // Keep the counters from older dive logs. A route and its launch point
 // only exist during the current dive.
@@ -33,7 +34,7 @@ export function createStats(storage?: Store) {
     }
   }
 
-  function begin(sim: Simulation) {
+  function begin(sim: DiveSample) {
     previous.copy(sim.position)
     dive.metres = dive.seconds = lastSave = 0
     dive.deepest = sim.depth
@@ -43,7 +44,7 @@ export function createStats(storage?: Store) {
     save()
   }
 
-  function sample(sim: Simulation) {
+  function sample(sim: DiveSample) {
     if (!active) return
     const step = previous.distanceTo(sim.position)
     previous.copy(sim.position)

@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 
+import { packageCockpit, prepareCockpit } from './cockpit'
 const args = process.argv.slice(2)
 const prebuilt = args[0] === '--controller'
 if (prebuilt && (args.length !== 2 || !args[1].endsWith('.wasm')))
@@ -28,11 +29,19 @@ function importController(file: string, revision?: string) {
   if (hash(bytes) !== metadata.sha256) throw Error('Controller digest mismatch')
   if (metadata.abi !== 1) throw Error('Unsupported controller ABI')
   const module = new WebAssembly.Module(bytes)
-  const api = new WebAssembly.Instance(module, { wasi_snapshot_preview1: { random_get: () => 1 } }).exports
-  if (typeof api.abi_version !== 'function' || api.abi_version() !== metadata.abi ||
-      typeof api.parameter_count !== 'function' || api.parameter_count() !== 168)
+  const api = new WebAssembly.Instance(module, { wasi_snapshot_preview1: { random_get: () => 1 } })
+    .exports
+  if (
+    typeof api.abi_version !== 'function' ||
+    api.abi_version() !== metadata.abi ||
+    typeof api.parameter_count !== 'function' ||
+    api.parameter_count() !== 168
+  )
     throw Error('Incompatible controller module')
-  pins['mcu-firmware'] = { revision: metadata.revision, files: { 'src/controller.wasm': metadata.sha256 } }
+  pins['mcu-firmware'] = {
+    revision: metadata.revision,
+    files: { 'src/controller.wasm': metadata.sha256 },
+  }
   pending.set('src/controller.wasm', bytes)
 }
 
@@ -48,7 +57,8 @@ for (const name of roots) {
     if (run(cwd, 'git', 'status', '--porcelain', '--untracked-files=no').length)
       throw Error('Commit changes in ' + name + ' before syncing')
     if (updating) pins[name] = { revision, files: {} }
-    else if (pins[name].revision !== revision) throw Error(name + ' revision differs from ' + manifest)
+    else if (pins[name].revision !== revision)
+      throw Error(name + ' revision differs from ' + manifest)
   }
   const pin = pins[name]
   if (!updating) {
@@ -63,28 +73,43 @@ for (const name of roots) {
   }
   if (name === 'app') {
     const source = (file: string) => run(cwd, 'git', 'show', pin.revision + ':' + file)
-    for (const file of [
-      'features/overlay/Measurement.tsx', 'features/overlay/currentDraw.ts', 'features/overlay/thrusterRpm.ts',
-      'features/touchControls/Joystick.tsx', 'features/touchControls/SpringSlider.tsx',
-      'features/touchControls/pointerDrag.ts', 'features/touchControls/index.tsx',
-      'features/touchControls/touchControls.css', 'input/touch.ts', 'stores/directionVector.ts',
-      'features/settings/input/TouchSettings.tsx', 'features/settings/forms/camera/constants.ts',
-    ]) add('src/app/' + file, source('src/' + file))
-    add('src/overlay/geometry.ts', source('src/features/cockpit/geometry.ts'))
-    for (const file of ['nullspaceComputation.ts', 'nullspace/constants.ts', 'nullspace/postProcessing.ts',
-      'nullspace/rref.ts', 'nullspace/sparsity.ts'])
-      add('src/' + file, source('src/features/settings/forms/calibration/' + file))
-    const messages = JSON.parse(source('messages/en-gb.json').toString())
-    const touch = Object.keys(messages).filter(key => /^touch_(controls|settings)_/.test(key))
-    add('src/app/messages.ts', Buffer.from(touch.map(key =>
-      'export const ' + key + ' = () => ' + JSON.stringify(messages[key]) + '\n').join('')))
+    add('vendor/cockpit.tgz', packageCockpit(cwd, pin.revision))
+    add('vendor/en-gb.json', source('messages/en-gb.json'))
+    add('public/manafish.glb', source('public/manafish.glb'))
+    const bindings = source('src-tauri/src/models/config.rs').toString()
+    const keys = Object.fromEntries(
+      Array.from(
+        bindings.matchAll(/(\w+): Some\(default_keyboard_input\(KeyboardKey::(\w+)\)\)/g),
+        ([, action, code]) => [
+          action.replace(/_([a-z0-9])/g, (_, letter: string) => letter.toUpperCase()),
+          code,
+        ],
+      ),
+    )
+    if (Object.keys(keys).length !== 24)
+      throw Error('Keyboard bindings changed, review the new actions')
+    add('vendor/keyboard.json', Buffer.from(JSON.stringify(keys, null, 2) + '\n'))
   } else if (name === 'firmware') {
-    const output = run('.', 'nix', 'shell', '--inputs-from', '../mcu-firmware', 'nixpkgs#uv',
-      '--command', 'uv', 'run', '--no-project', 'scripts/defaults.py')
+    const output = run(
+      '.',
+      'nix',
+      'shell',
+      '--inputs-from',
+      '../mcu-firmware',
+      'nixpkgs#uv',
+      '--command',
+      'uv',
+      'run',
+      '--no-project',
+      'scripts/defaults.py',
+    )
     const defaults = JSON.parse(output.toString())
     add('src/factory.json', Buffer.from(JSON.stringify(defaults, null, 2) + '\n'))
   } else {
-    execFileSync('nix', ['develop', '--command', 'make', 'controller-wasm'], { cwd, stdio: 'inherit' })
+    execFileSync('nix', ['develop', '--command', 'make', 'controller-wasm'], {
+      cwd,
+      stdio: 'inherit',
+    })
     importController(cwd + '/build/controller.wasm', pin.revision)
   }
 }
@@ -96,4 +121,5 @@ if (updating || prebuilt) {
     writeFileSync(file, bytes)
   }
 }
+if (pins.app.files['vendor/cockpit.tgz']) prepareCockpit()
 console.log(updating || prebuilt ? 'Updated Manafish snapshots.' : 'Verified Manafish snapshots.')
