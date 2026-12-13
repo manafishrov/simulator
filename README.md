@@ -38,7 +38,8 @@ A depth target below the bottom cannot move the hull through the seabed.
 
 Follow the debris, shoals and mooring lines. Frame part of a wreck or structure
 within 9.5 m of the camera to log it. Wildlife passes return on a loop.
-Get within 8 m of a large animal or 4 m of a turtle to record a sighting.
+Frame a large animal within 8 m or a turtle within 4 m. The first sighting of
+each featured species earns a wildlife achievement and counts toward the overall total.
 Hidden chambers unlock as you enter them. **Achievements** lists only your finds,
 with links to the real places that inspired them. There is no site map.
 If browser storage is blocked, changes last for the current session.

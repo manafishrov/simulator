@@ -7,7 +7,7 @@ import { references } from './atlas'
 import { createJournal } from './journal'
 import { createLog, loadFinds, placeLink, total } from './discoveries'
 import { createTrails } from './trails'
-import { createWildlife } from './wildlife'
+import { createWildlife, speciesIds } from './wildlife'
 import { createWrecks } from './wrecks'
 import { createHud } from './hud'
 import { addJellies } from './jellies'
@@ -74,7 +74,8 @@ function start() {
       music.chime(count, total)
       const toast = notify(references[id][0] + ' · ' + count + ' / ' + total)
       toast.classList.add('achievement')
-      toast.insertAdjacentHTML('afterbegin', '<small>Achievement unlocked</small>')
+      const label = speciesIds.some((species) => species === id) ? 'Wildlife achievement unlocked' : 'Achievement unlocked'
+      toast.insertAdjacentHTML('afterbegin', `<small>${label}</small>`)
       toast.insertAdjacentHTML('beforeend', '<br>' + placeLink(id))
       journal.refresh()
     },

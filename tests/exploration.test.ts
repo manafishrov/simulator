@@ -268,7 +268,15 @@ test('wildlife has to be visible, close and in front of the camera, and only cou
   const life = createWildlife(new Scene(), () => new MeshBasicMaterial())
   const camera = new PerspectiveCamera(71, 4 / 3)
   const logged: string[] = []
-  const observe = createLog(models, (id) => logged.push(id))
+  let saved = '["kraft"]'
+  const storage = {
+    getItem: () => saved,
+    setItem: (_key: string, value: string) => { saved = value },
+  }
+  const observe = createLog(models, (id, count) => {
+    logged.push(id)
+    assert.equal(count, 1 + logged.length)
+  }, loadFinds(storage), storage)
   for (const id of speciesIds) {
     const animal = life.animals.find((a) => a.id === id)!
     life.update(0, new Vector3(animal.x, animal.y, animal.z))
@@ -286,6 +294,9 @@ test('wildlife has to be visible, close and in front of the camera, and only cou
     observe(camera, [animal])
     assert.equal(logged.filter((s) => s === id).length, 1, id)
   }
+  assert.deepEqual(loadFinds(storage), new Set(['kraft', ...speciesIds]))
+  const restored = createLog(models, () => assert.fail('duplicate achievement after reload'), loadFinds(storage), storage)
+  restored(camera, life.animals)
   const hidden = createLog(models, (id) => assert.notEqual(id, 'shark'))
   const shark = life.animals[0]
   shark.mesh.visible = true

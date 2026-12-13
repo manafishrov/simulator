@@ -80,8 +80,11 @@ function layout() {
       'journal',
       'Achievements',
       `
-      <strong>Survey log &nbsp; <output></output></strong>
-      <p>Follow debris and mooring lines. Bring a wreck or animal into view at close range, or explore a hidden chamber.</p>
+      <div class="journal-counts">
+        <strong>Total <output id="journal-total"></output></strong>
+        <strong>Wildlife <output id="journal-wildlife"></output></strong>
+      </div>
+      <p>Follow debris and mooring lines to wrecks and hidden chambers. Frame an animal up close to earn an achievement for the first sighting of its species.</p>
       <ul></ul>`,
     )}
     ${sheet(

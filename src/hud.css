@@ -237,6 +237,7 @@
 #hud #journal::backdrop { background: #00111da6; }
 
 #hud #journal { width: min(520px, 100vw - 24px); }
+#journal .journal-counts { display: flex; flex-wrap: wrap; gap: 4px 20px; }
 #hud #journal p { font-size: 13px; margin: 5px 0 8px; }
 #journal ul { list-style: none; margin: 12px 0 0; padding: 0; max-height: min(52vh, 445px); overflow: auto; }
 #journal li { display: flex; gap: 10px; padding: 12px 5px 12px 0; border-top: 1px solid #97cedc2e; color: #b7d0d9; }
