@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BoxGeometry, DoubleSide, Euler, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Vector3 } from 'three'
 import { collideHeadland } from '../src/contacts.ts'
-import { randomDrop } from '../src/drop.ts'
+import { randomDrop, revisitDrop } from '../src/drop.ts'
+import { createDestinations } from '../src/destinations.ts'
 import { references } from '../src/atlas.ts'
 import { caveIds, createLog, landmarks, loadFinds, targets, total } from '../src/discoveries.ts'
 import { Simulation } from '../src/physics.ts'
@@ -261,6 +262,50 @@ test('drops cover open water across the survey, clear of the cave, rocks and rew
     observe(camera, [], scenery)
   }
   assert(cells.size > 150)
+})
+
+test('every logged find has a clear surface approach and a clear tether at handover', () => {
+  const { sim } = dive()
+  const scene = new Scene(),
+    m = new MeshBasicMaterial()
+  createDestinations(scene, sim.wrecks, m, m, m, m, m)
+  const { animals } = createWildlife(scene, () => m)
+  const sightings = new Map()
+  const point = new Vector3()
+  for (const target of targets) {
+    const { id } = target
+    assert.equal(revisitDrop(id, new Set(), sightings, animals, sim.wrecks), undefined)
+    const drop = revisitDrop(id, new Set([id]), sightings, animals, sim.wrecks)
+    assert(drop, id)
+    const { x, z } = drop
+    if ('x' in target) {
+      const offset = Math.hypot(target.x - x, target.z - z)
+      assert(offset <= (caveIds.has(id) ? 25 : 16), id)
+      if (['titanic', 'blucher', 'oriskany', 'kystbas', 'sunderland', 'ice'].includes(id))
+        assert.equal(offset, 0, id)
+    }
+    assert(floorAt(x, z) < -6.3, id)
+    sim.reset(0, x, z, true)
+    assert.deepEqual(sim.tether.at(-1)!.toArray(), [x, 0, z], id)
+    assert(!sim.wrecks.crosses(point.set(x, 1.5, z), sim.position), id)
+    for (const node of sim.tether) {
+      point.copy(node)
+      collideHeadland(point, 0.006)
+      sim.wrecks.collide(point, 0.006)
+      assert(point.distanceTo(node) < 0.001, id)
+    }
+    const start = sim.position.clone()
+    sim.step(1 / 120, [])
+    assert(sim.position.distanceTo(start) < 0.001, id)
+  }
+  assert.equal(sightings.size, 0)
+  const pin = { x: -60, y: -8, z: -282 }
+  sightings.set('orca', pin)
+  assert.equal(revisitDrop('orca', new Set(), sightings, animals, sim.wrecks), undefined)
+  assert.deepEqual(revisitDrop('orca', new Set(['orca']), sightings, animals, sim.wrecks), {
+    x: pin.x,
+    z: pin.z,
+  })
 })
 
 test('the open-water sites are spread out independently of the launch', () => {

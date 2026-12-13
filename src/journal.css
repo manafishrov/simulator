@@ -1,6 +1,5 @@
 #hud #journal[open] {
   --log-rule: #97cedc33;
-  --log-accent: #7decda;
   --log-amber: #ffc16c;
   display: flex;
   flex-direction: column;
@@ -58,33 +57,34 @@
 #journal li.enlarged { flex-direction: column; }
 #hud #journal .enlarged .log-photo { width: min(100%,480px); cursor: zoom-out; }
 #journal .log-download { display: none; }
-#journal .enlarged .log-download { display: inline-flex; gap: 5px; margin-left: 16px; align-items: center; }
+#journal .enlarged .log-download { display: inline-flex; gap: 5px; align-items: center; }
 #journal .log-download svg { width: 15px; height: 15px; }
-#hud #journal .log-start, #hud #journal button[data-mission] {
-  align-self: center;
-  border: 1px solid #7decda85;
-  padding-inline: 12px;
-  min-height: 36px;
-  color: var(--log-accent);
+#journal .log-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+#hud dialog button.revisit {
+  flex: none;
+  white-space: nowrap;
+  border: 1px solid #ffc16c70;
+  background: #ffc16c12;
+  padding-inline: 10px;
+  height: 36px;
+  font-size: 13px;
+  color: var(--instrument-engaged);
   font-weight: 600;
 }
-#journal #log-expeditions li { justify-content: space-between; }
-#hud #journal li.log-running button { color: #fff; border-color: var(--log-rule); }
-#journal .log-earned { display: inline-flex; align-items: center; gap: 3px; color: var(--log-accent); margin-left: 8px; font-size: 12px; }
-#journal .log-earned svg { width: 14px; height: 14px; }
-#journal li.log-earned { display: flex; margin: 0; }
-#journal #log-records li > svg { flex: 0 0 22px; width: 22px; height: 22px; color: #6c8792; }
-#journal #log-records li.log-earned > svg { color: var(--log-accent); }
+#hud dialog button.revisit:hover { background: #ffc16c24; }
+#hud dialog button.revisit[hidden] { display: none; }
+#hud dialog button.revisit svg { width: 16px; height: 16px; }
+body:has(#deploy:disabled) #hud dialog button.revisit { visibility: hidden; }
 #hud #journal dl div { height: auto; min-height: 34px; gap: 12px; border-color: var(--log-rule); }
 #journal dl dt { color: var(--scene-muted); }
 #journal dl dd { margin: 0; font-weight: 600; text-align: right; }
 #journal h3 { margin: 24px 0 0; font-size: 15px; font-weight: 600; }
-#journal h3 output { margin-left: 5px; }
+#journal h3:first-child { margin-top: 0; }
 @media (max-width: 480px) {
   #journal .log-body li { gap: 10px; }
   #journal .log-body .logged:not(.enlarged) { display: flow-root; }
   #hud #journal .logged:not(.enlarged) .log-photo { float: right; width: 39%; margin: 0 0 8px 10px; }
-  #journal .log-body a { display: inline-block; }
+  #journal .log-actions { clear: both; }
   #journal .logged:not(.enlarged) .log-download { display: none; }
   #hud #journal nav button { font-size: 13px; }
 }

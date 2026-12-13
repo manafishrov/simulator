@@ -1,5 +1,6 @@
 import type { Discovery } from './atlas.ts'
-import type { Sight } from './training.ts'
+
+export type Sight = { id: Discovery; distance: number; offset: number }
 
 type Photograph = { id: Discovery; rating: number; depth: number; blob: Blob }
 type Preview = { rating: number; depth: number; url: string }

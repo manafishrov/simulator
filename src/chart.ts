@@ -39,7 +39,12 @@ function soundings(ctx: CanvasRenderingContext2D, path: Path2D, scale: number, l
   ctx.drawImage(image, 0, 0, image.width * step, image.height * step)
 }
 
-export function createChart(sim: Simulation, found: Set<Discovery>, sightings: Map<Species, Location>) {
+export function createChart(
+  sim: Simulation,
+  found: Set<Discovery>,
+  sightings: Map<Species, Location>,
+  revisit: (id: Discovery) => void,
+) {
   const track = new DiveTrack()
   const dialog = document.querySelector<HTMLDialogElement>('#chart')!
   const canvas = dialog.querySelector('canvas')!
@@ -49,6 +54,10 @@ export function createChart(sim: Simulation, found: Set<Discovery>, sightings: M
   const lineKey = dialog.querySelector<HTMLElement>('#line-key')!
   const empty = dialog.querySelector<HTMLElement>('.chart-empty')!
   const button = (id: string) => dialog.querySelector<HTMLButtonElement>('#' + id)!
+  const revisitButton = button('chart-revisit')
+  revisitButton.onclick = () => {
+    if (selected()) revisit(select.value as Discovery)
+  }
   let pins = new Map<Discovery, Location>()
   let scale = 1,
     cx = 0,
@@ -150,6 +159,7 @@ export function createChart(sim: Simulation, found: Set<Discovery>, sightings: M
       ctx.restore()
     }
     const pin = selected()
+    revisitButton.hidden = !pin
     if (pin && X(pin) >= 0 && X(pin) <= w && Y(pin) >= 0 && Y(pin) <= h) {
       const name = references[select.value as Discovery][0]
       const width = ctx.measureText(name).width + 20

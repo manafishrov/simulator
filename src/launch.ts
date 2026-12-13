@@ -176,6 +176,7 @@ export function createLaunch(
   title.append(document.getElementById('extras')!)
   document.body.append(still)
   let origin = randomDrop()
+  let overhead = false
   // The launch rig can be redrawn after a model edit without touching a
   // paused vehicle, controller or cable.
   const rig = {
@@ -241,22 +242,23 @@ export function createLaunch(
     title.hidden = true
     hud.removeAttribute('data-menu')
     spray(-1)
-    sim.reset(waterTime, origin.x, origin.z)
+    sim.reset(waterTime, origin.x, origin.z, overhead)
   }
-  function start() {
+  function start(point?: { x: number; z: number }) {
     if (deploy.disabled || rolling) return
     if (controls.paused) {
       lost = undefined
       controls.finishRecording()
       controls.togglePause()
       menu(false)
-      origin = randomDrop()
-    }
+      origin = point ?? randomDrop()
+    } else if (point) origin = point
+    overhead = !!point
     rolling = true
     title.classList.add('rolling')
     title.inert = true
   }
-  deploy.onclick = start
+  deploy.onclick = () => start()
   window.addEventListener(
     'keydown',
     (event) => {
@@ -343,15 +345,22 @@ export function createLaunch(
       const t = i / (rig.tether.length - 1)
       rig.tether[i].copy(attachment)
       rig.tether[i].y += (3 + depth) * t
-      rig.tether[i].x += t * t * (-1.1 - 2 * turn) + 0.055 * t * sway
-      rig.tether[i].z += t * (0.16 + 2.7 * turn)
+      if (overhead) rig.tether[i].x -= 0.23 * Math.sin(t * Math.PI)
+      else {
+        rig.tether[i].x += t * t * (-1.1 - 2 * turn) + 0.055 * t * sway
+        rig.tether[i].z += t * (0.16 + 2.7 * turn)
+      }
     }
     spray(age, height, x, z)
 
     // Pass to starboard of the tether, look down into the housing, then
     // travel along its centreline for the last few centimetres.
     const angle = 0.7 + 0.09 * sway + 2.14 * turn
-    const radius = (0.76 + 0.62 * pan - 0.69 * turn) * Math.max(1, 0.71 / aspect)
+    // A portrait screen normally moves the tracking camera farther out.
+    // Bring it in before the vehicle passes through a narrow roof opening.
+    const framing = Math.max(1, 0.71 / aspect)
+    const scale = overhead ? T.MathUtils.lerp(framing, 1, smooth(age, 0.1, 0.95)) : framing
+    const radius = (0.76 + 0.62 * pan - 0.69 * turn) * scale
     const delay = smooth(age, -0.26, 0.24) * (1 - smooth(age, 0.24, 0.92))
     camera.position.set(
       x + Math.sin(angle) * radius,
@@ -390,6 +399,7 @@ export function createLaunch(
   }
   return {
     rig,
+    start,
     endDive,
     splashFrame: () => shotAt(impact + .44, () => innerWidth / innerHeight),
     update,

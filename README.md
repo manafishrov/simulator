@@ -2,9 +2,8 @@
 
 Pilot the eight-thruster Manafish on one continuous fictional seabed.
 A surface tender follows the ROV so you can visit every site in a single dive.
-The dive log covers 54 discoveries, including 15 animal species. Four optional
-expeditions and five pilot achievements give you a reason to practise holding
-station, surveying wrecks and recovering the vehicle.
+The dive log covers 54 discoveries, including 15 animal species.
+Return to any logged find to practise piloting or take a closer look.
 The simulator runs locally with WebGL 2 and WebAssembly. It has no connection to an ROV or the
 desktop app.
 
@@ -27,7 +26,7 @@ The scripted drop follows the vehicle through the surface, passes through a cuta
 electronics housing and lines up with the camera port. Control passes to you at 6 m
 with both holds off. The launch always plays through. Press **Esc** or tap pause to return to the launch screen.
 **Resume dive** keeps the vehicle and cable where you left them. **New dive**
-plays the drop again. Each launch samples a fresh open-water position across the survey.
+plays the drop again. By default, each dive starts at a random open-water position.
 The wrecks, caves and animal routes stay in place between dives.
 The browser saves the pilot profile and discoveries locally. Each new dive
 starts with a fresh vehicle state, cable and launch point.
@@ -98,26 +97,34 @@ was added, the next sighting supplies the pin. Each new dive clears the
 route and launch point while keeping the discoveries.
 If browser storage is blocked, changes last for the current session.
 
+### Revisiting a find
+
+Choose **New dive here** under **Dive log → Finds** or select a pin on the
+**Dive map** and use the same button. This ends any paused dive and starts
+the full surface launch with a fresh battery. The tender drops the ROV above
+the find, in nearby clear water or through a connected cave opening.
+Wildlife visits use your first sighting. Animals keep moving, so you may
+have to wait for another pass. Older logs without a sighting position use
+a point on the animal’s route. The choice applies to one dive only.
+
+**Dive log → Stats** shows time, distance and maximum depth for the current
+dive, along with your overall dive count, distance, greatest depth, longest
+dive and discovery counts. The log keeps the best view of each find in this
+browser’s IndexedDB. Select a photo to enlarge or download it. The manual
+shutter still saves the full feed.
+
 ### Wreck inspection
 
-Open **Dive log → Expeditions** and select **Interior inspection**. Pause to
-check the bearing to a nearby structure. Approach a clear window or door
-level and slow. Look back at the opening before turning into a side passage.
+Approach a clear window or door level and slow. Look back at the opening
+before turning into a side passage.
 Close to a silty deck, hard thrust can obscure the view. Ease off and let
 the current carry the sediment away.
 
-Stop inside, take a photo with **P** at 0.2 m/s or less and retrace your
-approach. Move at least 1 m from the photo position and clear the tether
-to finish. If you emerge through a different window, the line can remain
+Stop inside, take a photo with **P** and retrace your approach.
+If you emerge through a different window, the line can remain
 threaded through both frames. Open **Esc → Dive map → Centre on ROV** to
 see the routed section in yellow. The dots show bends as viewed from above.
 **Settings → General** also shows how much line is under cover.
-
-The other expeditions cover an aircraft search and recovery to the surface,
-a two-station hull survey and a wildlife census. **Records** tracks your
-dives, distance, depth and piloting achievements. The log keeps a preview
-of the best view of each find in this browser’s IndexedDB. Select a photo
-to enlarge or download it. The manual shutter still saves the full feed.
 
 ### Camera and controls
 

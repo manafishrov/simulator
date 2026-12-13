@@ -4,15 +4,14 @@ import { conditions, waveScale } from './waves'
 import { createSilt } from './silt'
 import { createSurveys } from './surveys'
 import { createDestinations } from './destinations'
-import { insideCabin } from './destinationSites'
-import { insideWreck } from './interiors'
+import { revisitDrop } from './drop'
 import { loadProfile } from './profile'
 import { createFeeding } from './feeding'
 import { createDetector } from './detection'
 import * as THREE from 'three'
 import { cameraFrame, createCamera } from './camera'
 import { createCapture } from './capture'
-import { references } from './atlas'
+import { references, type Discovery } from './atlas'
 import { createJournal } from './journal'
 import { createClue } from './clues'
 import { createChart } from './chart'
@@ -109,9 +108,15 @@ function start() {
   const feeding = createFeeding(ocean.submerged, wildlife.animals, ocean.sprats.shape, ocean.sprats.material)
   const detect = createDetector([...ocean.schools, ...feeding.schools], hud.profile, masks)
   const found = loadFinds()
-  const journal = createJournal(found, sim, canvas, notify)
   const sightings = loadSightings(found)
-  const chart = createChart(sim, found, sightings)
+  const journal = createJournal(found, sim, canvas, revisit)
+  const chart = createChart(sim, found, sightings, revisit)
+  function revisit(id: Discovery) {
+    const point = revisitDrop(id, found, sightings, wildlife.animals, sim.wrecks)
+    if (!point) return
+    document.querySelector<HTMLDialogElement>('#journal[open], #chart[open]')?.close()
+    launch.start(point)
+  }
   document.getElementById('log')!.onclick = journal.show
   const observe = createLog(
     models,
@@ -468,7 +473,7 @@ function start() {
     view.update(sim, fit(1), cropFov && width < 1440)
     exterior?.instruments(sim, now)
     draw(view.camera, view.glass, sim.worldTime, true)
-    journal.frame(media.afterRender(), insideCabin(sim.position) ? 'rorbu' : insideWreck(sim.position))
+    journal.frame(media.afterRender())
     dirty = false
     requestAnimationFrame(frame)
   }

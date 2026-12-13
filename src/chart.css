@@ -37,12 +37,13 @@
 .chart-key span:first-child::before { height: 3px; width: 16px; vertical-align: 3px; background: #76f3dc; border-radius: 2px; }
 .chart-key #line-key::before { height: 3px; width: 16px; border-radius: 1px; vertical-align: 3px; background: #ffde47; }
 .chart-key span:last-child::before { background: #98c8ff; }
-#chart .chart-info { justify-content: space-between; margin-top: 14px; }
+#chart .chart-info { justify-content: space-between; flex-wrap: wrap; margin-top: 14px; }
 #hud #chart select { width: min(300px, 50%); min-width: 0; margin: 0; border-color: #a9eaff35; background: #0c2b39; padding: 8px; }
 #chart output { color: #d7f4f6; font-size: 13px; }
 @media (max-width: 540px) {
-  #chart .chart-info { flex-direction: column; gap: 10px; }
+  #chart .chart-info { gap: 10px; }
   #hud #chart select { width: 100%; }
+  #chart output { flex: 1; min-width: 96px; }
   #chart .chart-controls { gap: 3px; }
   #chart .chart-controls button { min-width: 36px; font-size: 12px; }
   #chart #route, #chart #all-finds { padding-inline: 6px; }

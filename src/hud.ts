@@ -1,6 +1,7 @@
 import { Telemetry } from './telemetry'
 import '@fontsource-variable/geist'
 import {
+  ArrowDownToLine,
   ArrowLeft,
   ArrowUp,
   Circle,
@@ -100,6 +101,7 @@ function layout() {
       <div class="chart-info">
         <select aria-label="Select a discovery"></select>
         <output></output>
+        <button type="button" id="chart-revisit" class="revisit" hidden>${icon(ArrowDownToLine)}New dive here</button>
       </div>`,
     )}
     ${sheet(

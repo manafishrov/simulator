@@ -81,13 +81,15 @@ class Cable {
   readonly pull = new Vector3()
   payout = 0
 
-  reset(start: Vector3) {
-    const anchor = this.anchor.set(start.x-5, 0, start.z+8)
+  reset(start: Vector3, overhead = false) {
+    // A revisit can descend through a small skylight. Keep the tender
+    // over the opening so the initial line cannot cut across the roof.
+    const anchor = overhead ? this.anchor.set(start.x, 0, start.z) : this.anchor.set(start.x-5, 0, start.z+8)
     const chord = this.delta.subVectors(anchor, start)
     const length = chord.length()
     const bow = this.water.set(-1, 0.3, 0).projectOnPlane(chord).normalize()
     // Equally spaced samples along a circular arc avoid a startup tension spike.
-    const halfAngle = 0.73
+    const halfAngle = overhead ? 0.16 : 0.73
     const radius = length / (2 * Math.sin(halfAngle))
     this.payout = 2 * radius * halfAngle
     this.pull.setScalar(0)
@@ -240,7 +242,7 @@ export class Simulation {
   private epoch = 0
   get worldTime() { return this.epoch + this.time }
 
-  reset(epoch = 0, x = 0, z = 0) {
+  reset(epoch = 0, x = 0, z = 0, overhead = false) {
     this.epoch = epoch
     this.time = 0
     this.depthHold = this.stabilized = false
@@ -252,7 +254,7 @@ export class Simulation {
     this.thrust.setScalar(0)
     this.torque.setScalar(0)
     this.thrusters.fill(0)
-    this.cable.reset(this.relative.addVectors(this.position, connector))
+    this.cable.reset(this.relative.addVectors(this.position, connector), overhead)
     flowAt(x, -6, z, this.worldTime, this.currentSpeed, this.current)
   }
 
