@@ -2,7 +2,7 @@
 
 Pilot the eight-thruster Manafish on one continuous fictional seabed.
 A surface tender follows the ROV so you can visit every site in a single dive.
-The 22 achievements cover wrecks, archaeology, underwater structures, wildlife and flooded caves.
+The 24 achievements cover wrecks, archaeology, underwater structures, wildlife and flooded caves.
 The simulator runs locally with WebGL 2 and WebAssembly. It has no connection to an ROV or the
 desktop app.
 
@@ -183,6 +183,9 @@ with the simulator. No map service or API key is needed during a dive.
   was sunk off Munkholmen near Trondheim in 1945. Its wings span 34.39 m.
   The real site is at 57–72 m. The simulated aircraft rests on a shelf
   about 68 m below the surface.
+- The [RMS Titanic](https://www.noaa.gov/rms-titanic) bow section and the
+  [USS Oriskany](https://floridapanhandledivetrail.com/Ships/Oriskany)
+  artificial reef are scaled to fit the survey and the ROV's depth range.
 - Great Lakes references from NOAA include [Ishpeming](https://thunderbay.noaa.gov/shipwrecks/ishpeming.html),
   [City of Alpena](https://thunderbay.noaa.gov/shipwrecks/city-of-alpena.html)
   and [Marine City](https://thunderbay.noaa.gov/shipwrecks/marine_city.html).

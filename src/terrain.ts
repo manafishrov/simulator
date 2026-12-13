@@ -91,6 +91,8 @@ const sites = [
   { id: 'curon', x: -6, z: 166, yaw: .33, list: 0, length: 10, beam: 10, range: 7 },
   { id: 'alvin', x: -224, z: 24, yaw: .57, list: 0, length: 7, beam: 4, range: 5 },
   { id: 'heracleion', x: -91, z: -127, yaw: .39, list: -.045, length: 8, beam: 11, range: 7 },
+  { id: 'titanic', x: 57, z: 192, yaw: .37, list: -.041, length: 46, beam: 10.4, range: 25 },
+  { id: 'oriskany', x: -185, z: -141, yaw: -.67, list: .035, length: 62, beam: 15.4, range: 33 },
 ] as const
 export const wrecks = sites.map(s => ({ ...s, name: references[s.id][0], y: bed(s.x,s.z) - .32 }))
 
@@ -135,6 +137,8 @@ export const surveyLines = [
   { top: [-217,-3,16], base: [-221,20] },
   { top: [81,-1.46,-95], base: [81,-95], height: 4.45 },
   { top: [69,-4,94], base: [70,99] },
+  { top: [44,-4,179], base: [45,177] },
+  { top: [-178,-3.8,-124], base: [-179,-126] },
 ] as const
 
 export function nearWreck(x: number, z: number) {

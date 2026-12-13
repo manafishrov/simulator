@@ -70,9 +70,13 @@ test('the camera logs each wreck only once when close and pointing at its surfac
     // Approach the 21 m tower horizontally at the level of the bell.
     const axis = site.id === 'curon' ? new Vector3(0, 0, 1) : new Vector3(0, 1, 0)
     if (site.id === 'curon') target.y += 14
+    // Measure from the deck for the large wrecks, well above their keels.
+    if (site.id === 'titanic') target.y += 4.9
+    if (site.id === 'oriskany') target.y += 5.75
     camera.position.copy(target).addScaledVector(axis, 16)
     camera.lookAt(target)
     observe(camera)
+    assert.equal(names.length, i, site.id + ' out of range')
     camera.position.addScaledVector(axis, -9)
     camera.rotateY(Math.PI)
     observe(camera)
@@ -256,7 +260,7 @@ test('drops cover open water across the survey, clear of the cave, rocks and rew
 
 test('the open-water sites are spread out independently of the launch', () => {
   const offshore = wrecks.filter((s) => !Number.isFinite(heightAt(crown, s.x, s.z)))
-  assert.equal(offshore.length, 12)
+  assert.equal(offshore.length, 14)
   for (const a of offshore)
     for (const b of offshore) {
       if (a !== b) assert(Math.hypot(a.x - b.x, a.z - b.z) > a.range + b.range + 6, a.id + ' and ' + b.id)

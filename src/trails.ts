@@ -137,6 +137,8 @@ export function createTrails(scene: T.Object3D, material: T.Material, contacts: 
     debris([[1,-21],[0,-25],[-2,-28]],false),
     debris([[-94,-44],[-82,-41],[-70,-26]],false),
     debris([[70,106],[59,115],[45,117]],true),
+    debris([[48,170],[44,178],[52,186]],false),
+    debris([[-164,-101],[-171,-113],[-179,-126]],false),
   ].map((yard) => {
     const mesh = new T.Mesh(yard.finish(contacts), material)
     mesh.geometry.computeBoundingSphere()
