@@ -92,7 +92,7 @@ for (const [name, fork] of Object.entries({
   })
 }
 
-test('every launch moves the hull and its own anchor, and a fresh dive starts in the channel', () => {
+test('each mooring positions the hull and its own anchor independently of other simulations', () => {
   const sim = new Simulation(), second = new Simulation()
   for (const origin of moorings) {
     const { x, z } = origin

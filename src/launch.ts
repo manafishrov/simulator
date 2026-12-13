@@ -117,14 +117,11 @@ export function createLaunch(scene: T.Scene, sim: Simulation, swell: T.Texture, 
           <path d="M12 3v17m-7-7 7 7 7-7"/>
         </svg>
       </button>
-      <select id="mooring" aria-label="Launch point">${moorings.map(m=>`<option>${m.name}</option>`).join('')}</select>
       </div>
     </div>`
   document.body.append(title)
   const deploy = title.querySelector<HTMLButtonElement>('#deploy')!
   const resume = title.querySelector<HTMLButtonElement>('#resume')!
-  const mooring = title.querySelector<HTMLSelectElement>('#mooring')!
-  mooring.selectedIndex = 0
   const still = document.createElement('canvas')
   still.id = 'postcard'
   title.append(document.getElementById('extras')!)
@@ -172,7 +169,7 @@ export function createLaunch(scene: T.Scene, sim: Simulation, swell: T.Texture, 
       controls.pilot = true
       menu(false)
     }
-    origin = moorings[mooring.selectedIndex]
+    origin = moorings[Math.floor(Math.random() * moorings.length)]
     rolling = true
     title.classList.add('rolling')
     title.inert = true

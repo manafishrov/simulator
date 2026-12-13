@@ -25,11 +25,12 @@ The scripted drop follows the vehicle through the surface and moves into its
 camera. Control passes to you at 6 m with both holds off. The launch always
 plays through. Press **Esc** or tap pause to return to the launch screen.
 **Resume dive** keeps the vehicle and cable where you left them. **New dive**
-plays the drop again at the selected mooring. A reload starts at Kelp channel.
+plays the drop again. Every launch picks one of the four moorings at random.
 The browser saves only the IDs of discoveries, never the launch point or dive.
 
-Press **U** to level the ROV and **O** to hold depth. Use **W** to follow
-the kelp channel north. You can still drift sideways in the current.
+Press **U** to level the ROV and **O** to hold depth. Pause and open
+**Achievements** to locate yourself on the chart. If you start in the kelp
+channel, use **W** to head north. You can still drift sideways in the current.
 The first wreck lies just beyond the kelp. Follow the slope northwest for
 the tug or continue north into deeper water to find the flying boat.
 Centre any wreck in the onboard camera from within 7 m to log it.

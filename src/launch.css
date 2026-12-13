@@ -96,7 +96,7 @@
 #launch #extras output { margin-left: 4px; font-variant-numeric: tabular-nums; color: #ffca83; }
 #launch #extras button:hover { color: #ffca83; }
 #launch.rolling #extras { pointer-events: none; opacity: 0; }
-#launch #mooring, #launch.paused #deploy, #launch #resume {
+#launch.paused #deploy, #launch #resume {
   font: inherit;
   padding: 0 17px;
   border-radius: 7px;
@@ -109,7 +109,7 @@
 }
 #launch #resume { background: #ffc16c; font-weight: 650; color: #101e28; }
 #launch #resume:hover { background: #ffda9f; }
-#launch #mooring:hover, #launch.paused #deploy:hover { border-color: white; }
+#launch.paused #deploy:hover { border-color: white; }
 #launch.paused #deploy svg { display: none; }
 #launch .titles { right: var(--gutter); }
 @media (max-width: 880px) {
@@ -120,8 +120,6 @@
 @media (max-width: 540px) {
   #launch .brand { font-size: 0; }
   #launch #extras { gap: 14px; }
-  #launch #mooring, #launch.paused #deploy, #launch #resume, #launch #deploy { padding: 0 12px; height: 44px; font-size: 14px; }
-  #launch #mooring { max-width: 46vw; }
+  #launch.paused #deploy, #launch #resume, #launch #deploy { padding: 0 12px; height: 44px; font-size: 14px; }
   #launch .launch-actions { gap: 8px; }
-  #launch.paused #mooring { order: 3; }
 }
