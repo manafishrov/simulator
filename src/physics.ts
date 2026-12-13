@@ -316,9 +316,12 @@ export class Simulation {
     relative.copy(up).applyQuaternion(this.inverse)
     moment.x += 1.7 * relative.z
     moment.z -= 1.7 * relative.x
-    moment.addScaledVector(this.torque, 16)
+    // Resist residual rotation as the motors reverse. Pair the low-speed
+    // drag with enough thrust moment to preserve manual turn-in. Use the
+    // same hull response in both modes, leaving the Pico gains untouched.
+    moment.addScaledVector(this.torque, 29)
     angularVelocity.addScaledVector(moment, dt)
-    angularVelocity.multiplyScalar(1 / (1 + dt * (2.6 + 1.25 * angularVelocity.length())))
+    angularVelocity.multiplyScalar(1 / (1 + dt * (10 + 1.25 * angularVelocity.length())))
     const rate = angularVelocity.length()
     if (rate > 0) {
       relative.copy(angularVelocity).divideScalar(rate)

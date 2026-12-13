@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { Line3, Vector3 } from 'three'
+import { Euler, Line3, Vector3 } from 'three'
 import { flowAt, maxLine, Simulation } from '../src/physics.ts'
 import { floorAt, rockRadius, rocks } from '../src/terrain.ts'
 
@@ -86,6 +86,29 @@ describe('vehicle dynamics', () => {
     near(sim.desiredRoll, -120)
     near(sim.desiredHeading, (locked + 120) % 360)
     near(sim.orientation.length(), 1, 5e-9)
+  })
+
+  test('stabilized turns settle after release without a second swing', () => {
+    for (const axis of [3, 4, 5]) {
+      const sim = stillWater()
+      sim.stabilized = true
+      const input = Array(6).fill(0)
+      input[axis] = 1
+      advance(sim, 0.5, input)
+      const target = [sim.desiredPitch, sim.desiredHeading, sim.desiredRoll][axis - 3]
+      near(target, 60)
+      // Measure the hull carrying the camera independently of the IMU display.
+      const attitude = new Euler(0, 0, 0, 'YXZ')
+      let peak = 0
+      for (let tick = 0; tick < 240; tick++) {
+        sim.step(1 / 120, [])
+        attitude.setFromQuaternion(sim.orientation)
+        const angle = [attitude.x, -attitude.y, -attitude.z][axis - 3] * 180 / Math.PI
+        peak = Math.max(peak, angle - target)
+        if (tick >= 96) assert(Math.abs(angle - target) < 3, 'still swinging on axis ' + axis)
+      }
+      assert(peak < (axis === 4 ? 3 : 1.5), 'overshoot on axis ' + axis + ' was ' + peak)
+    }
   })
 
   test('a strong cross-current cannot push the pilot camera inside a weathered reef face', () => {
