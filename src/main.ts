@@ -1,10 +1,12 @@
 import { loadProfile } from './profile'
+import { createFeeding } from './feeding'
 import { createDetector } from './detection'
 import * as THREE from 'three'
 import { cameraFrame, createCamera } from './camera'
 import { createCapture } from './capture'
 import { references } from './atlas'
 import { createJournal } from './journal'
+import { createClue } from './clues'
 import { createChart } from './chart'
 import { createLog, loadFinds, loadSightings, placeLink, total } from './discoveries'
 import { createTrails } from './trails'
@@ -51,7 +53,6 @@ function start() {
   const profile = loadProfile()
   const media = createCapture(canvas, notify, profile)
   const hud = createHud(sim, media, profile)
-  const detect = createDetector(ocean.schools, hud.profile)
   const fit = cameraFrame(canvas, document.querySelector('[data-camera-frame]')!)
   const music = createMusic()
   window.addEventListener('pointerdown', music.unlock)
@@ -75,6 +76,8 @@ function start() {
     if (mesh.geometry.boundingBox!.max.y > 0) scene.add(mesh)
   }
   const wildlife = createWildlife(ocean.submerged, id => wetMaterial(ocean.uniforms, id))
+  const feeding = createFeeding(ocean.submerged, wildlife.animals, ocean.sprats.shape, ocean.sprats.material)
+  const detect = createDetector([...ocean.schools, ...feeding.schools], hud.profile)
   const found = loadFinds()
   const journal = createJournal(found)
   const sightings = loadSightings(found)
@@ -95,7 +98,8 @@ function start() {
     undefined,
     sightings,
   )
-  const launch = createLaunch(scene, sim, ocean.uniforms.swell.value, music.plunge, hud)
+  const clue = createClue(found, wildlife.animals)
+  const launch = createLaunch(scene, sim, ocean.uniforms.swell.value, music.plunge, hud, clue)
   let exterior: Awaited<ReturnType<typeof import('./vehicle').loadVehicle>> | undefined
   let dirty = true
   async function loadExterior() {
@@ -213,7 +217,9 @@ function start() {
     lamp.position.set(0, 0, -0.18).applyQuaternion(vehicle.orientation).add(vehicle.position)
     lamp.target.position.set(0, -0.26, -1.18).applyQuaternion(vehicle.orientation).add(vehicle.position)
     ocean.update(time, camera, sim.currentSpeed)
-    proximity = wildlife.update(launch.active ? launch.diveTime : sim.time, camera.position)
+    const diveTime = launch.active ? launch.diveTime : sim.time
+    proximity = wildlife.update(diveTime, camera.position)
+    feeding.update(diveTime, camera.position)
     for (const mesh of scenery)
       mesh.visible = mesh.geometry.boundingSphere!.distanceToPoint(camera.position) < (mesh.parent === scene && camera.position.y > -2.6 ? 95 : 30)
     if (onboard && !launch.active && sim.time >= nextSurvey) {

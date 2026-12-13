@@ -1460,7 +1460,7 @@ function sprats(scene: T.Group, uniforms: WaterUniforms) {
     })
     school.instanceMatrix.needsUpdate = true
   }
-  return {schools,update}
+  return { schools, update, shape, material: school.material }
 }
 
 // Recycle the waterborne particles in a camera-centred volume. Advect them in
@@ -1593,5 +1593,5 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
     motes.addScaledVector(flow, dt)
     motes.y -= .014 * dt
   }
-  return { uniforms, update, submerged, schools:[...school.schools,...residents.schools] }
+  return { uniforms, update, submerged, sprats: school, schools: [...school.schools, ...residents.schools] }
 }

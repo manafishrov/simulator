@@ -41,6 +41,8 @@ A depth target below the bottom cannot move the hull through the seabed.
 
 Follow the debris, shoals and mooring lines. Frame part of a wreck or structure
 within 9.5 m of the camera to log it. Wildlife passes return on a loop.
+Watch for tight balls of silver fish in open water. Hang back to see
+hunters cut through them, or drive through and watch the shoal part and regroup.
 Most species register within 8 m. Get within 5 m of a sixgill shark,
 4 m of a turtle or 3.2 m of a black seadevil. The first sighting of
 each of the twelve featured species earns a wildlife achievement and counts toward the overall total.
@@ -50,6 +52,11 @@ and anemones moving in the current. These small animals live across the
 survey. The log tracks reef visits and larger animals.
 **Achievements** lists only your finds,
 with links to the real places that inspired them.
+
+For a lead, pause and choose **Dive clue**. It gives a rough heading,
+distance, depth and something to look for. Pause again to refresh the
+directions. Once you log the find, the next clue points somewhere new.
+Hide the clue or start a new dive to clear it.
 
 Open **Dive map** from the pause menu to see your track, heading and the
 seabed around your route. Drag to pan, zoom with the buttons or mouse wheel,

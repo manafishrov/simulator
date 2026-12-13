@@ -123,3 +123,31 @@
   #launch.paused #deploy, #launch #resume, #launch #deploy { padding: 0 12px; height: 44px; font-size: 14px; }
   #launch .launch-actions { gap: 8px; }
 }
+
+#launch #hint {
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 9px;
+  text-shadow: 0 1px 5px #000;
+}
+#launch #hint svg { width: 20px; height: 20px; color: #ffc16c; }
+#launch #hint:hover { color: #ffda9f; }
+#launch #clue {
+  max-width: 30em;
+  font-size: clamp(16px, 2vw, 21px);
+  margin: 1em 0 1.35em;
+  text-shadow: 0 1px 8px #00111e;
+}
+#launch #clue strong {
+  font-size: clamp(22px, min(4.8vw, 7vh), 44px);
+  font-weight: 600;
+  letter-spacing: -.035em;
+  color: #ffca83;
+}
+#launch #clue p { margin: .4em 0 0; line-height: 1.4; text-wrap: pretty; }
+@media (max-width: 540px) {
+  #launch #hint { font-size: 14px; padding: 0 3px; gap: 5px; }
+}
+@media (max-height: 460px) {
+  #launch #clue { margin: .5em 0 .8em; max-width: 40em; }
+}

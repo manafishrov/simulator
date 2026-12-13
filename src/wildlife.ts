@@ -894,8 +894,11 @@ export type Species = keyof typeof species
 
 // An encounter can recur along several routes, but only the first sighting
 // of the species goes in the log.
-const routes: [Species, number, number, number, number, number, number, number, number][] = [
-  // species, centre, horizontal radii, angular speed, start phase, scale
+type Route = [
+  id: Species, x: number, y: number, z: number, rx: number, rz: number,
+  speed: number, phase: number, scale: number, feedingEnd?: 1 | -1,
+]
+const routes: Route[] = [
   ['shark', -8, -5.4, -201, 13, 9, 0.084, -0.18, 1.14],
   ['shark', -192, -13, 20, 11, 8, 0.091, 1.4, 0.89],
   ['manta', 17, -5.7, 164, 6, 8, 0.116, -0.91, 1],
@@ -947,12 +950,46 @@ const routes: [Species, number, number, number, number, number, number, number, 
   ['seadevil', -48, -68, 64, 1.8, 1.4, 0.071, 1.5, 0.95],
   ['squid', -185, -45, -141, 12, 9, 0.075, 0.33, 1.12],
   ['squid', 57, -66, 192, 14, 10, 0.064, -0.85, 1.08],
+
+  // Pelagic routes cross the open stretches between the shelf and the channels.
+  ['tuna', -216, -5.1, -91, 12, 14, 0.21, -1.3, 1.06, 1],
+  ['tuna', -216, -5.6, -91, 13, 14, 0.21, -1.67, 0.92],
+  ['manta', -70, -4.8, -212, 19, 13, 0.082, 1.7, 1.12],
+  ['dolphin', -90, -4.3, 81, 11, 8, 0.22, 1.68, 1.12, -1],
+  ['orca', -176, -6, -145, 16, 12, 0.143, 0.81, 2.42, 1],
+  ['orca', -176, -4.5, -145, 16, 11, 0.143, 0.33, 1.66],
+  ['hammerhead', -153, -5.1, 182, 11, 13, 0.119, -2.3, 1.08],
+  ['shark', -236, -5.1, -8, 14, 12, 0.071, -0.2, 0.94],
+  ['tuna', -65, -4.5, 193, 16, 11, 0.19, 1.5, 1.04, -1],
+  ['dolphin', 29, -5.1, -178, 19, 14, 0.153, 0.65, 1.02, -1],
+  ['dolphin', 29, -3.8, -178, 18, 14, 0.153, 0.43, 0.87],
+  ['sunfish', -172, -5.1, -83, 13, 10, 0.067, 2.2, 1.15],
+  ['shark', 8, -5.1, 209, 14, 11, 0.079, -1.5, 1.02],
+  ['dolphin', -46, -4.8, -3, 12, 14, 0.195, -2.1, 1.04, 1],
+  ['dolphin', -46, -4, -3, 12, 13, 0.195, -2.47, 0.77],
+  ['hammerhead', -123, -5.1, -48, 16, 8, 0.122, 1.3, 1.2, -1],
+  ['sunfish', -32, -5.1, 216, 11, 9, 0.074, -0.88, 0.96],
+  ['tuna', -55, -5.1, -105, 13, 12, 0.23, -0.5, 1.03, 1],
+  ['tuna', -55, -4.5, -105, 14, 12, 0.23, -0.78, 0.87],
+  ['manta', -209, -5.1, 83, 14, 15, 0.086, 1.62, 1.08],
+  ['shark', -135, -5.1, -156, 12, 14, 0.073, 0.76, 1.06],
+  ['tuna', 106, -5.1, 81, 19, 9, 0.176, 1.15, 1.11, -1],
+  ['manta', 64, -4.6, 62, 15, 11, 0.093, 0.57, 0.92],
+  ['dolphin', -120, -5.1, -197, 15, 15, 0.17, -0.17, 1.09, 1],
+  ['hammerhead', 72, -5.1, -156, 15, 9, 0.114, 2.81, 1.1],
+  ['dolphin', -199, -4.6, 130, 18, 10, 0.152, 0.9, 1, -1],
+  ['shark', 101, -5.1, -113, 14, 12, 0.077, -2.63, 0.88],
+  ['tuna', -93, -4.4, -158, 14, 13, 0.208, 1.93, 1.07, -1],
+  ['sunfish', -140, -5.1, 62, 16, 9, 0.076, -1.14, 0.85],
+  ['dolphin', -221, -5.1, -49, 12, 12, 0.21, -0.89, 1.02, 1],
+  ['hammerhead', 97, -5.1, 120, 17, 12, 0.114, 1.7, 1.09, 1],
+  ['dolphin', -83, -5.1, -27, 15, 10, 0.183, 0.41, 0.89, -1],
 ]
 
 export function createWildlife(scene: T.Object3D, material: (species: Species) => T.Material) {
   const shapes = new Map<Species, T.Mesh>()
   const glow = lureGlow()
-  const animals = routes.map(([id, x, y, z, rx, rz, speed, phase, scale]) => {
+  const animals = routes.map(([id, x, y, z, rx, rz, speed, phase, scale, feeding]) => {
     let template = shapes.get(id)
     if (!template) {
       const surface = species[id]().meshGeometry()
@@ -974,7 +1011,8 @@ export function createWildlife(scene: T.Object3D, material: (species: Species) =
     }
     const heave = lure ? 0.15 : id === 'dolphin' || id === 'orca' ? 0.98 : id === 'turtle' ? 0.26 : 0.6
     const frequency = lure ? 0.21 : id === 'oarfish' || id === 'sunfish' ? 0.18 : 0.33
-    return { id, mesh, x, y, z, rx, rz, speed, phase, heave, frequency, lure }
+    const bait = feeding && new T.Vector3(x, y, z + feeding * rz)
+    return { id, mesh, x, y, z, rx, rz, speed, phase, heave, frequency, lure, bait }
   })
   function update(t: number, eye: T.Vector3) {
     let proximity = 0

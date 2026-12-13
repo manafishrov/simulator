@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { createClue } from './clues'
 import { randomDrop } from './drop.ts'
 import type { createHud } from './hud'
 import { pilotFov, pilotPose } from './camera'
@@ -119,6 +120,7 @@ export function createLaunch(
   swell: T.Texture,
   onImpact: () => void,
   controls: ReturnType<typeof createHud>,
+  clue: ReturnType<typeof createClue>,
 ) {
   const hud = document.getElementById('hud')!
   const title = document.createElement('section')
@@ -128,6 +130,7 @@ export function createLaunch(
     <div class="titles">
       <div class="location"><span id="state">Open water</span></div>
       <h1>Manafish</h1>
+      <div id="clue" hidden aria-live="polite"><strong></strong><p></p></div>
       <div class="launch-actions">
       <button id="resume" hidden>Resume dive</button>
       <button id="deploy" disabled>Launch ROV
@@ -135,11 +138,30 @@ export function createLaunch(
           <path d="M12 3v17m-7-7 7 7 7-7"/>
         </svg>
       </button>
+      <button id="hint" hidden aria-controls="clue" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5z"/>
+        </svg><span>Dive clue</span>
+      </button>
       </div>
     </div>`
   document.body.append(title)
   const deploy = title.querySelector<HTMLButtonElement>('#deploy')!
   const resume = title.querySelector<HTMLButtonElement>('#resume')!
+  const hint = title.querySelector<HTMLButtonElement>('#hint')!
+  const panel = title.querySelector<HTMLElement>('#clue')!
+  function showClue(open: boolean) {
+    hint.setAttribute('aria-expanded', String(open))
+    hint.querySelector('span')!.textContent = open ? 'Hide clue' : 'Dive clue'
+    panel.hidden = !open
+    title.querySelector('h1')!.hidden = open
+    if (open) {
+      const { course, text } = clue.read(sim.position)
+      panel.querySelector('strong')!.textContent = course
+      panel.querySelector('p')!.textContent = text
+    } else clue.reset()
+  }
+  hint.onclick = () => showClue(!!panel.hidden)
   const still = document.createElement('canvas')
   still.id = 'postcard'
   title.append(document.getElementById('extras')!)
@@ -174,7 +196,8 @@ export function createLaunch(
     title.classList.toggle('paused', paused)
     title.querySelector('#state')!.textContent = paused ? 'Dive paused' : 'Open water'
     deploy.firstChild!.textContent = paused ? 'New dive' : 'Launch ROV'
-    resume.hidden = still.hidden = !paused
+    resume.hidden = still.hidden = hint.hidden = !paused
+    showClue(paused && !panel.hidden)
     spray(-1)
   }
   controls.onPause = (paused) => {
