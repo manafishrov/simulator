@@ -444,10 +444,12 @@ The simulation and controls are independent of the scene. The seafloor and rock
 positions live in `src/terrain.ts`, shared by contact detection and rendering.
 Water and marine life are in `src/ocean.ts`, `src/water.ts`, `src/reefLife.ts`,
 `src/seabedLife.ts`, `src/jellies.ts`, `src/wildlife.ts`, `src/grotto.ts`, `src/caverns.ts` and `src/caveLife.ts`.
-The launch is in `src/launch.ts`. The wrecks, underwater
+The launch camera is in `src/launch.ts` and its menu is in `src/home/LaunchMenu.tsx`.
+The wrecks, underwater
 structures and debris are in `src/wrecks.ts`, `src/sites.ts` and `src/trails.ts`.
-The survey log is in `src/discoveries.ts`. The dive map and its route samples are in
-`src/chart.ts` and `src/track.ts`.
+Discovery tracking is in `src/discoveries.ts`. The log and statistics are in
+`src/journal.tsx` and `src/stats.ts`. The map and its route samples are in
+`src/chart.tsx` and `src/track.ts`.
 
 ## License
 

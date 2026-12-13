@@ -16,6 +16,10 @@ export function importThemeSelection(appearance: Profile['appearance']) {
   applyImport?.(appearance)
 }
 
+function themeId(label: string) {
+  return BUILT_IN_THEMES.find((theme) => theme.label === label)?.id ?? 'manafish'
+}
+
 function mode(value: string): Theme {
   return value === 'light' || value === 'system' ? value : 'dark'
 }
@@ -30,7 +34,7 @@ export function mountTheme(profile: Profile, save: () => void) {
     const { theme, setTheme, resolvedTheme } = useTheme()
     applyImport = (value) => {
       setTheme(mode(value.mode))
-      selectTheme(value.theme.toLowerCase())
+      selectTheme(themeId(value.theme))
     }
     // Migrate single-palette profiles once. From then on the app stores a
     // palette for each mode and owns custom theme files independently.
@@ -39,7 +43,7 @@ export function mountTheme(profile: Profile, save: () => void) {
         !localStorage.getItem('manafish:theme-selection:v1') &&
         profile.appearance.theme !== 'Manafish'
       )
-        selectTheme(profile.appearance.theme.toLowerCase())
+        selectTheme(themeId(profile.appearance.theme))
     } catch {
       // An unavailable browser store still permits the standard theme.
     }

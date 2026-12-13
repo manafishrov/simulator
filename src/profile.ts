@@ -1,6 +1,7 @@
 import type { KeyboardKey } from '@/stores/configTypes'
 import { z } from 'zod'
 import * as sensor from '@/features/settings/forms/camera/constants'
+import { BUILT_IN_THEMES } from '@/features/theme/themes'
 import { isKeyboardKey } from '@/input/bindings'
 import {
   MODEL_PARTS,
@@ -14,7 +15,7 @@ import { isVirtualReading } from './overlay/readings'
 import { factoryTuning, tuningValues } from './tuning'
 import { balances, cameraDefaults, denoise, maxRate, widths, profiles, levels } from './video'
 
-export const themes = ['Manafish', 'Anemone', 'Grove', 'Ocean', 'Ember', 'Iris']
+const themes = BUILT_IN_THEMES.map((theme) => theme.label)
 export const storageKey = 'manafish.setup.v1'
 
 export function defaults(touch = false) {

@@ -4,10 +4,18 @@ import { unwrap } from 'solid-js/store'
 import { configStore, setConfigStore } from '@/stores/config'
 import { createTouchAxes } from '@/input/touch'
 import { pilotInputs } from '../src/virtual/inputs'
-import { controlDefaults } from '../src/input'
+import { controlDefaults, padDefaults } from '../src/input'
 
-test('opening a toolbar popover or pausing releases sticks and held keys', async () => {
-  setConfigStore({ ...unwrap(configStore), ...controlDefaults() })
+test('the pilot loop releases disconnected pads and clears held inputs in menus', async () => {
+  const pad = { id: 'Pilot pad', connected: false, axes: [0, -0.75, 0, 0], buttons: [] }
+  const getGamepads = Object.getOwnPropertyDescriptor(navigator, 'getGamepads')
+  Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] })
+  setConfigStore({
+    ...unwrap(configStore),
+    ...controlDefaults(),
+    selectedGamepadId: pad.id,
+    gamepad: { [pad.id]: padDefaults() },
+  })
   const focused = vi.spyOn(document, 'hasFocus').mockReturnValue(true)
   const root = document.createElement('div')
   root.innerHTML = '<div id="toolbar"><button aria-expanded="false"></button></div>'
@@ -23,6 +31,10 @@ test('opening a toolbar popover or pausing releases sticks and held keys', async
   })
   try {
     root.removeAttribute('data-menu')
+    await vi.waitFor(() => expect(inputs.axes()[0]).toBe(0))
+    pad.connected = true
+    await vi.waitFor(() => expect(inputs.axes()[0]).toBe(0.75))
+    pad.connected = false
     await vi.waitFor(() => expect(inputs.axes()[0]).toBe(0))
     const press = (code: string) => window.dispatchEvent(new KeyboardEvent('keydown', { code }))
     press('KeyW')
@@ -40,6 +52,8 @@ test('opening a toolbar popover or pausing releases sticks and held keys', async
     await vi.waitFor(() => expect(inputs.axes()).toHaveLength(0))
   } finally {
     inputs.stop()
+    if (getGamepads) Object.defineProperty(navigator, 'getGamepads', getGamepads)
+    else Reflect.deleteProperty(navigator, 'getGamepads')
     focused.mockRestore()
     root.remove()
   }

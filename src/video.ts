@@ -29,7 +29,6 @@ export function maxRate(width: number, crop: boolean) {
 export function bitrate(width: number, fps: number) {
   return computeAutomaticBitrateMbps(width, width * 0.75, fps) * BITRATE_BPS_PER_MBPS
 }
-const camera = { ...defaultRovConfig.camera }
 export function cameraDefaults() {
-  return { ...camera }
+  return { ...defaultRovConfig.camera }
 }
