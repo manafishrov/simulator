@@ -5,7 +5,6 @@ import { createSurface, daylight } from './surface'
 import { waveShader } from './waves'
 import { flowAt } from './physics'
 import type { Species } from './wildlife'
-import { moorings } from './atlas'
 import { floorAt, nearWreck, randomSequence, rockRadius, rocks, shelter, skylights, wrecks } from './terrain'
 
 // One tile supplies smooth swell, fine sediment and the focusing pattern of
@@ -256,6 +255,14 @@ export function wetMaterial(uniforms: WaterUniforms, kind: 'airframe' | 'wreck' 
         transformed.yz *= 1.+.074*sin(3.*clock+position.x)*smoothstep(.0,1.,-position.x);
       ` : ''}
       #include <project_vertex>
+      ${kind === 'fish' ? `
+        // The school parts around the camera. Move whole instances so
+        // a close pass cannot stretch the head away from the tail.
+        vec3 centre = (modelViewMatrix * instanceMatrix[3]).xyz;
+        float gap = length(centre);
+        mvPosition.xyz += centre * (1. - smoothstep(.25,2.3,gap)) / max(.01,gap);
+        gl_Position = projectionMatrix * mvPosition;
+      ` : ''}
       world = (vec4(mvPosition.xyz, 1.) * viewMatrix).xyz + cameraPosition;
     `)
     shader.fragmentShader = water + 'uniform sampler2D stone, grains;\nvarying vec3 world; varying vec2 localDetail; varying vec3 skinPoint;\n' + shader.fragmentShader
@@ -612,8 +619,8 @@ function rockLife(scene: T.Group, uniforms: WaterUniforms, boulder: T.BufferGeom
     stone.position.set(rock.x,rock.y,rock.z)
     stone.scale.set(rock.rx,rock.ry,rock.rz)
     stone.updateMatrixWorld()
-    if (rock.y > -3 || (Math.hypot(rock.x,rock.z)>128 && scatter()>.18 &&
-      !moorings.some(m=>Math.hypot(m.x-rock.x,m.z-rock.z)<35))) continue
+    if (rock.y > -3 || (rock.ry<5 && Math.hypot(rock.x,rock.z)>128 && scatter()>.18 &&
+      !wrecks.some(s=>Math.hypot(s.x-rock.x,s.z-rock.z)<30))) continue
     const side = Math.sign(-rock.x)
     for (let i = 0; i < 3; i++) {
       const across = .38 + random() * .41
@@ -652,8 +659,8 @@ function rockLife(scene: T.Group, uniforms: WaterUniforms, boulder: T.BufferGeom
   // Bright fans colonise the high-flow margins of the windows and the
   // exposed ledge beside the offshore summit. Keep their trunks in silt.
   for (const [x,z] of [[37,-9],[57,18],[85,12],[101,-12],[-36,197],[-219,21],[-173,-3],[-13,-200],
-    [-166,12],[-159,12],[-158,5],[-153,1],[-149,-3],[-157,-9],[-164,-6],[-10,-193],
-    [-7,-199],[-8,169],[-2,163],[2,159],[-18,-8],[-22,-15],[-27,-3],[-29,7]]) {
+    [-181,82],[-174,82],[-173,75],[-168,71],[88,-93],[76,-90],[-181,65],[-10,-193],
+    [-7,-199],[-8,169],[-2,163],[2,159],[-86,-126],[-90,-133],[-95,-121],[66,107],[-227,21],[-101,140],[-94,-45]]) {
     for (let i=0;i<7;i++) {
       const u=x+scatter()*3-1.5,v=z+scatter()*2-1
       placement.position.set(u,floorAt(u,v)-.05,v)
@@ -678,7 +685,7 @@ function kelp(scene: T.Group, uniforms: WaterUniforms) {
   const patches = new Map<number, Patch>()
   const leaf = new T.Color()
   function clump(x: number, y: number, z: number, size: number) {
-    if (nearWreck(x, z) || x > 16) return
+    if (nearWreck(x, z) || (x > 16 && z > -50 && z < 40)) return
     const tile = Math.floor(x / 9) * 100 + Math.floor(z / 9)
     let patch = patches.get(tile)
     if (!patch) {
@@ -740,17 +747,19 @@ function kelp(scene: T.Group, uniforms: WaterUniforms) {
   ]) {
     clump(x, floorAt(x, z) - .08, z, height)
   }
-  for (const m of moorings.slice(1)) {
-    for (let i=0;i<135;i++) {
-      const a=random()*6.28, radius=2+random()*31
-      const x=m.x+Math.sin(a)*radius, z=m.z+Math.cos(a)*radius, y=floorAt(x,z)
-      if (y > -20) clump(x,y-.12,z,.3+random()**3*3.6)
+  // Scattered kelp beds follow shallow bottom, independent of the drop.
+  for (let i=0;i<240;i++) {
+    const cx=random()*337-228, cz=random()*403-207
+    if (floorAt(cx,cz)<-19 || (cx>10 && cz>-50 && cz<40)) continue
+    for (let j=0;j<6;j++) {
+      const x=cx+random()*7-3.5,z=cz+random()*7-3.5
+      clump(x,floorAt(x,z)-.1,z,.43+random()**2*3.9)
     }
   }
-  for (const [x,z] of [[-166,14],[-160,14],[-159,10],[-154,4],[-151,1],[-160,-4],[-165,-8]]) {
+  for (const [x,z] of [[-181,84],[-175,84],[-174,80],[-169,74],[-166,71],[-175,66],[-180,62]]) {
     for (let i=0;i<15;i++) {
       const u=x+random()*2-1,v=z+random()*2-1
-      clump(u,floorAt(u,v)-.14,v,1.6+random()**2*6)
+      clump(u,floorAt(u,v)-.14,v,1.6+random()**2*4.4)
     }
   }
   // The shallow sill runs between the kelp channel and the western canyon.
@@ -830,14 +839,47 @@ function shoals(scene: T.Group, uniforms: WaterUniforms) {
     radius: i < 88 ? 6.6 + random() * 3.5 : 3.9 + 1.68 * random(),
     length: i < 88 ? .17 + .19 * random() : .25 + .18 * random(),
   }))
-  scene.add(fish)
-  return (time: number) => {
+  // Give open water its own wildlife, even far from a wreck. A fixed
+  // pool shares the animated instance buffer. Cell coordinates determine
+  // the school's home, so returning to an area brings back the same fish.
+  const groups = Array.from({length:25},()=>{
+    const group=fish.clone()
+    group.instanceMatrix=fish.instanceMatrix
+    scene.add(group)
+    return group
+  })
+  let lastX=Infinity, lastZ=Infinity
+  return (time: number, eye:T.Vector3) => {
+    const cx=Math.round(eye.x/19),cz=Math.round(eye.z/19)
+    if (cx!==lastX || cz!==lastZ) {
+      lastX=cx
+      lastZ=cz
+      let i=0
+      for (let x=cx-2;x<=cx+2;x++) for (let z=cz-2;z<=cz+2;z++) {
+        const group=groups[i++]
+        const rng=randomSequence(Math.imul(x,73856093)^Math.imul(z,19349663))
+        const u=x*19+8*rng()-4,v=z*19+8*rng()-4
+        const local=x===0 && z===0
+        const scale=local?1:.9+rng()*.36
+        const depth=Math.min(-floorAt(u,v)-1.6,4.3+rng()*3.9)
+        group.position.set(local?0:u,local?0:4.5*scale-depth,local?0:v)
+        group.rotation.y=local?0:rng()*6.28
+        group.scale.setScalar(scale)
+        group.count=local?fish.count:Math.floor(54+rng()*45)
+      }
+    }
+    for (const group of groups) {
+      const {x,z}=group.position
+      group.visible=eye.y>-24 && (eye.x-x)**2+(eye.z-z)**2<32**2 &&
+        !(x>10 && x<130 && z>-56 && z<46)
+    }
+    if (eye.y<=-24) return
     school.forEach((f, i) => {
       const a = f.phase + time * (i < 88 ? .053 : -.125)
       const x = f.radius * Math.sin(a), z = -f.radius * Math.cos(a)
       const y = f.y + .28 * Math.sin(2 * a + i + .58 * time)
       matrix.makeRotationY(-a + (i < 88 ? 0 : Math.PI) + .062 * Math.sin(time * 10 + i))
-      fish.setMatrixAt(i, matrix.scale(size.setScalar(f.length)).setPosition(x, y, z))
+      fish.setMatrixAt(i, matrix.scale(size.setScalar(f.length*1.32)).setPosition(x, y, z))
     })
     fish.instanceMatrix.needsUpdate = true
   }
@@ -882,10 +924,10 @@ function sprats(scene: T.Group, uniforms: WaterUniforms) {
   })
   const pose = new T.Object3D()
   scene.add(school)
-  const shoals = [[-7,-16,-190],[-11,-29,-191],[-5,-41,-195],[-9,-54,-188],[-8,-68,-193],[-10,-79,-195],[-12,-90,-198],[-211,-71,20],
+  const shoals = [[-7,-16,-190],[-11,-29,-191],[-5,-41,-195],[-9,-54,-188],[-8,-68,-193],[-10,-79,-195],[-12,-90,-198],[-211,-71,20],[-218,-18,16],[-221,-40,19],[-224,-88,26],[79,-10,-93],[-94,-10,-129],[73,-16,100],[-92,-5,143],[-175,-5,71],
     [-6,-57,-48],[-3,-23,-36],[-4,-41,-39],[-6,-8,-85],[-7,-11,-116],[-10,-10,-148],
     [-39,-4,-7],[-66,-5,-9],[-93,-4,-3],[-121,-5,-10],[0,-4,33],[4,-6,59],[-3,-7,86],[3,-9,114],[4,-12,142],
-    [41,-74,190],[-163,-7,10],[-172,-11,-19],[-8,-8,-192],[2,-8,165],[-36,-10,197],[-21,-8,-23],[-9,-10,-46],[38,-8,-6],[59,-9,19],[105,-8,-9]].map(([x,y,z]) => {
+    [41,-74,190],[-163,-7,10],[-172,-11,-19],[-8,-8,-192],[2,-8,165],[-36,-10,197],[-96,-10,-47],[-9,-10,-46],[38,-8,-6],[59,-9,19],[105,-8,-9]].map(([x,y,z]) => {
     const fish = school.clone()
     fish.instanceMatrix = school.instanceMatrix
     fish.position.set(x,y,z)
@@ -997,7 +1039,7 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
     // sky, cable and exterior in the title shot and skip the hidden reef.
     submerged.visible = camera.position.y < .8
     if (!submerged.visible) return
-    if (camera.position.lengthSq()<34**2) swim(time)
+    swim(time,camera.position)
     school.update(time, camera.position)
     const eye = camera.position
     uniforms.cave.value = T.MathUtils.smoothstep(eye.x,14,24) * (1-T.MathUtils.smoothstep(eye.x,118,125))

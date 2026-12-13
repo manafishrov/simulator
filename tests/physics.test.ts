@@ -139,20 +139,25 @@ describe('water and tether', () => {
     assert(moving.tension > still.tension)
   })
 
-  test('the top center fitting follows rotation, the far end stays pinned, and the reel stops the ROV', () => {
+  test('the tender follows a crossing longer than the reel without pulling the ROV to a stop', () => {
     const sim = stillWater()
-    const anchor = new Vector3(-5, 0, 8)
+    sim.reset(0, -17, -220)
+    const start = sim.position.clone()
+    const anchor = sim.tether.at(-1)!
     const initial = sim.payout
     sim.depthHold = sim.stabilized = true
-    advance(sim, 240, [1, -1])
+    sim.desiredDepth = 1
+    advance(sim, 12)
+    advance(sim, 360, [-1])
     const connector = new Vector3(0, 0.068, 0).applyQuaternion(sim.orientation).add(sim.position)
     assert(sim.tether[0].distanceTo(connector) < 1e-8)
-    assert(sim.tether.at(-1)?.equals(anchor))
-    assert(sim.payout > initial)
-    near(sim.payout, maxLine)
-    near(connector.distanceTo(anchor), maxLine)
-    assert(sim.tension > 10)
-    assert(sim.velocity.length() < 0.1)
+    assert(sim.position.distanceTo(start) > 2 * maxLine)
+    assert(anchor.z > 120)
+    assert.equal(anchor.y, 0)
+    assert(sim.payout > initial && sim.payout < 35)
+    assert(connector.distanceTo(anchor) < sim.payout)
+    assert(sim.tension <= 2.5 + 1e-6)
+    assert(sim.velocity.z > 0.9)
   })
 
   test('a cross-current does not spin the idle vehicle around an aft tow point', () => {

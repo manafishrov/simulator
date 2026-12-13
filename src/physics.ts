@@ -2,7 +2,7 @@ import { MathUtils, Quaternion, Vector3 } from 'three'
 import { Controller } from './controller.ts'
 import { surfaceAt } from './waves.ts'
 import { collideHeadland, nearbyRocks, WreckContacts } from './contacts.ts'
-import { floorAt, shelter } from './terrain.ts'
+import { floorAt, headland, shelter } from './terrain.ts'
 
 const { clamp, RAD2DEG } = MathUtils
 
@@ -66,7 +66,7 @@ function collide(p: Vector3, radius: number, wrecks: WreckContacts, velocity?: V
 
 const vectors = () => Array.from({ length: segments + 1 }, () => new Vector3())
 
-// A lightly buoyant line with a slow automatic take-up reel. Positions retain
+// A lightly buoyant line with a tension-controlled reel. Positions retain
 // their previous displacement (Verlet). The rope can pull but cannot push.
 class Cable {
   readonly anchor = new Vector3()
@@ -100,12 +100,27 @@ class Cable {
 
   step(dt: number, time: number, speed: number, hull: Vector3, attitude: Quaternion, inverse: Quaternion, wrecks: WreckContacts) {
     const { nodes, delta, previous, water, tangent, anchor } = this
+    // A surface tender holds station during local manoeuvres, then trails
+    // the pilot. Hold outside a cave so the line feeds through the entrance.
+    const dx = hull.x - anchor.x, dz = hull.z - anchor.z
+    const offset = Math.hypot(dx,dz)
+    const underRock = hull.y < -1 && hull.x >= headland.x && hull.x <= headland.x + headland.width &&
+      hull.z >= headland.z && hull.z <= headland.z + headland.depth
+    if (offset > 22 && !underRock) {
+      const follow = Math.min(3,(offset-22)*.55)*dt/offset
+      anchor.x += dx*follow
+      anchor.z += dz*follow
+      nodes[segments].copy(anchor)
+    }
     const distance = nodes[0].distanceTo(anchor)
-    // Account for turns around rock and wrecks. A loaded line must not
-    // reel back in just because the hull has turned toward the anchor.
-    const tensionRate = (this.pull.length() - 4) * .9
-    const demand = Math.max(distance + 1.05 - this.payout, tensionRate * dt)
-    this.payout = clamp(this.payout + clamp(demand, -.65*dt, 2*dt), 2, maxLine)
+    // Match open-water payout to the span plus slack. Chasing cable drag
+    // with more line creates a feedback loop on long transits. Give bends
+    // around the limestone room while the tender waits at the entrance.
+    const slack = underRock ? 4 + distance*.32 : 1.05
+    const tensionRate = (this.pull.length()-1.8)*.9
+    const demand = distance + slack - this.payout
+    const feed = Math.max(demand, Math.min(tensionRate*dt, demand + distance*.12 + 1))
+    this.payout = clamp(this.payout + clamp(feed, -.65*dt, 3*dt), 2, maxLine)
     const rest = this.payout / segments
     previous[0].copy(nodes[0])
     for (let i = 1; i < segments; i++) {
@@ -156,7 +171,8 @@ class Cable {
       }
     }
     // Constraint impulse at the fairlead. Assume 65 g/m including added water.
-    this.pull.multiplyScalar(0.065 * rest / (dt * dt))
+    // The tender's slip clutch absorbs short spikes from a snag or a turn.
+    this.pull.multiplyScalar(0.065 * rest / (dt * dt)).clampLength(0,2.5)
   }
 }
 

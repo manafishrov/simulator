@@ -1,14 +1,6 @@
 import depths from './depths.json' with { type: 'json' }
 
-// One continuous seabed, with overlapping tether coverage at each mooring.
-// The source tiles are compressed horizontally and vertically for ROV scale.
-export const moorings = [
-  { name: 'Kelp channel', x: 0, z: 0 },
-  { name: 'Western canyon', x: -163, z: 18 },
-  { name: 'Northern rift', x: -8, z: -183 },
-  { name: 'Southern peak', x: -3, z: 179 },
-]
-
+// Source tiles are compressed horizontally and vertically for ROV scale.
 function relief(grid: number[], u: number, v: number, scale: number) {
   const edge = Math.min(u,v,63-u,63-v)
   if (edge <= 0) return 0

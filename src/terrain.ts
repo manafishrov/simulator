@@ -1,7 +1,7 @@
-import { bathymetry, moorings, references } from './atlas.ts'
+import { bathymetry, references } from './atlas.ts'
 
 // Metres in the local dive site. The glacial shelf falls away north of the
-// launch point, with a deeper trough under the eastern headland.
+// kelp channel, with a deeper trough under the eastern headland.
 function smooth(t: number) {
   t = Math.max(0, Math.min(1, t))
   return t*t*(3 - 2*t)
@@ -16,7 +16,7 @@ function bed(x: number, z: number) {
     + .08 * Math.cos(x * 1.31 - z * .52) + .55 * Math.sin(z * .11 - x * .21)
   const shelfFloor = -8.55 - 8.6*shelf + (1.1 - 1.1*Math.exp(-bank*bank*.024))*(1-east)
     - east*(7 - 6*shelf + 2*Math.sin(x*.14) + 1.3*Math.cos(z*.22)) - 7*trench + sand - bathymetry(x,z)
-  // Drop-offs cut into the shelf near each mooring. Feather their walls
+  // Drop-offs cut into the shelf. Feather their walls
   // into the surveyed relief, leaving a broad bottom for station keeping.
   const basin = (cx:number,cz:number,rx:number,rz:number) =>
     smooth((1-((x-cx)/rx)**2-((z-cz)/rz)**2)*1.32)
@@ -27,20 +27,20 @@ function bed(x: number, z: number) {
 
 const sites = [
   { id: 'kystbas', x: 3.8, z: -16.4, yaw: -.86, list: -.13, length: 15.21, beam: 5.15, range: 10 },
-  { id: 'kraft', x: -25, z: -26, yaw: 1.1, list: .24, length: 14.27, beam: 3.95, range: 9 },
+  { id: 'kraft', x: -99, z: -49, yaw: 1.1, list: .24, length: 14.27, beam: 3.95, range: 9 },
   { id: 'sunderland', x: -6, z: -55, yaw: -.18, list: -.039, length: 26.01, beam: 34.39, range: 20 },
-  { id: 'kyrenia', x: -29, z: 17, yaw: .63, list: .04, length: 14, beam: 4.2, range: 9 },
+  { id: 'kyrenia', x: 73, z: 103, yaw: .63, list: .04, length: 14, beam: 4.2, range: 9 },
   { id: 'ishpeming', x: -173, z: -26, yaw: .41, list: -.03, length: 47.85, beam: 7.92, range: 26 },
   { id: 'alpena', x: -17, z: -208, yaw: 1.24, list: .13, length: 21.8, beam: 5.18, range: 13 },
-  { id: 'marine', x: 6, z: 152, yaw: -.88, list: -.04, length: 31, beam: 8.53, range: 18 },
+  { id: 'marine', x: -93, z: 146, yaw: -.88, list: -.04, length: 31, beam: 8.53, range: 18 },
   { id: 'uluburun', x: 40, z: -10, yaw: -.27, list: .02, length: 5, beam: 3.6, range: 3.5 },
   { id: 'whale', x: 84, z: 15, yaw: 1.36, list: -.06, length: 12, beam: 3, range: 7 },
   { id: 'vents', x: 63, z: -24, yaw: .12, list: 0, length: 5, beam: 4, range: 4 },
-  { id: 'locomotives', x: -163, z: 5, yaw: -.76, list: -.04, length: 8, beam: 7, range: 6 },
-  { id: 'aquarius', x: -147, z: -7, yaw: 1.12, list: 0, length: 14, beam: 7, range: 8 },
+  { id: 'locomotives', x: -178, z: 75, yaw: -.76, list: -.04, length: 8, beam: 7, range: 6 },
+  { id: 'aquarius', x: 81, z: -95, yaw: 1.12, list: 0, length: 14, beam: 7, range: 8 },
   { id: 'curon', x: -6, z: 166, yaw: .33, list: 0, length: 10, beam: 10, range: 7 },
-  { id: 'alvin', x: -12, z: -196, yaw: .57, list: 0, length: 7, beam: 4, range: 5 },
-  { id: 'heracleion', x: -23, z: -9, yaw: .39, list: -.045, length: 8, beam: 11, range: 7 },
+  { id: 'alvin', x: -224, z: 24, yaw: .57, list: 0, length: 7, beam: 4, range: 5 },
+  { id: 'heracleion', x: -91, z: -127, yaw: .39, list: -.045, length: 8, beam: 11, range: 7 },
 ] as const
 export const wrecks = sites.map(s => ({ ...s, name: references[s.id][0], y: bed(s.x,s.z) - .32 }))
 
@@ -58,6 +58,16 @@ export function floorAt(x: number, z: number) {
   }
   return y
 }
+
+// Research floats are visible from shallow water above the deeper sites.
+// Keep their locations independent of where a dive begins.
+export const surveyLines = [
+  { top: [-13,-3.3,-189], base: [-14,-199] },
+  { top: [-2,-7.8,-33], base: [-3,-40] },
+  { top: [-217,-3,16], base: [-221,20] },
+  { top: [81,-1.46,-95], base: [81,-95], height: 4.45 },
+  { top: [69,-4,94], base: [70,99] },
+] as const
 
 export function nearWreck(x: number, z: number) {
   return wrecks.some(s => (s.x - x)**2 + (s.z - z)**2 < s.range**2)
@@ -197,19 +207,33 @@ function makeReef() {
     const r = .45 + random()*1.8
     reef.push(outcrop(x,z,r,r*(.5+random()),r*1.3))
   }
-  // Broken ridges run across the outer surveys, leaving clear drop zones.
+  // Broken ridges run across the outer surveys.
   for (let i=0; i<1250; i++) {
     const x = random()*560-345, z = random()*694-347
     if (Math.hypot(x,z)<125 || nearWreck(x,z)) continue
-    if (moorings.some(m => Math.hypot(x-m.x,z-m.z)<10)) continue
     const r = .7+random()**2*4.3
     reef.push(outcrop(x,z,r,r*(.54+random()),r*(.6+random())))
   }
   // Reef walls at the canyon edge frame a clear approach to the rail wreck.
-  for (const [x,z,r,h] of [[-166.9,14,2.55,5.3],[-159,14.4,2.22,2.61],[-168,10,2.2,4.12],
-    [-155,5,2.19,3.75],[-151,1,1.91,2.5],[-1,171,1.7,5.4],[-10,156,2.6,6.1],
-    [-16,-7,1.6,2.2],[-20,-17,2.1,2.33],[-10,-190,1.7,2.2],[-7,-201,2.15,3.8]]) {
+  for (const [x,z,r,h] of [[-181.9,84,2.55,5.3],[-174,84.4,2.22,2.61],[-183,80,2.2,4.12],
+    [-170,75,2.19,3.75],[-166,71,1.91,2.5],[-1,171,1.7,5.4],[-10,156,2.6,6.1],
+    [-84,-125,1.6,2.2],[-88,-135,2.1,2.33],[-10,-190,1.7,2.2],[-7,-201,2.15,3.8]]) {
     reef.push(outcrop(x,z,r,h,1.13*r))
+  }
+  // Submerged ridges break up the long sandy stretches. Scale the tallest
+  // peaks to local depth, leaving at least three metres of water overhead.
+  for (let i=0;i<210;i++) {
+    const x=random()*338-229, z=random()*424-210
+    const depth=-floorAt(x,z)
+    if (depth<10 || depth>32 || (x>4 && z>-62 && z<52)) continue
+    if (wrecks.some(s=>Math.hypot(x-s.x,z-s.z)<s.range+12)) continue
+    const direction=random()*Math.PI*2
+    const height=(depth-3)*(.38+.62*random())
+    for(let j=-2;j<=2;j++) {
+      const u=x+j*2.8*Math.cos(direction)+random(),v=z+j*2.8*Math.sin(direction)+random()
+      const h=Math.min(height*(1-.27*Math.abs(j)), -floorAt(u,v)-3)
+      if (h>1) reef.push(outcrop(u,v,1.6+random()*2,h/1.14,1.7+random()*2))
+    }
   }
   return reef
 }

@@ -8,7 +8,6 @@ import { actions, directionVector, padDefaults, padValue } from '../src/input.ts
 import { defaultOverlay, fits } from '../src/overlay/layout.ts'
 import { Simulation } from '../src/physics.ts'
 import { defaults, parseProfile } from '../src/profile.ts'
-import { moorings } from '../src/atlas.ts'
 import { floorAt } from '../src/terrain.ts'
 
 test('the app channels combine calibrated gamepad, reassigned keys and touch', () => {
@@ -92,7 +91,7 @@ test('custom power and depth rate reach the compiled Pico and survive launch', (
 
 test('the tether pays out past 90 m and depth hold returns to 6 m in current', () => {
   const sim = new Simulation()
-  const { x, z } = moorings[2]
+  const x = -8, z = -183
   assert(floorAt(x, z) < -96)
   sim.reset(0, x, z)
   sim.stabilized = sim.depthHold = true
@@ -102,7 +101,9 @@ test('the tether pays out past 90 m and depth hold returns to 6 m in current', (
     assert(Math.abs(sim.depth - target) < 0.1)
     assert(Number.isFinite(sim.tension))
     assert(sim.payout >= target && sim.payout <= 190)
-    assert.deepEqual(sim.tether.at(-1)!.toArray(), [x - 5, 0, z + 8])
+    const tender = sim.tether.at(-1)!
+    assert.equal(tender.y, 0)
+    assert(Math.hypot(tender.x - sim.position.x, tender.z - sim.position.z) < 25)
   }
 })
 

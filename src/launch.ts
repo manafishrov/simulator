@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { moorings } from './atlas'
+import { randomDrop } from './drop.ts'
 import type { createHud } from './hud'
 import { pilotFov, pilotPose } from './camera'
 import { connector, type Simulation } from './physics'
@@ -144,7 +144,7 @@ export function createLaunch(
   still.id = 'postcard'
   title.append(document.getElementById('extras')!)
   document.body.append(still)
-  let origin = moorings[0]
+  let origin = { x: 0, z: 0 }
   // The launch rig can be redrawn after a model edit without touching a
   // paused vehicle, controller or cable.
   const rig = {
@@ -198,7 +198,7 @@ export function createLaunch(
       controls.togglePause()
       menu(false)
     }
-    origin = moorings[Math.floor(Math.random() * moorings.length)]
+    origin = randomDrop()
     rolling = true
     title.classList.add('rolling')
     title.inert = true

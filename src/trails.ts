@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type { WreckContacts } from './contacts.ts'
-import { floorAt, randomSequence } from './terrain.ts'
+import { floorAt, randomSequence, surveyLines } from './terrain.ts'
 import { Yard, type Point } from './yard.ts'
 
 const rope = 0xb0a67c,
@@ -122,66 +122,21 @@ function debris(path: number[][], stone: boolean) {
 
 export function createTrails(scene: T.Object3D, material: T.Material, contacts: WreckContacts) {
   return [
-    mooring([-4.4, -3.3, -188.9], [-9.3, floorAt(-9.3, -192), -192]),
-    mooring([-2, -7.8, -33], [-3, floorAt(-3, -40), -40]),
-    mooring([-147, -1.46, -7], [-147, -5.83, -7]),
+    ...surveyLines.map(line => {
+      const [x,z] = line.base
+      return mooring([...line.top], [x, floorAt(x,z) + ('height' in line ? line.height : 0), z])
+    }),
     village(),
-    debris(
-      [
-        [-161, 1],
-        [-166, -3],
-        [-169, -11],
-      ],
-      false,
-    ),
-    debris(
-      [
-        [-159, 5],
-        [-153, 1],
-        [-151, -4],
-      ],
-      false,
-    ),
-    debris(
-      [
-        [-16, -9],
-        [-23, -12],
-        [-26, -19],
-      ],
-      true,
-    ),
-    debris(
-      [
-        [-25, -5],
-        [-29, 2],
-        [-29, 12],
-      ],
-      true,
-    ),
-    debris(
-      [
-        [-3, 161],
-        [2, 158],
-        [4, 155],
-      ],
-      false,
-    ),
-    debris(
-      [
-        [-14, -197],
-        [-16, -201],
-        [-18, -204],
-      ],
-      false,
-    ),
-    debris(
-      [
-        [1, -21],
-        [0, -25],
-        [-2, -28],
-      ],
-      false,
-    ),
+    debris([[-180,71],[-186,60],[-181,47]],false),
+    debris([[-174,78],[-159,75],[-142,79]],false),
+    debris([[-166,-12],[-157,-5],[-149,2]],false),
+    debris([[-86,-129],[-74,-121],[-66,-106]],true),
+    debris([[-97,-123],[-106,-110],[-102,-92]],true),
+    debris([[-91,135],[-74,125],[-64,124]],false),
+    debris([[-15,-198],[-16,-201],[-18,-204]],false),
+    debris([[1,-21],[0,-25],[-2,-28]],false),
+    debris([[-94,-44],[-82,-41],[-70,-26]],false),
+    debris([[70,106],[59,115],[45,117]],true),
   ].map((yard) => {
     const mesh = new T.Mesh(yard.finish(contacts), material)
     mesh.geometry.computeBoundingSphere()

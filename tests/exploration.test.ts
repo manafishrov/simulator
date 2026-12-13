@@ -2,10 +2,21 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BoxGeometry, DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Vector3 } from 'three'
 import { collideHeadland } from '../src/contacts.ts'
-import { moorings, references } from '../src/atlas.ts'
+import { randomDrop } from '../src/drop.ts'
+import { references } from '../src/atlas.ts'
 import { createLog, landmarks, loadFinds, targets, total } from '../src/discoveries.ts'
 import { Simulation } from '../src/physics.ts'
-import { ceiling, crown, floorAt, heightAt, shelter, skylights, wrecks } from '../src/terrain.ts'
+import {
+  ceiling,
+  crown,
+  floorAt,
+  heightAt,
+  randomSequence,
+  rocks,
+  shelter,
+  skylights,
+  wrecks,
+} from '../src/terrain.ts'
 import { createTrails } from '../src/trails.ts'
 import { createWildlife, speciesIds } from '../src/wildlife.ts'
 import { createWrecks } from '../src/wrecks.ts'
@@ -140,11 +151,12 @@ for (const [name, fork] of Object.entries({
   })
 }
 
-test('each mooring positions the hull and its own anchor independently of other simulations', () => {
+test('random drops position the hull and its own tender independently of other simulations', () => {
   const sim = new Simulation(),
     second = new Simulation()
-  for (const origin of moorings) {
-    const { x, z } = origin
+  const random = randomSequence(3954)
+  for (let i = 0; i < 32; i++) {
+    const { x, z } = randomDrop(random)
     sim.reset(120, x, z)
     assert.deepEqual(sim.position.toArray(), [x, -6, z])
     assert(floorAt(x, z) < -6.5)
@@ -195,27 +207,31 @@ test('the log stores only unique discovery IDs and restores valid entries after 
   )
 })
 
-test('every mooring leads to a first sighting with the stock forward control and no free unlock', () => {
-  const { sim, models, scenery } = dive()
-  const life = createWildlife(new Scene(), () => new MeshBasicMaterial())
+test('drops cover open water across the survey, clear of the cave, rocks and reward sites', () => {
+  const random = randomSequence(184)
+  const cells = new Set<string>()
+  const { models, scenery } = dive()
   const camera = new PerspectiveCamera(71, 4 / 3)
-  for (const { x, z, name } of moorings) {
-    sim.reset(0, x, z)
-    const discoveries: string[] = []
-    const observe = createLog(models, (id) => discoveries.push(id))
-    for (let i = 0; i < 12 * 120; i++) {
-      if (i % 12 === 0) {
-        camera.quaternion.copy(sim.orientation)
-        camera.position.set(0, 0, -0.129).applyQuaternion(sim.orientation).add(sim.position)
-        life.update(sim.time, camera.position)
-        observe(camera, life.animals, scenery)
-        if (i === 0) assert.equal(discoveries.length, 0, name)
-        if (discoveries.length) break
-      }
-      sim.step(1 / 120, [1])
-    }
-    assert(discoveries.length > 0, name + ' at ' + sim.position.toArray())
+  const observe = createLog(models, (id) => assert.fail('free discovery at drop: ' + id))
+  for (let i = 0; i < 500; i++) {
+    const { x, z } = randomDrop(random)
+    cells.add(Math.floor(x / 20) + ',' + Math.floor(z / 20))
+    assert(floorAt(x, z) < -6.9)
+    assert(!Number.isFinite(heightAt(crown, x, z)))
+    assert(rocks.every((r) => r.y + r.ry < -6.5 || Math.hypot((r.x - x) / r.rx, (r.z - z) / r.rz) > 1))
+    camera.position.set(x, -6, z)
+    observe(camera, [], scenery)
   }
+  assert(cells.size > 150)
+})
+
+test('the open-water sites are spread out independently of the launch', () => {
+  const offshore = wrecks.filter((s) => !Number.isFinite(heightAt(crown, s.x, s.z)))
+  assert.equal(offshore.length, 12)
+  for (const a of offshore)
+    for (const b of offshore) {
+      if (a !== b) assert(Math.hypot(a.x - b.x, a.z - b.z) > a.range + b.range + 6, a.id + ' and ' + b.id)
+    }
 })
 
 test('wildlife has to be visible, close and in front of the camera, and only counts once per species', () => {

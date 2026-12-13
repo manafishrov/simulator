@@ -1,7 +1,7 @@
 # Manafish ROV simulator
 
-Pilot the eight-thruster Manafish on one fictional seabed. Four launch points
-give the 190 m tether overlapping coverage of the reef, canyon, rift and seamount.
+Pilot the eight-thruster Manafish on one continuous fictional seabed.
+A surface tender follows the ROV so you can visit every site in a single dive.
 The 22 achievements cover wrecks, archaeology, underwater structures, wildlife and flooded caves.
 The simulator runs locally with WebGL 2 and WebAssembly. It has no connection to an ROV or the
 desktop app.
@@ -25,7 +25,8 @@ The scripted drop follows the vehicle through the surface and moves into its
 camera. Control passes to you at 6 m with both holds off. The launch always
 plays through. Press **Esc** or tap pause to return to the launch screen.
 **Resume dive** keeps the vehicle and cable where you left them. **New dive**
-plays the drop again. Every launch picks one of the four moorings at random.
+plays the drop again. Each launch samples a fresh open-water position across the survey.
+The wrecks, caves and animal routes stay in place between dives.
 The browser saves the pilot profile and discoveries locally. Each new dive
 starts with a fresh vehicle state, cable and launch point.
 
@@ -222,9 +223,11 @@ with the simulator. No map service or API key is needed during a dive.
 - Drag depends on velocity relative to the local water in each body axis.
   The flow field combines vertical shear, moving eddies and shelter inside the
   cave. A 96-segment line experiences drag and buoyancy and pulls at a
-  fitting on the top center rail. The surface endpoint is fixed. The reel
-  responds to tension and pays out up to 190 m to allow for bends in the cave.
-  Turning toward the anchor can bring the cable into the onboard camera view.
+  fitting on the top center rail. The simulated tender holds station within 22 m
+  and follows at up to 3 m/s beyond that. It waits while the ROV is under
+  the headland. The 190 m reel keeps slack for bends and limits the pull
+  on the vehicle to 2.5 N during normal travel. These are simulator settings.
+  Turning toward the tender can bring the cable into the onboard camera view.
 - Effective mass (5.8 kg), drag, buoyancy, thrust and tether
   properties are estimates. The hull and line collide with the main wreck
   surfaces, cave walls and simplified reef shapes. Small fittings and rigging
