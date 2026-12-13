@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { test } from 'vitest'
 import { DoubleSide, MeshBasicMaterial, Raycaster, Scene, Vector3 } from 'three'
 import { WreckContacts } from '../src/contacts.ts'
 import { cabins, destinationSites, insideCabin } from '../src/destinationSites.ts'

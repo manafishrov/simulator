@@ -1,4 +1,4 @@
-import { COMPUTATION_EPSILON } from './constants.ts';
+import { COMPUTATION_EPSILON } from './constants';
 
 export type RREFResult = { rref: number[][]; pivotCols: number[] };
 

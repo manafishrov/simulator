@@ -1,9 +1,25 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { test } from 'vitest'
 import { Quaternion, Vector3 } from 'three'
 import { Controller } from '../src/controller.ts'
 import { directionVector } from '../src/input.ts'
 import { Simulation } from '../src/physics.ts'
+import { factoryTuning } from '../src/tuning.ts'
+
+test('a new dive keeps the chosen power limit without changing other vehicles', () => {
+  const settings = factoryTuning()
+  settings.power.thrustersLimit = 10
+  const tuned = new Controller()
+  tuned.configure(settings)
+  const stock = new Controller()
+  for (const controller of [tuned, stock]) {
+    controller.reset(6)
+    controller.tick([1], false, false, 6, new Quaternion(), new Vector3())
+  }
+  assert.equal(tuned.motors[0], 1100)
+  assert.equal(stock.motors[0], 1300)
+  assert.equal(factoryTuning().power.thrustersLimit, 30)
+})
 
 test('opposing keys cancel and touch is added before the per-axis limits', () => {
   const keys = new Set(['KeyW', 'KeyS', 'KeyA', 'Space', 'KeyI', 'KeyL', 'KeyQ', 'Digit2', 'Digit3'])

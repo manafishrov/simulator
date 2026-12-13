@@ -15,7 +15,8 @@ import { button, checkbox, element, field, number, row, select } from './fields'
 import { editOverlay } from './overlay/editor'
 import { defaults, parseProfile, themes, type Profile } from './profile'
 import { createNav, type Tab } from './settings-nav'
-import { modelForm, powerForm, slider, streamForm, touchForm } from './settings-forms'
+import { mountTouchSettings } from './cockpit'
+import { modelForm, powerForm, slider, streamForm } from './settings-forms'
 import { createElement, Keyboard, Gamepad2, RotateCcw } from 'lucide'
 import './themes.css'
 import './setup.css'
@@ -59,6 +60,7 @@ export function createSetup(
     cancel()
     cancelAnimationFrame(frame)
     cleanup()
+    cleanup = () => {}
   }
   dialog.addEventListener('close', stop)
   for (const event of ['gamepadconnected', 'gamepaddisconnected'])
@@ -341,7 +343,7 @@ export function createSetup(
         editOverlay(panel, profile, save)
         break
       case 'Touch':
-        touchForm(panel, profile, save)
+        cleanup = mountTouchSettings(panel)
         reset('Reset touch controls', () => (profile.touchControls = fresh.touchControls))
         break
       case 'Appearance': {

@@ -3,8 +3,8 @@ import {
   DEADZONE_THRESHOLD_VALUE,
   NUM_THRUSTERS,
   ROUND_PRECISION,
-} from './constants.ts';
-import { findSparsestPairByL1, gramSchmidtOrthonormalize } from './sparsity.ts';
+} from './constants';
+import { findSparsestPairByL1, gramSchmidtOrthonormalize } from './sparsity';
 
 const normalizeToMaxOne = (vec: number[]): number[] => {
   const maxAbs = Math.max(...vec.map((val) => Math.abs(val)));

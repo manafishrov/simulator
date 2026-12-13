@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { test } from 'vitest'
 import { MeshBasicMaterial, PerspectiveCamera, Scene, Vector3 } from 'three'
 import { chartPins, createLog, loadFinds, loadSightings } from '../src/discoveries.ts'
 import { bearing, DiveTrack } from '../src/track.ts'

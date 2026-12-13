@@ -1,4 +1,4 @@
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { BoxGeometry, Vector3 } from 'three'
 import { createLossCamera, lossFrame, PressureLimit } from '../src/loss.ts'

@@ -1,5 +1,7 @@
 import { Telemetry } from './telemetry'
-import '@fontsource-variable/geist'
+import './styles.css'
+import { mountSticks, refreshSticks } from './cockpit'
+import { bindTouchSettings } from './app-bridge'
 import {
   ArrowDownToLine,
   ArrowLeft,
@@ -26,7 +28,7 @@ import {
 import { actions, commands, connectedPads, directionVector, normalize, padValue, type Command } from './input'
 import type { Simulation } from './physics'
 import { createInstruments, type MediaControls } from './overlay/instruments'
-import './overlay/touch.css'
+import './app/features/touchControls/touchControls.css'
 import './hud.css'
 import { storageKey, type Profile } from './profile'
 import { createSetup, keyName } from './setup'
@@ -41,23 +43,6 @@ function sheet(id: string, title: string, content: string) {
     ${content}</dialog>`
 }
 
-function cluster(side: 'move' | 'turn') {
-  const move = side === 'move'
-  return `<div class="touch-cluster touch-cluster--${side}">
-    <div class="touch-item">
-      <span class="touch-axis-label">${move ? 'Heave' : 'Roll'}</span>
-      <div id="${move ? 'heave' : 'bank'}" role="group" aria-label="${move ? 'Heave' : 'Roll'}"
-        class="touch-pad ${move ? 'touch-heave' : 'touch-roll'}"><i class="touch-knob"></i></div>
-    </div>
-    <div class="touch-item">
-      <span class="touch-axis-label touch-stick-label">${move ? 'Move' : 'Turn'}</span>
-      <div id="${side}" class="touch-stick touch-pad" role="group" aria-label="${move ? 'Surge and sway' : 'Yaw and pitch'}">
-        <span class="touch-crosshair"></span><i class="touch-knob"></i>
-      </div>
-    </div>
-  </div>`
-}
-
 function layout() {
   return `
     <div class="cockpit-scene">
@@ -69,7 +54,7 @@ function layout() {
         </aside>
       </div>
     </div>
-    <div class="touch-controls">${cluster('move')}${cluster('turn')}</div>
+    <div id="sticks"></div>
     <div id="toolbar">
       <div class="actions" id="tools">
         ${button('pause', 'Pause (Esc)', icon(Pause))}
@@ -183,60 +168,11 @@ const textEntry = (target: EventTarget | null) =>
 
 function controls(profile: Profile) {
   const keys = new Set<string>()
-  const touch = Array<number>(8).fill(0)
-  const pads: Array<() => void> = []
-
-  function pad(id: string, horizontal: number | null, vertical: number | null) {
-    const node = get('#' + id)
-    const thumb = node.querySelector('i')!
-    const stick = horizontal !== null && vertical !== null
-    const travel = stick ? 0.3 : 0.35
-    let pointer: number | undefined
-    function set(x: number, y: number) {
-      const length = Math.max(1, Math.hypot(x, y))
-      if (horizontal !== null) touch[horizontal] = x / length
-      if (vertical !== null) touch[vertical] = (vertical === 2 ? y : -y) / length
-      node.dataset.active = String(x !== 0 || y !== 0)
-      const range = stick ? '30%' : 'calc(50% - 18px)'
-      thumb.style.left = `calc(50% + ${x / length} * ${range})`
-      thumb.style.top = `calc(50% + ${y / length} * ${range})`
-    }
-    function move(event: PointerEvent) {
-      if (pointer !== event.pointerId) return
-      const rect = node.getBoundingClientRect()
-      if (!rect.width || !rect.height) return release()
-      set(
-        horizontal === null ? 0 : ((event.clientX - rect.left) / rect.width - 0.5) / travel,
-        vertical === null ? 0 : ((event.clientY - rect.top) / rect.height - 0.5) / travel,
-      )
-    }
-    function release() {
-      if (pointer !== undefined && node.hasPointerCapture(pointer)) node.releasePointerCapture(pointer)
-      pointer = undefined
-      set(0, 0)
-    }
-    pads.push(release)
-    node.onpointerdown = (e) => {
-      if (pointer !== undefined) return
-      e.preventDefault()
-      pointer = e.pointerId
-      node.setPointerCapture(pointer)
-      move(e)
-    }
-    node.onpointermove = move
-    function end(e: PointerEvent) {
-      if (pointer === e.pointerId) release()
-    }
-    node.onpointerup = node.onpointercancel = node.onlostpointercapture = end
-  }
-  pad('move', 1, 0)
-  pad('turn', 4, 3)
-  pad('heave', null, 2)
-  pad('bank', 5, null)
-
+  const touch = mountSticks(get('#sticks'))
+  const release = () => window.dispatchEvent(new Event('cockpit-geometry-change'))
   function clear() {
     keys.clear()
-    pads.forEach((release) => release())
+    release()
   }
   window.addEventListener('blur', clear)
   window.addEventListener('keyup', (event) => keys.delete(event.code))
@@ -247,7 +183,7 @@ function controls(profile: Profile) {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) clear()
   })
-  window.addEventListener('resize', () => pads.forEach((release) => release()))
+  window.addEventListener('resize', release)
 
   return { keys, clear, axes: (pad?: Gamepad) => directionVector(keys, touch, pad, profile) }
 }
@@ -257,8 +193,9 @@ export function createHud(sim: Simulation, media: MediaControls, profile: Profil
   root.innerHTML = layout()
   const telemetry = new Telemetry()
   telemetry.update(sim, profile)
-  const instruments = createInstruments(root, sim, media, profile, save, telemetry)
+  bindTouchSettings(profile, save)
   const input = controls(profile)
+  const instruments = createInstruments(root, sim, media, profile, save, telemetry)
   const editor = get<HTMLDialogElement>('#editor')
   const meters = get<HTMLInputElement>('#meters')
   const options = get<HTMLDialogElement>('#options')
@@ -289,12 +226,7 @@ export function createHud(sim: Simulation, media: MediaControls, profile: Profil
     takePhoto: 'photo',
   } as const
   function refreshTouch() {
-    const t = profile.touchControls
-    const connected =
-      profile.selectedGamepadId && connectedPads().some((p) => p.id === profile.selectedGamepadId)
-    root.toggleAttribute('data-touch', t.enabled && !(t.hideWithGamepad && connected))
-    root.toggleAttribute('data-swap', t.swapSides)
-    root.style.setProperty('--touch-scale', String({ small: 0.8, medium: 1, large: 1.2 }[t.size]))
+    refreshSticks(root, profile)
     instruments.refresh()
   }
   const systemTheme = matchMedia('(prefers-color-scheme: dark)')
@@ -302,6 +234,7 @@ export function createHud(sim: Simulation, media: MediaControls, profile: Profil
     const { mode, theme } = profile.appearance
     root.dataset.mode = mode === 'system' ? (systemTheme.matches ? 'dark' : 'light') : mode
     root.dataset.theme = theme
+    root.classList.toggle('dark', root.dataset.mode === 'dark')
   }
   systemTheme.onchange = theme
   function apply() {

@@ -1,4 +1,4 @@
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { BoxGeometry, Euler, MeshBasicMaterial, Quaternion, Scene, Vector3 } from 'three'
 import { WreckContacts } from '../src/contacts.ts'

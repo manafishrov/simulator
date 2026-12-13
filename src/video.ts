@@ -1,10 +1,12 @@
+import { BITRATE_BPS_PER_MBPS, computeAutomaticBitrateMbps, getMaxFramerate, RESOLUTION_OPTIONS } from './app/features/settings/forms/camera/constants'
+
 // IMX477 sensor modes and level-4 encoder budget used by the app.
 export const profiles = { baseline: '42E0', main: '4D40', high: '6400' }
 export const levels = { '4': '28', '4.1': '29', '4.2': '2A' }
 export function recordingFormat(camera: ReturnType<typeof cameraDefaults>) {
   return 'video/mp4;codecs=avc1.' + profiles[camera.profile] + levels[camera.level]
 }
-export const widths = [320, 640, 1024, 1280, 1440]
+export const widths = RESOLUTION_OPTIONS.map(({ width }) => width)
 export const balances = {
   auto: [1, 1, 1],
   incandescent: [0.76, 1, 1.44],
@@ -16,11 +18,10 @@ export const balances = {
 }
 export const denoise = { auto: 0.23, off: 0, cdn_off: 0.08, cdn_fast: 0.32, cdn_hq: 0.55 }
 export function maxRate(width: number, crop: boolean) {
-  const blocks = Math.ceil(width / 16) * Math.ceil((width * 0.75) / 16)
-  return Math.min(crop && width <= 1332 ? 120 : 40, Math.floor(245760 / blocks))
+  return getMaxFramerate(width, width * 0.75, crop)
 }
 export function bitrate(width: number, fps: number) {
-  return Math.min(25, Math.max(1, Math.round((width * width * 0.75 * fps * 0.3) / 1e6))) * 1e6
+  return computeAutomaticBitrateMbps(width, width * 0.75, fps) * BITRATE_BPS_PER_MBPS
 }
 export function cameraDefaults() {
   return {

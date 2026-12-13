@@ -1,11 +1,11 @@
-import { NUM_MOTION_DOFS } from './nullspace/constants.ts';
-import { buildValidVectors } from './nullspace/postProcessing.ts';
+import { NUM_MOTION_DOFS } from './nullspace/constants';
+import { buildValidVectors } from './nullspace/postProcessing';
 import {
   computeRREF,
   extractNullspaceBasis,
   findNonZeroCols,
   transposeMatrix,
-} from './nullspace/rref.ts';
+} from './nullspace/rref';
 
 export type NullspaceComputationResult =
   | { type: 'success'; vectors: number[][] }

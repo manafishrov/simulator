@@ -1,4 +1,4 @@
-import { COMPUTATION_EPSILON, L1_SCAN_STEPS } from './constants.ts';
+import { COMPUTATION_EPSILON, L1_SCAN_STEPS } from './constants';
 
 const vectorDot = (vecA: number[], vecB: number[]): number =>
   vecA.reduce((sum, val, idx) => sum + val * (vecB[idx] ?? 0), 0);

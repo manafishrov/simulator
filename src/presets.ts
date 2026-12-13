@@ -1,15 +1,7 @@
+import factory from './factory.json' with { type: 'json' }
 // App calibration presets, transposed into the firmware's motor-major order.
 export const presets: Record<string, number[][]> = {
-  Factory: [
-    [1, 1, 0, 0, -1, 0, 0, 0],
-    [1, -1, 0, 0, 1, 0, 0, 0],
-    [0, 0, 1, 1, 0, 1, 0, 0],
-    [0, 0, 1, 1, 0, -1, 0, 0],
-    [0, 0, 1, -1, 0, 1, 0, 0],
-    [0, 0, 1, -1, 0, -1, 0, 0],
-    [-1, -1, 0, 0, 1, 0, 0, 0],
-    [-1, 1, 0, 0, -1, 0, 0, 0],
-  ],
+  Factory: factory.thrusterAllocation,
   Zero: [
     [0, 0, 0, 0, 0, 0, 0, 0],
     [0, 0, 0, 0, 0, 0, 0, 0],

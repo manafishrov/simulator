@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { test } from 'vitest'
 import { BufferGeometry, Matrix4, MeshBasicMaterial, Scene, Vector3 } from 'three'
 import type { Discovery } from '../src/atlas.ts'
 import { createClue } from '../src/clues.ts'

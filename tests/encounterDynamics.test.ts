@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { test } from 'vitest'
 import { Mesh, MeshBasicMaterial, Points, Scene, Vector3 } from 'three'
 import { addJellies } from '../src/jellies.ts'
 import { Simulation } from '../src/physics.ts'

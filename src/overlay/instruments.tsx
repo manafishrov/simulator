@@ -1,3 +1,8 @@
+import { render } from 'solid-js/web'
+import type { JSX } from 'solid-js'
+import { Measurement } from '../app/features/overlay/Measurement'
+import { formatCurrentDraw } from '../app/features/overlay/currentDraw'
+import { thrusterRpmFor } from '../app/features/overlay/thrusterRpm'
 import { createInstances } from './instances'
 import type { Telemetry } from '../telemetry'
 import type { Simulation } from '../physics'
@@ -106,57 +111,53 @@ function attitudeIndicator() {
   </div>`
 }
 
-function measurement(id: string, label: string, unit: string) {
-  const value = `<span class="measurement overlay-reading" data-state="ready">
-    <span class="measurement-label">${label}</span>
-    <span class="measurement-quantity"><span class="measurement-value" id="${id}"></span>
-      <span class="measurement-unit">${unit}</span></span></span>`
-  return `<div class="overlay-surface overlay-readings">${
-    id === 'target'
-      ? `<div class="overlay-reading-action"><button id="edit" aria-label="Desired depth (m)" title="Desired depth (T)">${value}</button></div>`
-      : value
-  }</div>`
+function measurement(id: string, label: JSX.Element, unit: string) {
+  const value = <Measurement class="overlay-reading" label={label} value={<span id={id} />} unit={unit} />
+  return <div class="overlay-surface overlay-readings">
+    {id === 'target'
+      ? <div class="overlay-reading-action"><button id="edit" aria-label="Desired depth (m)" title="Desired depth (T)">{value}</button></div>
+      : value}
+  </div>
 }
 
 function toggle(id: string, label: string, key: string, icon: string) {
-  return `<div class="overlay-surface overlay-controls">
-      <button id="${id}" aria-label="${label}" title="${label} (${key})" class="overlay-control">
-        <span class="overlay-control-icon">${icon}</span>
-      </button>
-    </div>`
+  return <div class="overlay-surface overlay-controls">
+    <button id={id} aria-label={label} title={label + ' (' + key + ')'} class="overlay-control">
+      <span class="overlay-control-icon" innerHTML={icon} />
+    </button>
+  </div>
 }
 
-function widgets() {
-  const content: Record<string, string> = {
-    connectionStatus: `<div class="overlay-surface overlay-reading overlay-connection" title="Local simulation">
-      <span class="overlay-lamp" data-lit></span><span class="overlay-value">0 ms</span></div>`,
-    recording: `<div id="recording" class="overlay-surface overlay-reading" aria-label="Recording" hidden>
-      <span class="overlay-lamp" data-lit data-tone="critical"></span><span id="duration" class="overlay-value"></span></div>`,
+function Widgets() {
+  const content: Record<string, JSX.Element> = {
+    connectionStatus: <div class="overlay-surface overlay-reading overlay-connection" title="Local simulation">
+      <span class="overlay-lamp" data-lit="" /><span class="overlay-value">0 ms</span>
+    </div>,
+    recording: <div id="recording" class="overlay-surface overlay-reading" aria-label="Recording" hidden>
+      <span class="overlay-lamp" data-lit="" data-tone="critical" /><span id="duration" class="overlay-value" />
+    </div>,
     autoStabilization: toggle('stabilize', 'Stabilization', 'U', AutoStabilization),
     depthHold: toggle('hold', 'Depth Hold', 'O', DepthHold),
     takePhoto: toggle('photo', 'Take photo', 'P', photo_camera),
-    attitudeScientific: attitudeIndicator(),
-    workIndicator: `<div class="overlay-surface overlay-reading overlay-work" role="meter"
+    workIndicator: <div class="overlay-surface overlay-reading overlay-work" role="meter"
       aria-label="Work" aria-valuemin="0" aria-valuemax="100">
-      <span class="overlay-label">Work</span><span class="overlay-value"><span id="work"></span>%</span>
-      <span class="overlay-work-track"><span id="effort"></span></span></div>`,
+      <span class="overlay-label">Work</span><span class="overlay-value"><span id="work" />%</span>
+      <span class="overlay-work-track"><span id="effort" /></span>
+    </div>,
     currentDepth: measurement('depth', 'Depth', 'm'),
-    desiredDepth: measurement('target', `<span class="target-label">Target ${edit_outline}</span>`, 'm'),
+    desiredDepth: measurement('target', <span class="target-label">Target <span innerHTML={edit_outline} /></span>, 'm'),
     waterTemperature: measurement('external', 'Ext', '°C'),
     electronicsTemperature: measurement('internal', 'Int', '°C'),
-    currentDraw: measurement('amps', bolt, 'A'),
-    batteryLevel: measurement('battery', '<span id="battery-icon"></span>', '%'),
+    currentDraw: measurement('amps', <span innerHTML={bolt} />, 'A'),
+    batteryLevel: measurement('battery', <span id="battery-icon" />, '%'),
   }
   for (let i = 1; i <= 8; i++) content['thrusterRpm' + i] = measurement('rpm' + i, 'T' + i, 'rpm')
-  return piloting.widgets
-    .map(
-      (
-        w,
-      ) => `<div class="overlay-cell" data-template="${w.id}" data-widget-id="${w.id}" data-widget-type="${w.type}">
-    <div data-widget-content style="--widget-text-scale:${isToggle(w) ? 0.86 : 1}">${content[w.type]}</div>
-  </div>`,
-    )
-    .join('')
+  return piloting.widgets.map(w =>
+    <div class="overlay-cell" data-template={w.id} data-widget-id={w.id} data-widget-type={w.type}>
+      {w.type === 'attitudeScientific'
+        ? <div data-widget-content="" innerHTML={attitudeIndicator()} />
+        : <div data-widget-content="" style={{ '--widget-text-scale': isToggle(w) ? 0.86 : 1 }}>{content[w.type]}</div>}
+    </div>)
 }
 
 export function createInstruments(
@@ -168,7 +169,7 @@ export function createInstruments(
   telemetry: Telemetry,
 ) {
   const grid = root.querySelector<HTMLElement>('.overlay-grid')!
-  grid.innerHTML = widgets()
+  render(Widgets, grid)
   const instances = createInstances(grid)
   const controls = [...root.querySelectorAll<HTMLElement>('#toolbar .actions,.touch-cluster,#pilot-clue')]
   const picker = root.querySelector<HTMLFieldSetElement>('#preset')!
@@ -261,8 +262,7 @@ export function createInstruments(
     const { battery, water, amps, internal, rpm } = telemetry
     const depth = sim.depth
     for (let i = 0; i < 8; i++) {
-      const pin = profile.thrusterPinSetup.identifiers.indexOf(i)
-      text('rpm' + (i + 1), String(rpm[pin] ?? 0))
+      text('rpm' + (i + 1), String(thrusterRpmFor(i, profile.thrusterPinSetup.identifiers, rpm)))
     }
     const batteryIcon =
       battery > 70
@@ -278,7 +278,7 @@ export function createInstruments(
       lastBatteryIcon = batteryIcon
     }
     text('battery', String(battery))
-    text('amps', amps.toFixed(0))
+    text('amps', formatCurrentDraw(amps))
     text('external', water.toFixed(1))
     text('internal', internal.toFixed(1))
     text('depth', depth.toFixed(1))

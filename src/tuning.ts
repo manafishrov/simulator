@@ -1,32 +1,11 @@
-import { presets } from './presets.ts'
+import factory from './factory.json' with { type: 'json' }
 // Same fields, units and defaults as the ROV configuration sent to Pico.
 export const axes = ['pitch', 'roll', 'yaw', 'depth'] as const
-export function factoryTuning() {
-  const turn = { kp: 6, ki: 2, kd: 0.6, rate: 120 }
-  return {
-    thrusterPinSetup: { identifiers: [0, 1, 2, 3, 4, 5, 6, 7], spinDirections: Array<number>(8).fill(1) },
-    thrusterAllocation: structuredClone(presets.Factory),
-    nullspaceVectors: [] as number[][],
-    smoothingFactor: 0,
-    fluidType: 'saltwater',
-    regulator: {
-      pitch: { ...turn },
-      roll: { ...turn },
-      yaw: { ...turn },
-      depth: { kp: 2, ki: 0, kd: 0.5, rate: 0.5 },
-      fpvMode: false,
-    },
-    directionCoefficients: { surge: 1, sway: 1, heave: 1 },
-    power: {
-      thrustersLimit: 30,
-      actionsLimit: 50,
-      regulatorLimit: 30,
-      minBatteryVoltage: 16,
-      maxBatteryVoltage: 20.5,
-    },
-  }
+export type Tuning = Omit<typeof factory, 'nullspaceVectors'> & { nullspaceVectors: number[][] }
+
+export function factoryTuning(): Tuning {
+  return structuredClone(factory)
 }
-export type Tuning = ReturnType<typeof factoryTuning>
 
 export function tuningValues({
   regulator,

@@ -96,69 +96,6 @@ export function powerForm(panel: HTMLElement, profile: Profile, save: () => void
   )
 }
 
-export function touchForm(panel: HTMLElement, profile: Profile, save: () => void) {
-  const t = profile.touchControls
-  const group = element('div')
-  group.className = 'touch-settings'
-  const preview = element('div')
-  preview.className = 'touch-preview'
-  preview.innerHTML =
-    '<div class="touch-preview-camera"></div><div class="touch-preview-cluster touch-preview-cluster--move"><span class="touch-preview-heave"></span><span class="touch-preview-stick">Move</span></div><div class="touch-preview-cluster touch-preview-cluster--turn"><span class="touch-preview-roll"></span><span class="touch-preview-stick">Turn</span></div>'
-  const controls = element('div'),
-    extra = element('div')
-  function refresh() {
-    extra.hidden = !t.enabled
-    preview.dataset.enabled = String(t.enabled)
-    preview.dataset.swapped = String(t.swapSides)
-    preview.dataset.size = t.size
-  }
-  const toggle = (key: 'enabled' | 'hideWithGamepad' | 'swapSides', label: string, desc: string) => {
-    const node = element('div')
-    node.append(
-      field(
-        label,
-        checkbox(t[key], (v) => {
-          t[key] = v
-          refresh()
-          save()
-        }),
-      ),
-      element('p', desc),
-    )
-    return node
-  }
-  controls.append(
-    toggle('enabled', 'Show touch controls', 'Turn this off to pilot with only a controller or keyboard.'),
-    extra,
-  )
-  extra.append(
-    toggle(
-      'hideWithGamepad',
-      'Hide while the controller is connected',
-      'The selected controller takes over while it is connected.',
-    ),
-    toggle('swapSides', 'Swap sides', 'Move and heave on the right, turn and roll on the left.'),
-    element('div', 'Size'),
-    row(
-      ...(['small', 'medium', 'large'] as const).map((size) => {
-        const radio = element('input')
-        radio.type = 'radio'
-        radio.name = 'touch-size'
-        radio.checked = t.size === size
-        radio.onchange = () => {
-          t.size = size
-          refresh()
-          save()
-        }
-        return field(size[0].toUpperCase() + size.slice(1), radio)
-      }),
-    ),
-  )
-  group.append(preview, controls)
-  panel.append(element('p', 'The on-screen sticks in the piloting view.'), group)
-  refresh()
-}
-
 export function modelForm(panel: HTMLElement, profile: Profile, save: () => void) {
   const preview = element('canvas')
   preview.id = 'model-preview'

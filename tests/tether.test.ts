@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { test } from 'vitest'
 import { Mesh, PerspectiveCamera, Scene, Vector3 } from 'three'
 import { Simulation } from '../src/physics.ts'
 import { createTether } from '../src/tether.ts'

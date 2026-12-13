@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { test } from 'vitest'
 import { intersects } from '../src/overlay/geometry.ts'
 import { piloting, viewing } from '../src/overlay/layout.ts'
 import { presentWidgets } from '../src/overlay/presentation.ts'

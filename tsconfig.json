@@ -9,7 +9,41 @@
     "skipLibCheck": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "types": ["vite/client", "node"]
+    "types": [
+      "vite/client",
+      "node"
+    ],
+    "jsx": "preserve",
+    "jsxImportSource": "solid-js",
+    "resolveJsonModule": true,
+    "paths": {
+      "@/stores/directionVector": [
+        "./src/app/stores/directionVector.ts"
+      ],
+      "@/paraglide/messages": [
+        "./src/app/messages.ts"
+      ],
+      "@/input": [
+        "./src/app-bridge.tsx"
+      ],
+      "@/lib/platform": [
+        "./src/app-bridge.tsx"
+      ],
+      "@/lib/log": [
+        "./src/app-bridge.tsx"
+      ],
+      "@/stores/config": [
+        "./src/app-bridge.tsx"
+      ],
+      "@/features/settings/search/SettingAnchor": [
+        "./src/app-bridge.tsx"
+      ]
+    }
   },
-  "include": ["src", "tests"]
+  "include": [
+    "src",
+    "tests",
+    "scripts/*.ts",
+    "vite.config.ts"
+  ]
 }

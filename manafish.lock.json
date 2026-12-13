@@ -1,0 +1,38 @@
+{
+  "app": {
+    "revision": "3ab4d3cb1bffba78a11070e81705d1d832aa3b61",
+    "files": {
+      "src/app/features/overlay/Measurement.tsx": "43276f338e6e4f824a384a3b80f6d7fed9b945ace1f35c0e17b61b7a7780839e",
+      "src/app/features/overlay/currentDraw.ts": "aca8cc0295510f41033751bde04ed1d12cb48112517ae4aafcec0559ff37186a",
+      "src/app/features/overlay/thrusterRpm.ts": "fd76c5e2daac17d4947a14958b26eeed8f2b25b712aa8447c4e9227cfe4a7ac8",
+      "src/app/features/touchControls/Joystick.tsx": "c3cd9e50730f33bbd0e9a502edf7e1f327e75c813e06b446a3d2f8305532a4a9",
+      "src/app/features/touchControls/SpringSlider.tsx": "f1dbb0313814464e887b4eb1dfcd56c7b1b8e959c4d75437abbbda63c24a9d6c",
+      "src/app/features/touchControls/pointerDrag.ts": "ded85f12ba60b315a36df3d300027ac65b6d5753d1d817ebddd6da47769da750",
+      "src/app/features/touchControls/index.tsx": "f7738f2ce61763d11dd7acb394c4d81dc20c51044b64180e8e58e555d55f593b",
+      "src/app/features/touchControls/touchControls.css": "7ae6884bc5d52ae7b22475ad7f574240decb42a14ae81f9dc7aefb089a8e5c1e",
+      "src/app/input/touch.ts": "51c239167d2113b932b7ff8c6275dff5bf0fc50548bafe1efe0b21a400d2072d",
+      "src/app/stores/directionVector.ts": "5735daa3c6c9e0aae84c572ecf05dc6aba7c518a6d06fe6fc317be716977285d",
+      "src/app/features/settings/input/TouchSettings.tsx": "ceec447434d63161982314b4f04839f0ab37369fcabfb64dca54ee73e98f3a31",
+      "src/app/features/settings/forms/camera/constants.ts": "025c1d83cb6688f889386789591c030be2fb2f5176f9e29c85c03c0c4f977ed3",
+      "src/overlay/geometry.ts": "016f75f84991de4d48c701b189321b79c41bb3e6564b67e928049351d53fa44d",
+      "src/nullspaceComputation.ts": "977344ba979ee542217c01693439f73fda7ed3862951b9ea661898cd74918446",
+      "src/nullspace/constants.ts": "2997d13acb1e0d78092c00c324e6d7fde754a7f24cb1340ac994d5933ec31d71",
+      "src/nullspace/postProcessing.ts": "d2dfbc3855f156e036f48e33fe34c44434cc86b0072bd7a61885b5c390b63a69",
+      "src/nullspace/rref.ts": "3efc5b958f79844c74720d14443839fce36071edf37f1f9e3f0b72a847798e79",
+      "src/nullspace/sparsity.ts": "653832b4ff8b9c71cd18c566de0d2f0a45309f46833e4468dd964717ccbe8ebd",
+      "src/app/messages.ts": "6ed1c0afa16adcdd01a7c6be87fcd9b406b025efa37095f2b1d01f2e47a1f690"
+    }
+  },
+  "firmware": {
+    "revision": "cc11455f210bd67b7a464d2210bd84178079d267",
+    "files": {
+      "src/factory.json": "4c88b60979c81db0d87f2254f3816a4c6292f3c10e770f248a9b0e146d001fcc"
+    }
+  },
+  "mcu-firmware": {
+    "revision": "a40252c04795ea700bb3c86380aa335144ca9d99",
+    "files": {
+      "src/controller.wasm": "bf986c5fe121241f3967949715b42630b621714ee146024ad168c65a22856aef"
+    }
+  }
+}

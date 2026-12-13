@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { test } from 'vitest'
 import { Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, Vector3 } from 'three'
 import { reefGrowth } from '../src/reefLife.ts'
 import { bottomPatch, seabedLife } from '../src/seabedLife.ts'

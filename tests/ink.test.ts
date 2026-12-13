@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { test } from 'vitest'
 import { BoxGeometry, Mesh, MeshBasicMaterial, Scene, SpotLight, Vector3 } from 'three'
 import { createInk } from '../src/ink.ts'
 import { createWildlife } from '../src/wildlife.ts'

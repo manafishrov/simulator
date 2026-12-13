@@ -331,7 +331,7 @@
 #hud #configuration .form-row > :is(label,input,select) { flex: 1 1 82px; min-width: 0; }
 #hud #configuration .form-row > select { flex-basis: 140px; }
 #hud #configuration label { gap: 8px; font-weight: 500; flex-direction: column; align-items: stretch; }
-#hud #configuration label:has([type=checkbox],[type=radio]) { flex-direction: row-reverse; align-items: center; justify-content: flex-end; min-height: var(--hit); cursor: pointer; }
+#hud #configuration label:not(.touch-settings *):has([type=checkbox],[type=radio]) { flex-direction: row-reverse; align-items: center; justify-content: flex-end; min-height: var(--hit); cursor: pointer; }
 #hud #configuration .bindings { display: grid; gap: 24px; grid-template-columns: repeat(2,minmax(0,1fr)); }
 #hud #configuration .bindings section { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 #hud #configuration .bindings section:nth-child(7) { grid-row: span 2; }

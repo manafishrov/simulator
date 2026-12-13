@@ -1,5 +1,6 @@
 import { Euler, Quaternion, Vector3 } from 'three'
 
+import factory from './factory.json' with { type: 'json' }
 import { tuningValues, type Tuning } from './tuning.ts'
 
 type Bridge = {
@@ -7,9 +8,11 @@ type Bridge = {
   _initialize(): void
   reset(): void
   parameters(): number
-  configure(): void
+  abi_version(): number
+  parameter_count(): number
+  configure(): number
   inputs(): number
-  axes(): number
+  channels(): number
   motors(): number
   attitude(): number
   target(): number
@@ -47,6 +50,7 @@ function instantiate() {
   })
   const bridge = exports as unknown as Bridge
   bridge._initialize()
+  if (bridge.abi_version?.() !== 1) throw Error('Unsupported controller ABI')
   return bridge
 }
 
@@ -59,7 +63,9 @@ export class Controller {
   private readonly current = new Float32Array(this.buffer, this.pico.attitude(), 4)
   private readonly desired = new Float32Array(this.buffer, this.pico.target(), 4)
   readonly motors = new Uint16Array(this.buffer, this.pico.motors(), 8)
-  readonly axes = new Float32Array(this.buffer, this.pico.axes(), 6)
+  private readonly channels = new Uint16Array(this.buffer, this.pico.channels(), 8)
+  private readonly response = new Float32Array(6 * 8)
+  readonly axes = new Float32Array(6)
   readonly attitude = new Euler(0, 0, 0, 'YXZ')
   readonly target = new Euler(0, 0, 0, 'YXZ')
   private readonly orientation = new Quaternion()
@@ -70,29 +76,46 @@ export class Controller {
   private samples = 0
   work = 0
 
-  private parameters?: number[]
   private stepLimit = 2
   private pressureScale = 1
+  constructor() {
+    this.pico.reset()
+    this.configure(factory)
+  }
+
   configure(settings: Tuning) {
-    this.parameters = tuningValues(settings)
+    const parameters = tuningValues(settings)
+    if (parameters.length !== this.pico.parameter_count()) throw Error('Controller settings layout mismatch')
+    new Float32Array(this.buffer, this.pico.parameters(), parameters.length).set(parameters)
+    if (!this.pico.configure()) throw Error('Invalid controller settings')
+
+    // The simulated hull has a fixed motor geometry. Each factory column
+    // has four unit entries. Sway and yaw share a motor pattern, so keep
+    // their independent demands separate before projecting onto the hull.
+    const { identifiers, spinDirections } = settings.thrusterPinSetup
+    this.response.fill(0)
+    for (let axis = 0; axis < 6; axis++) {
+      for (let input = 0; input < 8; input++) {
+        if ((axis === 1 && input === 4) || (axis === 4 && input === 1)) continue
+        for (let pin = 0; pin < 8; pin++) {
+          this.response[axis * 8 + input] += factory.thrusterAllocation[pin][axis] *
+            spinDirections[pin] * settings.thrusterAllocation[identifiers[pin]][input] / 4
+        }
+      }
+    }
     this.stepLimit = settings.smoothingFactor > 1 / 60 ? 1 / (60 * settings.smoothingFactor) : 2
     // The scene is seawater. Match the Pi's pressure conversion if the
     // operator selects a different sensor calibration.
     this.pressureScale = settings.fluidType === 'freshwater' ? 1029 / 997 : 1
-    this.applyParameters()
-  }
-
-  private applyParameters() {
-    if (!this.parameters) return
-    new Float32Array(this.buffer, this.pico.parameters(), this.parameters.length).set(this.parameters)
-    this.pico.configure()
   }
 
   reset(depth: number) {
     this.depth = depth * this.pressureScale
     this.attitude.set(0, 0, 0)
     this.pico.reset()
-    this.applyParameters()
+    this.axes.fill(0)
+    // reset() clears controller state but preserves the transfer buffer.
+    if (!this.pico.configure()) throw Error('Could not restore controller settings')
     this.target.set(0, 0, 0)
     this.ticks = this.samples = this.work = this.rate = 0
   }
@@ -141,6 +164,12 @@ export class Controller {
     while (this.samples >= 120) {
       this.work = this.pico.sample(-up.z, up.x, -up.y, -gyro.z, gyro.x, -gyro.y)
       this.samples -= 120
+    }
+    // Match the stock 30% power setting at full stick.
+    for (let axis = 0; axis < 6; axis++) {
+      let force = 0
+      for (let i = 0; i < 8; i++) force += this.response[axis * 8 + i] * (this.channels[i] - 1000)
+      this.axes[axis] = force / 300
     }
     this.readAttitude(this.current, this.attitude)
     this.readAttitude(this.desired, this.target)

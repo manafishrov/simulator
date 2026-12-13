@@ -9,15 +9,17 @@ desktop app.
 
 ## Run
 
-Use Node.js 24 or newer and npm. From this repository, run
+Install Bun and Node.js 24 or newer. From this repository, run
 
 ```sh
-npm ci
-npm run dev
+bun install --frozen-lockfile
+bun run dev
 ```
 
-Open the local URL printed by Vite. Run `npm test` for control, physics and layout tests and
-`npm run build` to type-check the project and build the static site in `dist/`.
+Open the local URL printed by Vite. Run `bun run test` for the Vitest suite and
+`bun run build` to type-check the project and build the static site in `dist/`.
+All three commands verify the checked-in Manafish files against `manafish.lock.json`.
+A standalone checkout includes everything needed after dependency installation.
 
 ## First dive
 
@@ -222,14 +224,46 @@ while a selected gamepad is connected.
   pauses the telemetry and video recorders. A new dive starts a fresh log
   and ends any current video recording.
 
+## Keeping the simulator in sync
+
+The cockpit uses the desktop app’s SolidJS sticks, touch settings and measurement
+widgets with Tailwind and `@manafishrov/ui`. The app also supplies the cockpit
+geometry, camera settings, RPM and current calculations, and calibration math.
+`src/app-bridge.tsx` connects these components to the browser profile and gamepads.
+The Three.js scene, simulation loop and remaining menus run independently of Tauri.
+
+`manafish.lock.json` records the source commits and SHA-256 hashes of the imported
+files. Change shared code in its source repository. To refresh everything, place
+clean checkouts of `app`, `firmware` and `mcu-firmware` beside `simulator`, check
+out the commits you want to use, install Nix with flakes enabled, then run
+`bun run sync` in `simulator`. It copies the app sources, exports the Pi’s
+`RovConfig` defaults to `src/factory.json`, rebuilds and verifies the controller,
+then runs the simulator tests and production build. Review the diff and commit the
+updated files together with the lockfile. Use `bun run check:upstream` to check
+the local files and adjacent revisions without updating anything.
+
+To update only the controller, obtain the matching `.wasm` and `.json` files
+from the same trusted MCU build. Keep them together with the same base name.
+This path works without Nix or adjacent repositories.
+
+```sh
+bun run sync:controller /path/to/controller-vX.Y.Z.wasm
+bun run test
+bun run build
+```
+
+The importer checks the source revision format, SHA-256 digest, interface version
+and parameter count. The digest checks that the files match each other. It cannot
+authenticate the publisher.
+
 ## Flight controller
 
-The browser runs the unmodified Pico controller from `mcu-firmware` revision
-`fb8fe7e`, compiled to WebAssembly with the adapter in `controller/bridge.c`.
-The adapter starts with the factory settings from `firmware` revision `cc11455`.
-The checked-in `src/controller.wasm` is sufficient for normal builds and tests.
-To regenerate it, put that revision of `mcu-firmware` beside this repository
-and run `sh controller/build.sh` with Zig 0.13.0 on your PATH.
+The browser runs the same C control loop as the Pico. The MCU repository owns
+the WebAssembly adapter in `scripts/wasm/` and the `make controller-wasm` target.
+The build compares 1,000 samples with a native C run, then repeats after reset.
+Only the control loop and adapter run in WebAssembly. The browser supplies
+simulated sensors and hull physics. USB, the Pico SDK and device drivers stay
+out of the browser build.
 
 The app’s eight direction channels reach the controller at 60 Hz. The simulated
 pressure sensor samples at 20 Hz and filters depth rate over 100 ms. The Pico
