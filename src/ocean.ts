@@ -170,10 +170,24 @@ const water = `
     return direct*(hi-lo)*exp(.073*y-.069*mid-2.84*edge)*(.25+.27*s*s+.43*caustic);
   }
   vec3 shafts(vec3 ray, float d) {
-    if (cave < .001 || cameraPosition.y < -55.) return vec3(0.);
+    if (cave < .001) return vec3(0.);
+    vec3 entrance=vec3(0.);
+    if (cameraPosition.y < -35.) {
+      vec2 from = cameraPosition.xz - vec2(cameraPosition.x < 56. ? 37. : 76.,-6.);
+      float mid = clamp(-dot(ray.xz,from)/(dot(ray.xz,ray.xz)+.038),0.,min(d,14.));
+      vec2 q=from+mid*ray.xz;
+      float depth=-cameraPosition.y-mid*ray.y;
+      float reach=cameraPosition.x < 56. ? 59. : 67.;
+      float falloff=smoothstep(35.,41.,-cameraPosition.y)*(1.-smoothstep(reach-15.,reach,depth));
+      vec2 drift=vec2(.009,-.007)*clock;
+      float streak=texture2D(swell,q*.104+drift).r;
+      float beam=exp(-.17*dot(q,q))*(.34+1.6*streak*streak);
+      entrance=vec3(.007,.13,.24)*beam*falloff*(1.-exp(-.18*d))*exp(-.079*mid)*(.48+.52*ray.y)*sunlight;
+    }
+    if(cameraPosition.y < -55.)return entrance;
     float glow = 0.;
     ${skylights.map(([x, z, r]) => `glow += shaft(ray,d,vec2(${x}.,${z}.),${r});`).join('\n')}
-    return (glow/(1.+.095*glow))*vec3(.046,.179,.193)*cave;
+    return entrance+smoothstep(-55.,-35.,cameraPosition.y)*(glow/(1.+.095*glow))*vec3(.046,.179,.193)*cave;
   }
   vec3 river(vec3 color, vec3 ray, float d) {
     if (cave < .01 || abs(cameraPosition.x-80.) > 42. || abs(cameraPosition.z+5.) > 42.) return color;
@@ -1062,7 +1076,12 @@ export function wetMaterial(
           float calcite=1.-smoothstep(3.,10.,length(world.xz-vec2(42.,-23.)));
           outgoingLight+=deep*calcite*vec3(.04,.13,.21)*pow(max(.0,1.-abs(dot(normal,normalize(vViewPosition)))),3.)*(.23+stoneColor.g);
           outgoingLight+=deep*calcite*vec3(.19,.11,.045)*indirect*diffuseColor.rgb*(.4+vein);
-          outgoingLight+=vec3(.004,.035,.037)*basin*smoothstep(78.,92.,-world.y)*max(.0,-face.y);
+          float underlit=smoothstep(76.,87.,-world.y)*(.2+.8*max(.0,-face.y));
+          outgoingLight+=vec3(.012,.16,.18)*basin*underlit*(.4+.62*broad)*(.22+2.9*stoneColor.g+.24*vein);
+          vec3 drift=world-vec3(53.,-69.,12.);
+          outgoingLight+=vec3(.002,.09,.055)*exp(-.026*dot(drift,drift))*(.5+broad);
+          vec2 opening=vec2(min(abs(world.x-37.),abs(world.x-76.)),world.z+6.);
+          outgoingLight+=vec3(.008,.122,.195)*exp(-.085*dot(opening,opening))*max(.0,face.y)*sunlight;
         }
         `
             : ''

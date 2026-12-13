@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { lakeLevel, bypass, lowerSpan, traverse } from './lowerCave.ts'
-import { floorAt, randomSequence, rockRadius } from './terrain.ts'
+import { lakeLevel, lowerSpan } from './lowerCave.ts'
+import { randomSequence, rockRadius } from './terrain.ts'
 import { Yard, type Point } from './yard.ts'
 import type { WreckContacts } from './contacts.ts'
 
@@ -15,11 +15,8 @@ export function caveFormations(contacts: WreckContacts) {
       const u = j / 12
       const width =
         r *
-        (0.1 +
-          0.78 * (1 - u) ** 3 +
-          0.38 * (1 - u) +
-          0.09 * Math.sin(12 * u + twist) +
-          0.047 * Math.sin(32 * u + twist))
+        (0.012 + 0.68 * (1 - u) ** 3 + 0.56 * (1 - u) ** 0.64) *
+        (1 + 0.11 * Math.sin(12 * u + twist) + 0.064 * Math.sin(38 * u + twist))
       const section: Point[] = []
       for (let i = 0; i < faces; i++) {
         const a = (i * 2 * Math.PI) / faces
@@ -128,48 +125,48 @@ export function caveFormations(contacts: WreckContacts) {
       m.part(slab, 0x847764, [x, high + 0.06, z], true)
     }
   }
-  return m.finish(contacts)
-}
-
-export function markerLine(path: Point[]) {
-  return path.map(([x, y, z]) => new T.Vector3(x + 0.8, y - 0.85, z + 0.9))
-}
-
-function guide(scene: T.Object3D) {
-  const line = new Yard(),
-    markers = new Yard()
-  for (const path of [traverse, bypass]) {
-    const points = markerLine(path)
-    if (path === traverse) {
-      points.unshift(new T.Vector3(33, floorAt(33, -6), -6))
-      points.push(new T.Vector3(72, floorAt(72, -6), -6))
+  const arch: Point[][] = []
+  for (let i = 0; i <= 42; i++) {
+    const t = (i - 21) / 21
+    const z = -23 + 7.7 * t
+    const x = 65 + 0.86 * Math.sin(t * 3.8) + 0.29 * Math.cos(t * 9)
+    const y = -81.5 - 10.4 * t ** 4 + 0.32 * Math.sin(6 * t) - 0.19 * Math.cos(15 * t)
+    const section: Point[] = []
+    for (let j = 0; j < 18; j++) {
+      const a = (j * Math.PI) / 9
+      const r =
+        1.38 +
+        1.65 * t ** 4 +
+        0.27 * Math.sin(a * 4 + 3 * t) +
+        0.16 * Math.sin(7 * a - 8 * t) +
+        0.29 * random()
+      section.push([
+        x + r * Math.cos(a),
+        y + r * Math.sin(a) * (1 + 2.3 * t ** 6),
+        z + Math.sin(a) * t * 1.28,
+      ])
     }
-    for (let j = 1; j < points.length; j++) {
-      const from = points[j - 1],
-        to = points[j]
-      const n = Math.ceil(from.distanceTo(to) / 4)
-      for (let i = 0; i < n; i++) {
-        const a = from.clone().lerp(to, i / n),
-          b = from.clone().lerp(to, (i + 1) / n)
-        line.rod(0x967f54, a.toArray(), b.toArray(), 0.008)
-        const tint = path === traverse ? 0xff9f38 : 0x48c9bb
-        markers.rod(tint, a.toArray(), a.clone().lerp(b, 0.042).toArray(), 0.021)
-        if (i === 0) {
-          const { low } = lowerSpan(a.x, a.z)
-          const anchor = a.clone().setY(low)
-          if (a.y - low < 7 && a.y > low) line.rod(0x817a66, a.toArray(), anchor.toArray(), 0.014)
-          markers.part(new T.SphereGeometry(0.042, 8, 5), 0xd4b581, a.toArray())
-        }
-      }
-    }
+    arch.push(section)
   }
-  const cord = new T.Mesh(line.meshGeometry(), new T.MeshLambertMaterial({ vertexColors: true }))
-  const tags = new T.Mesh(
-    markers.meshGeometry(),
-    new T.MeshLambertMaterial({ vertexColors: true, emissive: 0x231405 }),
-  )
-  scene.add(cord, tags)
-  return [cord, tags]
+  m.skin(arch, (i, j) => [0x897963, 0x938676, 0x726756, 0x80756b][(j + Math.floor(i / 11)) % 4])
+  for (const section of arch.slice(2, -2)) {
+    const [x, y, z] = section[12 + Math.floor(random() * 4)]
+    const size = 0.12 + random() ** 2 * 0.52
+    flute(x, z, y + 0.55, -(0.89 + size * (2.6 + random())), size)
+  }
+  for (let i = 0; i < 130; i++) {
+    const section = arch[Math.floor(random() * arch.length)]
+    const [x, y, z] =
+      section[random() > 0.5 ? Math.floor(random() * 4) : 7 + Math.floor(random() * 4)]
+    const r = 0.18 + random() ** 2 * 1.25
+    const outcrop = ledge
+      .clone()
+      .scale(r, 0.54 * r, r * 1.23)
+      .rotateZ(random() * 0.42 - 0.15)
+      .rotateX((0.6 * (z + 23)) / 7)
+    m.part(outcrop, 0x918976, [x, y, z], r > 0.3)
+  }
+  return m.finish(contacts)
 }
 
 export function deepWater(
@@ -177,14 +174,19 @@ export function deepWater(
   clock: { value: number },
   swell: { value: T.Texture },
 ) {
-  const line = guide(scene)
+  const vents = [
+    new T.Vector2(60, -25),
+    new T.Vector2(68, -19),
+    new T.Vector2(70, -26),
+    new T.Vector2(63, -29),
+  ]
   const pool = new T.Mesh(
     new T.PlaneGeometry(26, 21).rotateX(-Math.PI / 2),
     new T.ShaderMaterial({
       side: T.DoubleSide,
       transparent: true,
       depthWrite: false,
-      uniforms: { clock, swell },
+      uniforms: { clock, swell, vents: { value: vents } },
       vertexShader: `
       varying vec3 point;
       void main(){
@@ -195,29 +197,35 @@ export function deepWater(
       uniform float clock;
       uniform sampler2D swell;
       varying vec3 point;
+      uniform vec2 vents[4];
+      float disturbance(vec2 q) {
+        float r=length(q);
+        return sin(19.*r-3.*clock)*exp(-r*1.9);
+      }
       void main(){
         vec2 p=point.xz-vec2(65.,-23.);
-        float t=.009*clock;
-        float swellA=texture2D(swell,p*.047+vec2(t,.0)).r;
-        float swellB=texture2D(swell,p*.11+vec2(.06*swellA,-t)).r;
         vec3 eye=cameraPosition-point;
         float d=length(eye);
-        vec3 n=normalize(vec3(.085*(swellA-.5),1.,.06*(swellB-.5)));
+        float surge=exp(-.85*abs(eye.y))*disturbance(eye.xz);
+        for(int i=0;i<4;i++)surge+=disturbance(point.xz-vents[i]);
+        vec2 uv=p*vec2(.035,.058);
+        vec2 drift=clock*vec2(.003,-.004);
+        vec2 twist=vec2(texture2D(swell,uv+drift).r,texture2D(swell,uv.yx-drift+.47).r)-.5;
+        float lobe=texture2D(swell,uv.yx*1.32+.15*twist-drift).r;
+        float folds=texture2D(swell,uv*3.6+.13*lobe+drift*.7).r;
+        float grain=texture2D(swell,uv.yx*7.+.08*folds-drift).r;
+        float fog=smoothstep(.23,.83,lobe*.73+folds*.27);
+        vec3 n=normalize(vec3(twist.x*.22+surge*.35,1.,(grain-.5)*.11));
         float sheen=pow(max(0.,1.-abs(dot(n,normalize(eye)))),3.);
-        float ripple=.48+.52*cos(11.*swellB+4.*swellA);
-        float folds=texture2D(swell,p*.27+.045*swellB+vec2(.0,t)).r;
-        ripple*=.24+1.5*folds;
-        vec3 color=mix(vec3(.002,.015,.022),vec3(.016,.11,.12),swellB*swellA);
-        color+=sheen*vec3(.08,.18,.205)*(.53+.47*ripple);
-        color+=vec3(.056,.137,.17)*pow(swellA,3.)*ripple;
-        float caustic=pow(.5+.5*cos(swellA*8.+swellB*11.+folds*4.),9.);
-        color+=vec3(.006,.013,.014)*caustic;
-        float glint=pow(max(0.,dot(normalize(eye),n)),14.);
-        color+=vec3(.065,.093,.079)*glint*folds;
-        float shore=length(p/vec2(10.,8.5));
-        color+=vec3(.062,.19,.165)*smoothstep(.69,1.03,shore+.13*(folds-.5))*pow(folds,2.);
-        color*=.55+.72*folds;
-        gl_FragColor=vec4(color,(.72+.24*sheen)*exp(-.049*d)*smoothstep(.05,.45,abs(eye.y)));
+        float shore=smoothstep(.45,1.,length(p/vec2(10.,8.5))+.18*(lobe-.5));
+        float curls=exp(-16.*abs(lobe+.14*folds+.07*grain-.61));
+        vec3 color=mix(vec3(.0008,.003,.009),vec3(.011,.054,.077),fog);
+        color+=vec3(.022,.082,.097)*curls*(.39+grain);
+        color+=vec3(.039,.24,.23)*shore*(.28+fog);
+        color+=vec3(.09,.23,.24)*(sheen*(.45+.72*fog)+abs(surge));
+        float shadow=exp(-.31*pow(abs(p.x-.86*sin(.5*p.y)),2.));
+        color*=1.-.68*shadow;
+        gl_FragColor=vec4(color,(.83+.15*sheen)*exp(-.034*d)*smoothstep(.04,.34,abs(eye.y)));
         #include <colorspace_fragment>
       }`,
     }),
@@ -225,12 +233,7 @@ export function deepWater(
   pool.position.set(65, lakeLevel, -23)
   const random = randomSequence(397),
     p: number[] = []
-  for (const [x, z] of [
-    [60, -25],
-    [68, -19],
-    [70, -26],
-    [63, -29],
-  ]) {
+  for (const { x, y: z } of vents) {
     for (let i = 0; i < 165; i++) {
       const phi = 6.28 * random(),
         r = 0.29 * random() ** 2
@@ -271,8 +274,7 @@ export function deepWater(
   seeps.frustumCulled = false
   scene.add(pool, seeps)
   return (eye: T.Vector3) => {
-    const close = eye.y < -20 && Math.abs(eye.x - 56) < 52 && Math.abs(eye.z + 6) < 44
-    for (const mesh of line) mesh.visible = close
-    pool.visible = seeps.visible = close && eye.y < -63
+    pool.visible = seeps.visible =
+      eye.y < -63 && Math.abs(eye.x - 65) < 34 && Math.abs(eye.z + 23) < 32
   }
 }

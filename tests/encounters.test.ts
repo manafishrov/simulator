@@ -127,11 +127,11 @@ test('a first cave find reveals the local survey and keeps the next clue inside'
   assert.equal(caveProgress(found), 1)
   assert.match(clue.read(p).text, /far wall/)
   for (const id of caveIds) found.add(id)
-  assert.equal(caveProgress(found), 12)
+  assert.equal(caveProgress(found), 13)
   assert.doesNotMatch(clue.read(p).text, /far wall|Log complete/)
 })
 
-test('the survey line takes over at depth and guides the last find back to open water', () => {
+test('optional cave hints describe the chambers and give an exit bearing after the last find', () => {
   const found = new Set<Discovery>()
   const clue = createClue(found, [])
   clue.read({ x: -81, y: -9, z: -61 })
@@ -141,7 +141,12 @@ test('the survey line takes over at depth and guides the last find back to open 
   assert.match(clue.read({ x: 37, y: -54, z: -6 }).course, /58 m deep/)
   found.add('organ')
   assert.match(clue.read({ x: 42, y: -68, z: -23 }).course, /71 m deep/)
-  assert.match(clue.read({ x: 49, y: -67, z: 13 }).text, /green markers/)
+  assert.match(clue.read({ x: 49, y: -67, z: 13 }).text, /glowing swarm/)
+  found.add('brine')
+  const fork = clue.read({ x: 76, y: -62, z: -6 })
+  assert.match(fork.text, /southern tunnel/)
+  assert.match(fork.course, /68 m deep/)
+  assert.match(clue.read({ x: 42, y: -63, z: 8 }).course, /67 m deep/)
   for (const { id } of targets) found.add(id)
   const ascent = clue.read({ x: 65, y: -88, z: -23 })
   assert.match(ascent.course, /82 m deep/)

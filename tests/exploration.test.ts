@@ -11,7 +11,6 @@ import {
   Vector3,
 } from 'three'
 import { bottomAt, insideBed, traverse, bypass, lowerSpan } from '../src/lowerCave.ts'
-import { markerLine } from '../src/caveSurvey.ts'
 import { blocked } from '../src/visibility.ts'
 import { collideHeadland } from '../src/contacts.ts'
 import { randomDrop, revisitDrop } from '../src/drop.ts'
@@ -618,10 +617,11 @@ test('all cave discoveries can be logged in one dive through both levels and bac
   const camera = new PerspectiveCamera(71, 4 / 3)
   const found = new Set<string>()
   const observe = createLog(models, (id) => found.add(id))
-  for (const path of [traverse, bypass]) {
-    const line = markerLine(path)
-    for (let i = 1; i < line.length; i++) assert(!sim.wrecks.crosses(line[i - 1], line[i]))
-  }
+  const acrossLake = (y: number) =>
+    sim.wrecks.crosses(new Vector3(59, y, -23), new Vector3(72, y, -23))
+  assert(!acrossLake(-78))
+  assert(acrossLake(-82))
+  assert(!acrossLake(-88))
   assert(floorAt(37, -5) < -40)
   assert(heightAt(ceiling, 48, -5) < -27)
   driveRoute(

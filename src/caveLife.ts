@@ -69,10 +69,21 @@ export function sparkPassage(scene: T.Object3D) {
     const y = -35 + 4.3 * r * Math.cos(t) + 1.16 * Math.sin(x * 0.63)
     xyz.push(x, y, z)
   }
+  const upperCount = xyz.length / 3
   for (let i = 0; i < 2400; i++) {
     const a = 6.28 * rng(),
       r = 3 + 6 * rng()
     xyz.push(42 + r * Math.cos(a), -74 + 13 * rng(), -23 + r * Math.sin(a))
+  }
+  for (let i = 0; i < 7500; i++) {
+    const a = rng() * Math.PI * 2,
+      r = 4.2 * Math.sqrt(rng())
+    const h = (rng() - 0.5) ** 3 * 8
+    xyz.push(
+      53 + 1.22 * r * Math.cos(a),
+      -69 + 2.1 * h + 0.9 * Math.cos(2 * a) + 0.48 * r * Math.sin(a),
+      12 + r * Math.sin(a),
+    )
   }
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
@@ -88,10 +99,18 @@ export function sparkPassage(scene: T.Object3D) {
       vertexShader: `
     uniform float clock;
     uniform vec4 wake[8];
-    varying float glow;
+    varying float glow,swarm;
     void main() {
       float seed=float(gl_VertexID)*2.41;
       vec3 p=position+.13*vec3(sin(clock*.48+seed), cos(clock*.39+seed),sin(seed+clock*.27));
+      swarm=step(4.,position.z);
+      if(swarm>.5){
+        vec3 delta=p-vec3(53.,-69.,12.);
+        float phase=.23*clock+.28*delta.y+.19*sin(seed+clock);
+        vec2 turn=vec2(cos(phase),sin(phase));
+        p.xz=vec2(53.,12.)+mat2(turn.x,turn.y,-turn.y,turn.x)*delta.xz;
+        p.y+=.62*sin(.94*delta.x+clock*.79)+.22*cos(seed+clock*2.);
+      }
       float d=distance(cameraPosition,p);
       float pulse=0.;
       for(int i=0;i<8;i++){
@@ -102,15 +121,22 @@ export function sparkPassage(scene: T.Object3D) {
       float flicker=.5+.5*sin(clock*(1.6+.5*cos(seed))+seed);
       float ripple=.5+.5*cos(1.5*p.x+.7*p.y+clock*.9);
       glow=(.82*pulse*(.3+.7*flicker)+.96*pow(flicker,9.)*(.14+.86*ripple))*exp(-.116*d)*smoothstep(.14,.6,d);
+      if(swarm>.5){
+        vec3 away=p-cameraPosition;
+        p+=away/max(d,.01)*(1.-smoothstep(.25,2.1,d))*(.78+.28*sin(seed));
+        float wave=cos(.91*clock+1.4*p.x+.87*p.z+.78*p.y);
+        glow=(.05+.32*pow(flicker,5.)+.84*pow(.5+.5*wave,8.)+.9*pulse)*exp(-.14*d);
+      }
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
-      gl_PointSize=clamp((17.+12.*sin(seed)+17.*pulse)/max(.1,d),2.,40.);
+      gl_PointSize=clamp((17.+12.*sin(seed)+17.*pulse+14.*swarm)/max(.1,d),2.,40.);
     }`,
       fragmentShader: `
-    varying float glow;
+    varying float glow,swarm;
     void main(){
       vec2 d=gl_PointCoord-.5;
       float r=dot(d,d);
-      gl_FragColor=vec4(vec3(.015,.42,1.)*exp(-17.*r)+vec3(.3,1.,.84)*exp(-141.*r),glow);
+      vec3 fringe=mix(vec3(.015,.42,1.),vec3(.012,.82,.69),swarm);
+      gl_FragColor=vec4(fringe*exp(-17.*r)+vec3(.3,1.,.84)*exp(-141.*r),glow);
     }`,
     }),
   )
@@ -119,6 +145,9 @@ export function sparkPassage(scene: T.Object3D) {
   return (time: number, eye: T.Vector3) => {
     particles.visible = eye.x > 12 && eye.x < 77 && eye.y < -12 && Math.abs(eye.z + 5) < 36
     if (!particles.visible) return
+    const upper = eye.y > -52
+    const lower = eye.y < -44
+    geo.setDrawRange(upper ? 0 : upperCount, lower ? Infinity : upperCount)
     if (time < last || time - last > 3) {
       for (const sample of wake) sample.w = time - 10
       last = -Infinity

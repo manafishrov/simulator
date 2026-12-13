@@ -133,8 +133,14 @@ export const references = {
   organ: [
     'The stone organ',
     'Dan’s Cave, Abaco, Bahamas',
-    'Columns and delicate hanging formations fill the flooded passages of Dan’s Cave. Here the survey line threads a gap in the stone at 68 metres.',
+    'Columns and delicate hanging formations fill the flooded passages of Dan’s Cave. Here the pillars reach from floor to ceiling across a twenty-metre drop.',
     'https://www.bahamascaves.com/exploration/dans-cave/',
+  ],
+  fireflies: [
+    'Sea fireflies',
+    'Western Caribbean Sea',
+    'In shallow Caribbean seagrass, tiny crustaceans called ostracods flash blue courtship signals. This chamber imagines their display far underground. Hold still and watch the pulses spread.',
+    'https://ocean.si.edu/ocean-life/invertebrates/you-light-my-world',
   ],
   brine: [
     'The black lake',

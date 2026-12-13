@@ -27,8 +27,10 @@ const hints: Record<Discovery, string> = {
   vents: 'Look for pale chimneys rising out of the dark.',
   espelho: 'Follow the flashes of gold and silver above the rocky ledge.',
   molasses: 'Slip into the sandy channels between the coral heads.',
-  organ: 'Follow the amber markers between the tall columns. Leave room for the tether.',
-  brine: 'Follow the amber markers downhill. Look for bubbles breaking through the lake.',
+  fireflies:
+    'Take the southern tunnel. Switch off your lamps and look for waves of blue-green flashes.',
+  organ: 'Look for golden columns in the lower chamber. Give the tether room to turn.',
+  brine: 'Look below the stone arch for bubbles breaking through a dark lake.',
   cathedral: 'Slip under the limestone shelf. Follow the flashes of silver out over the drop.',
   gypsum: 'Take the northern fork from the school of silver fish. Look for blades in the light.',
   ochre: 'Follow the southern fork into the dark. Sweep your lamps across the far wall.',
@@ -115,8 +117,10 @@ function closest(p: Location, found: Set<Discovery>, animals: Animal[]) {
   return best
 }
 
+const deepFinds: Discovery[] = ['organ', 'brine', 'fireflies']
+
 function lowerCourse(p: Location, id?: Discovery) {
-  const finish = id === 'organ' ? 4 : id === 'brine' ? 8 : undefined
+  const leaving = !id
   let path = traverse,
     segment = 0,
     nearest = Infinity
@@ -139,27 +143,34 @@ function lowerCourse(p: Location, id?: Discovery) {
       }
     }
   }
-  const shortcut = path === bypass
-  const east = finish === undefined ? p.x > 56 : id === 'brine'
-  const goal = shortcut || finish === undefined ? (east ? path.length - 1 : 0) : finish
+  const southern = id === 'fireflies'
+  const east = leaving || southern ? p.x > 56 : id === 'brine'
+  const switchRoute = !leaving && southern !== (path === bypass)
+  function junction(route: number[][]) {
+    const margin = route === traverse ? 1 : 0
+    return east ? route.length - 1 - margin : margin
+  }
+  let goal = east ? path.length - 1 : 0
+  if (switchRoute) goal = junction(path)
+  else if (!leaving) goal = southern ? 3 : id === 'organ' ? 4 : 8
   let next = goal > segment ? segment + 1 : segment
   const [a, b, c] = path[next]
   if (Math.hypot(p.x - a, p.y - b, p.z - c) < 1.7) {
     if (next !== goal) next += Math.sign(goal - next)
-    else if (shortcut) {
-      path = traverse
-      next = finish === undefined ? (east ? path.length - 1 : 0) : east ? path.length - 3 : 2
+    else if (switchRoute || (leaving && path === bypass)) {
+      path = path === bypass ? traverse : bypass
+      const inward = east ? -1 : 1
+      next = junction(path) + (leaving ? -inward : inward)
     }
   }
   const [x, y, z] = path[next]
-  const leaving = finish === undefined
   const text = leaving
-    ? t('Follow the survey line back up to the nearest shaft.')
-    : path === bypass
-      ? t('Follow the green markers to the junction, then take the amber line.')
+    ? t('Head back up through the tunnels. Look for blue light overhead at the shaft.')
+    : path === bypass && !southern
+      ? t('Leave the glowing swarm behind and take the deeper passage at the fork.')
       : locale() === 'nb'
-        ? hintsNb[id!]
-        : hints[id!]
+        ? hintsNb[id]
+        : hints[id]
   return {
     x,
     y: leaving && path === traverse && (next === 0 || next === path.length - 1) ? -34 : y,
@@ -172,11 +183,10 @@ export function createClue(found: Set<Discovery>, animals: Animal[]) {
   let lead: Lead | undefined
   function read(p: Location, heading = 0) {
     if (inLowerCave(p.x, p.y, p.z)) {
-      if (!lead || found.has(lead.id) || (lead.id !== 'organ' && lead.id !== 'brine')) {
-        const first = p.x < 56 ? 'organ' : 'brine'
-        lead =
-          sites.find((site) => site.id === first && !found.has(site.id)) ??
-          sites.find((site) => (site.id === 'organ' || site.id === 'brine') && !found.has(site.id))
+      if (!lead || found.has(lead.id) || !deepFinds.includes(lead.id)) {
+        const first: Discovery = p.z > 0 ? 'fireflies' : p.x < 56 ? 'organ' : 'brine'
+        const next = [first, ...deepFinds].find((id) => !found.has(id))
+        lead = sites.find((site) => site.id === next)
       }
       const course = lowerCourse(p, lead?.id)
       return guide(p, heading, course, course.text)
@@ -231,12 +241,12 @@ export function createClue(found: Set<Discovery>, animals: Animal[]) {
         text = t('Find the ball of silver fish. {hint}', { hint: text })
       }
     }
-    if (id === 'organ' || id === 'brine') {
+    if (deepFinds.includes(id)) {
       const east = id === 'brine'
       target = { x: east ? 76 : 37, y: east ? -47 : -39, z: -6 }
       text = east
-        ? t('Descend through the mist. Look for the survey line in a second shaft below it.')
-        : t('Dive beneath the silver fish. Look for the survey line going down through the floor.')
+        ? t('Dive through the mist. Look for a dark opening between the boulders below.')
+        : t('Descend beneath the silver fish. Look for a shaft in the floor among the blue sparks.')
     }
     return guide(p, heading, target, text)
   }
