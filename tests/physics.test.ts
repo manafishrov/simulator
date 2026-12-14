@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'vitest'
 import { Euler, Line3, Quaternion, Vector3 } from 'three'
-import { centre, gravity, loads } from '../src/dynamics.ts'
+import { accelerate, centre, gravity, loads, mass } from '../src/dynamics.ts'
 import hull from '../src/hull.json' with { type: 'json' }
 import { flowAt, maxLine, Simulation } from '../src/physics.ts'
 import { floorAt, rockRadius, rocks } from '../src/terrain.ts'
@@ -24,6 +24,14 @@ function stillWater() {
 }
 
 describe('vehicle dynamics', () => {
+  test('the assembled ROV weighs 3–4 kg before accounting for the water it accelerates', () => {
+    assert(mass >= 3 && mass <= 4)
+    const force = new Vector3(1, 1, 1)
+    accelerate(force, new Vector3())
+    assert(force.z > force.x && force.x > force.y)
+    assert(force.z < 1 / mass)
+  })
+
   test('each full motor produces 600 grams of thrust through its own rotor in either direction', () => {
     const force = new Vector3(),
       torque = new Vector3(),

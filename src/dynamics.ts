@@ -1,11 +1,19 @@
 import { Vector3 } from 'three'
 import hull from './hull.json' with { type: 'json' }
 
-export const mass = hull.mass
+export const mass = 3.5
 export const gravity = 9.81
 export const centre = new Vector3().fromArray(hull.com)
-const inertia = new Vector3().fromArray(hull.inertia).multiply(new Vector3(1.25, 1.35, 1.55))
-const addedMass = new Vector3(1.43, 1.72, 1.27).multiplyScalar(mass)
+const displacedMass = hull.mass
+const payloadRadius = 0.035
+const payloadLength = 0.16
+const transverse = payloadRadius ** 2 / 4 + payloadLength ** 2 / 12
+const payloadInertiaPerKg = new Vector3(transverse, transverse, payloadRadius ** 2 / 2)
+const inertia = new Vector3()
+  .fromArray(hull.inertia)
+  .multiply(new Vector3(1.25, 1.35, 1.55))
+  .addScaledVector(payloadInertiaPerKg, mass - displacedMass)
+const effectiveMass = new Vector3(0.43, 0.72, 0.27).multiplyScalar(displacedMass).addScalar(mass)
 const motors = hull.thrusters.map(({ position, axis }) => {
   const force = new Vector3().fromArray(axis).multiplyScalar(0.6 * gravity)
   return { force, torque: new Vector3().fromArray(position).sub(centre).cross(force) }
@@ -56,6 +64,6 @@ export function loads(
 }
 
 export function accelerate(force: Vector3, torque: Vector3) {
-  force.divide(addedMass)
+  force.divide(effectiveMass)
   torque.divide(inertia)
 }
