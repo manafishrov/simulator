@@ -80,6 +80,7 @@ export function addJellies(scene: T.Object3D, water: Pick<WaterUniforms, 'clock'
       varying vec2 local;
       varying vec3 eye;
       varying float golden;
+      varying vec3 bellNormal;
       void main() {
         golden = step(90.,instanceMatrix[3].x);
         local = uv;
@@ -92,6 +93,7 @@ export function addJellies(scene: T.Object3D, water: Pick<WaterUniforms, 'clock'
         p.y += .075*squeeze*smoothstep(.4,.98,length(position.xz));
         p.y += .17 * squeeze * p.y + .31 * sin(cycle - .7);
         p.xz += tail * (.13 * vec2(sin(cycle - tail),cos(cycle - tail)) + drift.xz);
+        bellNormal = mat3(instanceMatrix) * vec3(position.x,position.y/.2916,position.z);
         vec4 world = modelMatrix * instanceMatrix * vec4(p, 1.);
         world.xz += drift.xz * (3. * sin(clock * .23 + phase)) + .18 * vec2(sin(clock*.37 + phase), cos(phase + clock*.17));
         world.y += .17 * sin(phase + clock * .46);
@@ -102,6 +104,7 @@ export function addJellies(scene: T.Object3D, water: Pick<WaterUniforms, 'clock'
       varying vec2 local;
       varying vec3 eye;
       varying float golden;
+      varying vec3 bellNormal;
       void main() {
         float d = length(eye);
         float t = local.y;
@@ -111,19 +114,19 @@ export function addJellies(scene: T.Object3D, water: Pick<WaterUniforms, 'clock'
         } else if (t < 0.) {
           alpha = (.095 + .22 * pow(abs(local.x), 3.)) * smoothstep(-2., -1.6, t);
         } else {
-          vec3 n = normalize(cross(dFdx(eye), dFdy(eye)));
-          float rim = 1. - abs(dot(n, normalize(eye)));
+          vec3 n = normalize(bellNormal);
+          float rim = clamp(1. - abs(dot(n, normalize(eye))),0.,1.);
           float rays = pow(.5 + .5 * cos(local.x * 32. + sin(t * 6.)), 8.);
           vec2 lobe = abs(vec2(sin(local.x), cos(local.x))) * t;
           float ring = 1. - smoothstep(.012, .045, abs(length(lobe - .18) - .122));
           float branches = pow(.5+.5*cos(64.*local.x+.65*sin(t*15.+local.x*8.)),12.);
-          alpha = .033 + .33 * rim * rim + .105 * rays * t + .31 * ring
+          alpha = .022 + .61 * rim * rim + .135 * rays * t + .42 * ring
             + .17 * smoothstep(.88, .99, t) + .07*branches*smoothstep(.48,.89,t);
         }
-        vec3 pearl = mix(vec3(.78,.56,.68), vec3(.54,.84,.89), smoothstep(-.7,1.,t));
-        vec3 honey = mix(vec3(1.,.42,.14),vec3(1.,.78,.4),smoothstep(-.6,.99,t));
+        vec3 pearl = mix(vec3(.64,.19,.72), vec3(.16,.79,1.38), smoothstep(-.7,1.,t));
+        vec3 honey = mix(vec3(1.28,.22,.042),vec3(1.65,.84,.24),smoothstep(-.6,.99,t));
         pearl = mix(pearl,honey,golden);
-        gl_FragColor = vec4(pearl, alpha * smoothstep(.1,.65,d) * exp(-.09*d));
+        gl_FragColor = vec4(pearl, clamp(alpha,0.,1.) * smoothstep(.1,.65,d) * exp(-.145*d));
       }`,
   })
   const animals = [

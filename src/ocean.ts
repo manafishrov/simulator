@@ -198,8 +198,8 @@ const water = `
   vec3 scatter(vec3 ray) {
     float up = smoothstep(-.54, .62, ray.y + .022 * (cameraPosition.y + 6.));
     float incidence = clamp(dot(ray, skylight), 0., 1.);
-    vec3 deep = mix(vec3(.001, .006, .023), vec3(.002, .092, .183), up);
-    vec3 haze = deep + vec3(.005, .29, .27) * pow(up, 4.);
+    vec3 deep = mix(vec3(.0006, .0035, .012), vec3(.002, .074, .149), up);
+    vec3 haze = deep + vec3(.005, .30, .27) * pow(up, 4.);
     if (rayStrength > 0.) {
       vec2 shaft = ray.xz - ray.y * skylight.xz / skylight.y;
       float bearing = shaft.x * inversesqrt(dot(shaft, shaft) + .002);
@@ -220,9 +220,11 @@ const water = `
       haze = mix(haze,waterTint.rgb*light,waterTint.a);
     }
     haze *= mix(vec3(.12,.39,.32),vec3(1.),smoothstep(-33.,-4.,cameraPosition.y));
+    float window = smoothstep(-.36,.64,ray.y);
+    haze *= mix(vec3(.48,.61,.76), vec3(1.), window*window);
     haze *= sunlight * daylightLevel;
     float beam = headlight.w * smoothstep(.66,1.,dot(ray,headlight.xyz));
-    vec3 backscatter = vec3(.0013,.0042,.0049)*beam*beam*(1.+1.7*turbidity);
+    vec3 backscatter = vec3(.0018,.0051,.0066)*beam*beam*(1.+1.7*turbidity);
     if (cave < .001) return haze+backscatter;
     vec3 cavern = mix(vec3(.001,.005,.014), vec3(.003,.067,.104), up);
     cavern *= mix(vec3(.17,.34,.47),vec3(1.),smoothstep(-44.,-16.,cameraPosition.y));
@@ -278,9 +280,9 @@ function waterSurface(scene: T.Scene, uniforms: WaterUniforms) {
           float facing = clamp(dot(skylight, ray), .0, 1.);
           float skylightWindow = smoothstep(.48, .85, ray.y + .52 * (slope - .61));
           float glint = smoothstep(.68, .96, slope);
-          vec3 surface = mix(vec3(.001,.094,.167), vec3(.029,.565,.585), slope);
-          surface += vec3(.35,.61,.61) * skylightWindow * (.33 + slope * .84);
-          surface += vec3(.82,1.,.92) * pow(facing, 31.) * (.12 + glint * 2.1 + ripples.y);
+          vec3 surface = mix(vec3(.001,.051,.106), vec3(.018,.46,.55), slope);
+          surface += vec3(.31,.55,.58) * skylightWindow * (.16 + slope * .82);
+          surface += vec3(.82,1.,.92) * pow(facing, 31.) * (.04 + glint * 3.4 + ripples.y*.65);
           surface = mix(surface,waterTint.rgb*(.26+2.4*slope),waterTint.a*.77);
           color = mix(color, surface*sunlight, daylightLevel * (1.-smoothstep(-2.6,-1.25,cameraPosition.y)) * exp(-max(d,0.) * (.076+.17*turbidity)));
         }
@@ -300,6 +302,7 @@ function waterSurface(scene: T.Scene, uniforms: WaterUniforms) {
 }
 
 export type WaterUniforms = {
+  hdr: { value: boolean }
   waveScale: { value: number }
   sunlight: { value: number }
   daylightLevel: { value: number }
@@ -584,7 +587,7 @@ export function wetMaterial(
       )
     shader.fragmentShader =
       water +
-      'uniform sampler2D stone, grains;\nvarying vec3 world; varying vec2 localDetail; varying vec3 skinPoint;\n' +
+      'uniform bool hdr; uniform sampler2D stone, grains;\nvarying vec3 world; varying vec2 localDetail; varying vec3 skinPoint;\n' +
       shader.fragmentShader
         .replace(
           '#include <lights_pars_begin>',
@@ -750,7 +753,7 @@ export function wetMaterial(
         caustic *= texture2D(swell, uvWave.yx * 1.18 - clock * .013).b + .54;
         float surfaceLight = smoothstep(-20.,-3.,world.y);
         caustic = mix(caustic,.12,turbidity*.81);
-        diffuseColor.rgb *= mix(.68,.54 + caustic * 1.78,surfaceLight) * (.68 + .6 * broad);
+        diffuseColor.rgb *= mix(.68,.45 + caustic * 1.96 + .96*caustic*caustic,surfaceLight) * (.68 + .6 * broad);
         ${
           kind === 'sand'
             ? `
@@ -784,7 +787,7 @@ export function wetMaterial(
           vec3 oxide = ${
             kind === 'airframe'
               ? 'mix(vec3(.05,.072,.067),vec3(.39,.42,.34),pits)'
-              : 'mix(vec3(.094,.026,.008),vec3(.53,.151,.034),pits)'
+              : 'mix(vec3(.11,.021,.006),vec3(.72,.165,.028),pits)'
           };
           diffuseColor.rgb = mix(diffuseColor.rgb,oxide,rust*(.68+.31*streak));
           diffuseColor.rgb *= .56+.74*streak+.59*texture2D(swell,plate*.87).g;
@@ -950,7 +953,7 @@ export function wetMaterial(
           float rim = pow(1.-clamp(dot(normal,sight),0.,1.),3.);
           vec3 halfLight = normalize(sight + mat3(viewMatrix)*sun);
           float sheen = pow(max(0.,dot(normal,halfLight)), ${kind === 'tuna' || kind === 'fish' || kind === 'oarfish' ? '49.' : '23.'});
-          outgoingLight += vec3(.49,.81,.94) * (.058*rim+${kind === 'turtle' ? '.038' : kind === 'fish' ? '.91' : '.126'}*sheen) * (.38+.62*surfaceLight);
+          outgoingLight += vec3(.49,.85,1.) * (.18*rim+${kind === 'turtle' ? '.038' : kind === 'fish' ? '1.85' : '.24'}*sheen) * (.38+.62*surfaceLight);
         `
             : ''
         }
@@ -969,7 +972,7 @@ export function wetMaterial(
             ? `
           vec3 bisector = normalize(mat3(viewMatrix) * sun + normalize(vViewPosition));
           float glint = pow(max(0., dot(normal, bisector)), 21.);
-          outgoingLight += vec3(.65,.96,1.) * (.037 + 1.54 * glint);
+          outgoingLight += vec3(.65,.96,1.) * (.043 + 2.82 * glint);
         `
             : ''
         }
@@ -983,7 +986,7 @@ export function wetMaterial(
           kind === 'star' ||
           kind === 'crab'
             ? `
-          outgoingLight += diffuseColor.rgb * vec3(.51,.39,.32);
+          outgoingLight += diffuseColor.rgb * vec3(.71,.46,.36);
         `
             : ''
         }
@@ -991,6 +994,15 @@ export function wetMaterial(
           kind === 'wreck' || kind === 'airframe'
             ? `
           outgoingLight += diffuseColor.rgb*vec3(.38,.36,.28);
+        `
+            : ''
+        }
+        ${
+          kind === 'coral' || kind === 'fan' || kind === 'anemone'
+            ? `
+          float edgeLight = 1.-abs(dot(normal,normalize(vViewPosition)));
+          vec3 tissue = diffuseColor.rgb * vec3(1.42,1.08,.82);
+          outgoingLight += tissue * (.42 + 1.5*edgeLight*edgeLight);
         `
             : ''
         }
@@ -1008,6 +1020,16 @@ export function wetMaterial(
                      + .18*smoothstep(.69,.98,incidence);
           outgoingLight += max(twilight,shade*.82) * diffuseColor.rgb * spotLights[0].color * cone
             * (.15+.85*max(0.,dot(normal,toLamp/dLamp))) / (3.+dLamp*dLamp);
+          ${
+            kind === 'wreck' || kind === 'airframe'
+              ? `
+            vec3 lampHalf = normalize(toLamp/dLamp + normalize(vViewPosition));
+            float specular = pow(max(0.,dot(normal,lampHalf)),28.);
+            outgoingLight += spotLights[0].color*cone*(.035+.11*patina)*specular
+              * (1.-.86*rust)/(2.+dLamp*dLamp);
+          `
+              : ''
+          }
         #endif
         if (shade > .0) {
           float beam = daylightAt(world)*rayStrength;
@@ -1143,7 +1165,10 @@ export function wetMaterial(
             : ''
         }
         float peak = max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
-        if (peak > .49) outgoingLight *= (.49 + .51*(peak-.49)/(peak+.02))/peak;
+        if (peak > .49) {
+          float range = hdr ? 3.1 : .51;
+          outgoingLight *= (.49 + range*(peak-.49)/(peak-.49+range))/peak;
+        }
         float dist = length(world - cameraPosition);
         ${
           exposed
@@ -1417,7 +1442,7 @@ function seaFan() {
   const random = randomSequence(8230)
   function twig(x: number, y: number, z: number, a: number, length: number, level: number) {
     const bend = (random() - 0.5) * 0.48
-    const radius = 0.004 + 0.0028 * level
+    const radius = 0.006 + 0.0026 * level
     const first = points.length / 3
     const steps = level < 2 ? 1 : 2
     for (let k = 0; k <= steps; k++) {
@@ -1428,7 +1453,7 @@ function seaFan() {
         z += length * (random() - 0.5) * 0.32
       }
       const r = radius * (1 - ((level ? 0.24 : 0.72) * k) / steps)
-      const light = (0.93 - level * 0.145) * (1 + k * 0.13)
+      const light = (1.34 - level * 0.233) * (1 + k * 0.13)
       for (let j = 0; j < 4; j++) {
         const w = Math.cos((j * Math.PI) / 2) * r
         points.push(x + w * Math.cos(a), y - w * Math.sin(a), z + Math.sin((j * Math.PI) / 2) * r)
@@ -2199,6 +2224,7 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
   const motes = new T.Vector3()
   const uniforms = {
     waveScale,
+    hdr: { value: false },
     sunlight: { value: 1 },
     daylightLevel: { value: 1 },
     rayStrength: { value: 1 },

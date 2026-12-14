@@ -64,6 +64,7 @@ function plates() {
   const vertices: number[] = [],
     colors: number[] = [],
     indices: number[] = []
+  const segments = 40
   for (let j = 0; j < 4; j++) {
     const a = j * 2.4,
       radius = 0.42 - j * 0.042,
@@ -71,15 +72,15 @@ function plates() {
     for (const [r, h, tone] of [
       [0, 0, 0.28],
       [0.73, 0.083, 0.83],
-      [0.95, 0.13, 1],
-      [1, 0.14, 1.92],
+      [0.95, 0.13, 0.87],
+      [1, 0.14, 2.58],
       [0.98, 0.1, 0.67],
       [0.04, -0.086, 0.26],
     ]) {
       const base = vertices.length / 3
-      for (let i = 0; i < 18; i++) {
-        const b = (i * Math.PI) / 9,
-          curl = Math.sin(5 * b + a) + 0.52 * Math.sin(9 * b - a)
+      for (let i = 0; i < segments; i++) {
+        const b = (i * Math.PI * 2) / segments,
+          curl = Math.sin(5 * b + a) + 0.52 * Math.sin(9 * b - a) + 0.23 * Math.cos(14 * b + 2 * a)
         const d = r * radius * (1 + 0.083 * curl)
         vertices.push(
           offset * Math.sin(a) + Math.sin(b) * d,
@@ -88,8 +89,8 @@ function plates() {
         )
         colors.push(tone, tone * (0.71 + 0.29 * r), tone * (0.42 + 0.58 * r))
         const k = base + i,
-          n = base + ((i + 1) % 18)
-        if (r) indices.push(k - 18, k, n, k - 18, n, n - 18)
+          n = base + ((i + 1) % segments)
+        if (r) indices.push(k - segments, k, n, k - segments, n, n - segments)
       }
     }
   }
@@ -164,8 +165,8 @@ export function reefGrowth(
   const probe = new T.Raycaster()
   const random = randomSequence(37)
   const groups = [
-    { shape: staghorn(), palette: [0xd39458, 0xe1b972, 0xd79e89, 0xb390b8] },
-    { shape: plates(), palette: [0xd37660, 0x9f5949, 0xe5a365, 0xba667b] },
+    { shape: staghorn(), palette: [0xe1783e, 0xf1ae56, 0xed786d, 0xaa75c8] },
+    { shape: plates(), palette: [0xec604a, 0x2bb9ac, 0xf69948, 0xd94476] },
     { shape: mound(), palette: [0xb0883d, 0x9d994b, 0xc59767, 0x899772] },
     { shape: turf(), palette: [0x69702d, 0x70652d, 0x40602e, 0x772f27, 0x544021] },
   ].map((group) => ({ ...group, poses: [] as T.Matrix4[] }))

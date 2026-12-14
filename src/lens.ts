@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { WaterUniforms } from './ocean'
 import { randomSequence } from './terrain.ts'
 import { balances, denoise } from './video.ts'
 import type { Profile } from './profile.ts'
@@ -73,9 +74,75 @@ function fracture() {
   return new T.CanvasTexture(canvas)
 }
 
-export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
+function bloomPass(source: T.Texture, filter: string) {
+  const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false })
+  const mesh = new T.Mesh(
+    new T.PlaneGeometry(2, 2),
+    new T.ShaderMaterial({
+      uniforms: { source: { value: source } },
+      depthTest: false,
+      depthWrite: false,
+      vertexShader: `
+        varying vec2 coord;
+        void main() {
+          coord = uv;
+          gl_Position = vec4(position.xy, 0., 1.);
+        }`,
+      fragmentShader: `
+        varying vec2 coord;
+        uniform sampler2D source;
+        void main() {
+          vec2 d = 1. / vec2(textureSize(source, 0));
+          ${filter}
+          gl_FragColor = vec4(light, 1.);
+        }`,
+    }),
+  )
+  return { mesh, target }
+}
+
+export function createLens(renderer: T.WebGLRenderer, water: Pick<WaterUniforms, 'swell' | 'hdr'>) {
   const wet = new WetLens()
-  const feed = new T.WebGLRenderTarget(1, 1, { colorSpace: T.SRGBColorSpace })
+  const supported =
+    renderer.extensions.has('EXT_color_buffer_float') ||
+    renderer.extensions.has('EXT_color_buffer_half_float')
+  const gl = renderer.getContext()
+  const multisample =
+    supported &&
+    gl instanceof WebGL2RenderingContext &&
+    gl.getContextAttributes()?.antialias &&
+    gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES).includes(2)
+  const linear = new T.WebGLRenderTarget(1, 1, {
+    type: T.HalfFloatType,
+    samples: multisample ? 2 : 0,
+    resolveDepthBuffer: false,
+  })
+  const standard = new T.WebGLRenderTarget(1, 1, { colorSpace: T.SRGBColorSpace })
+  const bright = bloomPass(
+    linear.texture,
+    `
+    vec3 light = vec3(0.);
+    for (int i = -1; i <= 1; i += 2) {
+      for (int j = -1; j <= 1; j += 2) {
+        vec3 c = texture2D(source, coord + vec2(i,j)*d).rgb;
+        float peak = max(c.r,max(c.g,c.b));
+        light += .25*c*smoothstep(.22,.85,peak);
+      }
+    }
+  `,
+  )
+  const glow = bloomPass(
+    bright.target.texture,
+    `
+    vec3 light = vec3(0.);
+    for (int i = -1; i <= 1; i++) {
+      for (int j = -1; j <= 1; j++) {
+        float weight = (i == 0 ? .4 : .3) * (j == 0 ? .4 : .3);
+        light += weight*texture2D(source, coord + vec2(i,j)*d*1.45).rgb;
+      }
+    }
+  `,
+  )
   const screen = new T.Scene()
   const quadCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   const dimensions = new T.Vector2()
@@ -88,8 +155,10 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
     flip: { value: new T.Vector2() },
     sharpen: { value: 0 },
     wet: { value: false },
-    image: { value: feed.texture },
-    swell: { value: swell },
+    hdr: water.hdr,
+    image: { value: linear.texture },
+    bloom: { value: glow.target.texture },
+    swell: water.swell,
     port: { value: new T.Matrix4() },
     gravity: { value: new T.Vector2() },
     aspect: { value: 1 },
@@ -122,13 +191,13 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
         gl_Position = vec4(position.xy, 0., 1.);
       }`,
         fragmentShader: `
-      uniform sampler2D image, swell, cracks;
+      uniform sampler2D image, swell, cracks, bloom;
       uniform float aspect, clock, age, runoff, bubbles, seed;
       uniform vec2 gravity, flip;
       uniform vec4 grade;
       uniform vec3 balance;
       uniform float sharpen, flood;
-      uniform bool wet;
+      uniform bool wet, hdr;
       varying vec2 coord;
       varying float height;
 
@@ -212,9 +281,23 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
             + texture2D(image,uv+vec2(d.x,-d.y)).rgb + texture2D(image,uv-vec2(d.x,-d.y)).rgb);
           color += sharpen * (color-mean);
         }
-        color *= balance;
+        if (hdr) {
+          vec2 radius = .58/vec2(textureSize(bloom,0));
+          vec3 halo = .25*(texture2D(bloom,uv+radius).rgb + texture2D(bloom,uv-radius).rgb
+            + texture2D(bloom,uv+vec2(radius.x,-radius.y)).rgb + texture2D(bloom,uv-vec2(radius.x,-radius.y)).rgb);
+          color += .26 * halo / (1. + 2.8*max(halo.r,max(halo.g,halo.b)));
+          color = max(vec3(0.), color * balance * grade.w);
+          float luminance = dot(color, vec3(.2126,.7152,.0722));
+          color *= .66 + .79*luminance/(.11+luminance);
+          float peak = max(color.r, max(color.g,color.b));
+          float excess = max(0., peak-.55);
+          color *= 1. - excess*excess / max(.001,peak*(.45+excess));
+          color = mix(color,vec3(1.),.46*excess/(1.6+excess));
+        } else {
+          color *= balance * grade.w;
+        }
         color = mix(vec3(dot(color,vec3(.2126,.7152,.0722))),color,grade.z);
-        color = (color*grade.w-.18)*grade.y + .18 + grade.x;
+        color = (color-.18)*grade.y + .18 + grade.x;
         gl_FragColor = vec4(max(color,vec3(0.)), 1.);
         #include <colorspace_fragment>
       }`,
@@ -225,10 +308,13 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
   async function prepare(scene: T.Scene, camera: T.Camera) {
     const display = renderer.compileAsync(scene, camera)
     const lens = renderer.compileAsync(screen, quadCamera)
-    renderer.setRenderTarget(feed)
+    renderer.setRenderTarget(supported ? linear : standard)
     const submerged = renderer.compileAsync(scene, camera)
     renderer.setRenderTarget(null)
-    await Promise.all([display, lens, submerged])
+    const passes = supported
+      ? [bright, glow].map(({ mesh }) => renderer.compileAsync(mesh, quadCamera))
+      : []
+    await Promise.all([display, lens, submerged, ...passes])
   }
 
   function render(
@@ -256,21 +342,39 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
       saturation !== 1 ||
       sharpness !== 1 ||
       exposureValue
-    if (!onboard || (!active && !adjusted && !flood)) {
+    const hdr = water.hdr.value
+    const feed = hdr ? linear : standard
+    if (!hdr && (!onboard || (!active && !adjusted && !flood))) {
       renderer.render(scene, camera)
       return
     }
     if (flood) uniforms.cracks.value ??= fracture()
     uniforms.flood.value = flood
-    uniforms.wet.value = active
-    uniforms.grade.value.set(brightness, contrast, saturation, 2 ** exposureValue)
-    uniforms.balance.value.fromArray(balances[config.awb])
-    uniforms.sharpen.value = sharpness - 1 - denoise[config.denoise]
-    uniforms.flip.value.set(x, y)
+    uniforms.image.value = feed.texture
+    uniforms.wet.value = onboard && active
+    if (onboard) {
+      uniforms.grade.value.set(brightness, contrast, saturation, 2 ** exposureValue)
+      uniforms.balance.value.fromArray(balances[config.awb])
+      uniforms.sharpen.value = sharpness - 1 - denoise[config.denoise]
+      uniforms.flip.value.set(x, y)
+    } else {
+      uniforms.grade.value.set(0, 1, 1, 1)
+      uniforms.balance.value.setScalar(1)
+      uniforms.sharpen.value = 0
+      uniforms.flip.value.setScalar(1)
+    }
     renderer.getDrawingBufferSize(dimensions)
     feed.setSize(dimensions.x, dimensions.y)
     renderer.setRenderTarget(feed)
     renderer.render(scene, camera)
+    if (hdr) {
+      bright.target.setSize(Math.ceil(dimensions.x / 4), Math.ceil(dimensions.y / 4))
+      glow.target.setSize(Math.ceil(dimensions.x / 8), Math.ceil(dimensions.y / 8))
+      renderer.setRenderTarget(bright.target)
+      renderer.render(bright.mesh, quadCamera)
+      renderer.setRenderTarget(glow.target)
+      renderer.render(glow.mesh, quadCamera)
+    }
     renderer.setRenderTarget(null)
     uniforms.port.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
     const m = camera.matrixWorld.elements
@@ -283,5 +387,8 @@ export function createLens(renderer: T.WebGLRenderer, swell: T.Texture) {
     uniforms.bubbles.value = wet.bubbles
     renderer.render(screen, quadCamera)
   }
-  return { render, prepare }
+  function setPerformanceMode(enabled: boolean) {
+    water.hdr.value = supported && !enabled
+  }
+  return { render, prepare, setPerformanceMode }
 }

@@ -77,7 +77,7 @@ async function start() {
   let pressureNotice: HTMLElement | undefined
   let loss: { cause: LossCause; depth: number; elapsed: number } | undefined
   const ocean = createOcean(scene, sim.position)
-  const { render, prepare } = createLens(renderer, ocean.uniforms.swell.value)
+  const { render, prepare, setPerformanceMode } = createLens(renderer, ocean.uniforms)
   const jellies = addJellies(ocean.submerged, ocean.uniforms)
   const tether = createTether(scene, sim)
   const lamp = new THREE.SpotLight(0xe2f7ff, 32, 10, 0.52, 0.85, 2)
@@ -215,7 +215,9 @@ async function start() {
     music.sound = sound.value === 'on'
   }
   const graphics = document.querySelector<HTMLSelectElement>('#graphics')!
+  setPerformanceMode(graphics.value === 'speed')
   graphics.onchange = () => {
+    setPerformanceMode(graphics.value === 'speed')
     quality = graphics.value === 'speed' ? 0.65 : 1
     frameCount = frameTime = 0
     resize()
@@ -360,7 +362,7 @@ async function start() {
       tether(shot.camera, launch.rig)
       ocean.update(shot.time, shot.camera, sim.currentSpeed)
       renderer.setSize(innerWidth, innerHeight, false)
-      renderer.render(scene, shot.camera)
+      render(scene, shot.camera, shot.eye, shot.time, false, hud.profile.camera)
       launch.cache(canvas)
     }
     resize()

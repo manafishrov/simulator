@@ -130,7 +130,7 @@ export function sparkPassage(scene: T.Object3D) {
         glow=(.05+.32*pow(flicker,5.)+.84*pow(.5+.5*wave,8.)+.9*pulse)*exp(-.14*d);
       }
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
-      gl_PointSize=clamp((17.+12.*sin(seed)+17.*pulse+14.*swarm)/max(.1,d),2.,40.);
+      gl_PointSize=clamp((16.+10.*sin(seed)+15.*pulse+9.*swarm)/max(.1,d),2.,23.);
     }`,
       fragmentShader: `
     varying float glow,swarm;
@@ -138,7 +138,7 @@ export function sparkPassage(scene: T.Object3D) {
       vec2 d=gl_PointCoord-.5;
       float r=dot(d,d);
       vec3 fringe=mix(vec3(.015,.42,1.),vec3(.012,.82,.69),swarm);
-      gl_FragColor=vec4(fringe*exp(-17.*r)+vec3(.3,1.,.84)*exp(-141.*r),glow);
+      gl_FragColor=vec4(fringe*.43*exp(-27.*r)+vec3(.3,1.,.84)*exp(-158.*r),glow);
     }`,
     }),
   )
