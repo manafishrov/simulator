@@ -144,9 +144,7 @@ export const nb: Record<string, string> = {
     'Turtall, effekt og temperaturer er beregnet i simulatoren.',
   Music: 'Musikk',
   Pause: 'Pause',
-  'Relief from': 'Terrengdata fra',
-  'Source code': 'Kildekode',
-  'Model credits': 'Modellkilder',
+  'Source and credits': 'Kildekode og kreditering',
   'Saved on this device': 'Lagret på denne enheten',
   'Storage unavailable · Changes last for this session':
     'Lagring utilgjengelig · Endringer gjelder bare for denne økten',

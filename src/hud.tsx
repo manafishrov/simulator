@@ -199,27 +199,12 @@ function SettingsShell(props: { sim: Simulation; lights: boolean; toggleLights: 
                 {t('Pause')} <kbd>Esc</kbd>
               </p>
               <p>
-                {t('Relief from')}{' '}
                 <a
-                  href="https://registry.opendata.aws/terrain-tiles/"
+                  href="https://github.com/manafishrov/simulator#license"
                   target="_blank"
                   rel="noopener"
                 >
-                  Mapzen Terrain Tiles
-                </a>{' '}
-                · NOAA ETOPO1
-              </p>
-              <p>
-                <a href="https://github.com/manafishrov/simulator" target="_blank" rel="noopener">
-                  {t('Source code')}
-                </a>
-                {' · '}
-                <a
-                  href="https://github.com/manafishrov/simulator/blob/47cfd2abf61b8db6eed259c7437c50e29d2d1c81/README.md#third-party-models"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  {t('Model credits')}
+                  {t('Source and credits')}
                 </a>
               </p>
             </section>
