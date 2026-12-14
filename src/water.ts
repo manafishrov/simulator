@@ -44,7 +44,7 @@ export class WaterColumn {
     const silt =
       (1 - atlantic) *
       mud *
-      (0.38 + 0.62 * (1 - smoothstep(clearance, 0.6, 8))) *
+      (0.38 + 0.62 * (1 - smoothstep(clearance, 0.4, 9.1))) *
       (1 - smoothstep(depth, 14, 33))
     const bloom = Math.max(
       plume(-185, -77, 52, 55, 0.28),
@@ -61,8 +61,8 @@ export class WaterColumn {
     const mix = silt + green + mineral + atlantic + deep
     this.tint.set(
       0.153 * silt + 0.026 * green + 0.028 * mineral + 0.016 * atlantic + 0.013 * deep,
-      0.104 * silt + 0.143 * green + 0.204 * mineral + 0.091 * atlantic + 0.155 * deep,
-      0.044 * silt + 0.068 * green + 0.215 * mineral + 0.32 * atlantic + 0.088 * deep,
+      0.104 * silt + 0.143 * green + 0.204 * mineral + 0.091 * atlantic + 0.143 * deep,
+      0.044 * silt + 0.068 * green + 0.215 * mineral + 0.32 * atlantic + 0.108 * deep,
       mix,
     )
     if (mix > 0) {
@@ -76,14 +76,19 @@ export class WaterColumn {
     )
     const opticalDepth = depth * (1 + 0.32 * silt + 0.13 * green - 0.22 * atlantic)
     this.rays = 1 - smoothstep(opticalDepth, 2, 12)
-    this.daylight = Math.exp(
-      -0.086 * Math.max(0, opticalDepth - 5) - 0.004 * Math.max(0, opticalDepth - 14) ** 2,
+    const absorption =
+      0.047 * Math.max(0, opticalDepth - 5) + 0.0017 * Math.max(0, opticalDepth - 22) ** 2
+    const shadow =
+      0.086 * Math.max(0, opticalDepth - 5) + 0.004 * Math.max(0, opticalDepth - 14) ** 2
+    this.daylight = Math.exp(-MathUtils.lerp(absorption, shadow, this.cave))
+    const haze = MathUtils.lerp(
+      0.255 + 0.405 * silt + 0.06 * green - 0.135 * atlantic - 0.03 * mineral + 0.025 * deep,
+      0.327,
+      this.cave,
     )
-    const haze =
-      0.455 + 0.26 * silt + 0.12 * green - 0.24 * atlantic - 0.09 * mineral - 0.128 * this.cave
     this.extinction.set(
       haze + 0.17 + 0.12 * deep,
-      haze + 0.038 * atlantic,
+      haze + 0.025 * atlantic,
       haze + 0.14 * silt + 0.085 * green + 0.08 * deep + 0.012 * mineral,
     )
     this.turbidity = silt + 0.45 * green + 0.12 * mineral

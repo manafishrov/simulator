@@ -12,6 +12,7 @@ import {
 } from 'three'
 import { bottomAt, inLowerCave, insideBed, traverse, bypass, lowerSpan } from '../src/lowerCave.ts'
 import { blocked } from '../src/visibility.ts'
+import { createCamera } from '../src/camera.ts'
 import { WaterColumn } from '../src/water.ts'
 import { collideHeadland } from '../src/contacts.ts'
 import { randomDrop, revisitDrop } from '../src/drop.ts'
@@ -310,22 +311,26 @@ test('the log stores only unique discovery IDs and restores valid entries after 
   )
 })
 
-test('drops cover open water across the survey, clear of the cave, rocks and reward sites', () => {
+test('random drops cover shallow shelves across the survey, clear of the cave, rocks and reward sites', () => {
   const random = randomSequence(184)
   const cells = new Set<string>()
+  const quadrants = [0, 0, 0, 0]
   const sites = [...landmarks, ...wrecks]
   let nearby = 0
   const { models, scenery } = dive()
   const camera = new PerspectiveCamera(71, 4 / 3)
   const observe = createLog(models, (id) => assert.fail('free discovery at drop: ' + id))
-  for (let i = 0; i < 500; i++) {
+  for (let i = 0; i < 1000; i++) {
     const { x, z } = randomDrop(random)
     assert(Math.hypot((x + 48) / 166, z / 164) <= 1)
     const nearest = Math.min(...sites.map((s) => Math.hypot(s.x - x, s.z - z)))
     assert(nearest < 80)
     if (nearest < 45) nearby++
-    cells.add(Math.floor(x / 12) + ',' + Math.floor(z / 12))
-    assert(floorAt(x, z) < -6.9)
+    cells.add(Math.floor(x / 5) + ',' + Math.floor(z / 5))
+    quadrants[Number(x > -48) + 2 * Number(z > 0)]++
+    const depth = -floorAt(x, z)
+    assert(depth >= 10 && depth <= 18)
+    assert(floorAt(x - 2, z + 0.5) >= -17)
     assert(!Number.isFinite(heightAt(crown, x, z)))
     assert(
       rocks.every((r) => r.y + r.ry < -6.5 || Math.hypot((r.x - x) / r.rx, (r.z - z) / r.rz) > 1),
@@ -334,7 +339,43 @@ test('drops cover open water across the survey, clear of the cave, rocks and rew
     observe(camera, [], scenery)
   }
   assert(cells.size > 200)
-  assert(nearby > 300)
+  assert(quadrants.every((count) => count >= 30))
+  assert(nearby > 600)
+})
+
+test('a straight descent brings the shelf into the level camera view within ten seconds', () => {
+  const sim = new Simulation()
+  const water = new WaterColumn()
+  const target = new Vector3()
+  const view = createCamera()
+  const screen = new Vector3()
+  const random = randomSequence(7814)
+  for (let i = 0; i < 16; i++) {
+    const { x, z } = randomDrop(random)
+    sim.reset(0, x, z)
+    sim.stabilized = true
+    let visible = false
+    for (let step = 0; step < 1200 && !visible; step++) {
+      sim.step(1 / 120, [0, 0, 1])
+      if (step % 12) continue
+      view.update(sim, 4 / 3, false)
+      view.camera.updateMatrixWorld()
+      const eye = view.camera.position
+      water.sample(eye.x, eye.y, eye.z)
+      for (const slope of [-0.55, 0, 0.55]) {
+        for (let d = 2; d <= 10; d += 0.5) {
+          target.set(eye.x + slope * d, 0, eye.z - d)
+          target.y = floorAt(target.x, target.z)
+          screen.copy(target).project(view.camera)
+          if (Math.abs(screen.x) < 1 && Math.abs(screen.y) < 1 && !water.masks(eye, target)) {
+            visible = true
+            break
+          }
+        }
+      }
+    }
+    assert(visible, 'empty descent at ' + [x, z])
+  }
 })
 
 test('every logged find has a clear surface approach and a clear tether at handover', () => {

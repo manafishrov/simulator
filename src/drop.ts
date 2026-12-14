@@ -2,6 +2,7 @@ import { Vector3 } from 'three'
 import type { Discovery } from './atlas.ts'
 import { nearbyRocks, type WreckContacts } from './contacts.ts'
 import { chartPins, type Location } from './discoveries.ts'
+import { midwater } from './driftingGroups.ts'
 import { inLowerCave } from './lowerCave.ts'
 import type { Species, createWildlife } from './wildlife.ts'
 import { nearDestination } from './destinationSites.ts'
@@ -19,6 +20,8 @@ import {
   wrecks,
 } from './terrain.ts'
 
+const shallowGroups = midwater.filter(({ position }) => position.y > -12)
+
 export function randomDrop(random = randomSequence(Math.floor(Math.random() * 2 ** 32))) {
   for (;;) {
     const a = random() * Math.PI * 2
@@ -32,10 +35,15 @@ export function randomDrop(random = randomSequence(Math.floor(Math.random() * 2 
       z < headland.z + headland.depth + 6
     )
       continue
+    const depth = -floorAt(x, z)
+    if (depth < 10 || depth > 18 || floorAt(x - 2, z + 0.5) < -17) continue
+    const ahead = -floorAt(x, z - 4)
+    if (ahead < 6.6 || ahead > depth + 2 || floorAt(x, z - 3) > -6.6) continue
+    const ridge = Math.max(floorAt(x - 4, z - 5), floorAt(x + 1, z - 5), -ahead)
+    if (ridge < -15) continue
     if (reefSites.some((s) => Math.hypot(s.x - x, s.z - z) < s.radius + 10)) continue
     if (surveyLines.some(({ top }) => Math.hypot(top[0] - x, top[2] - z) < 6)) continue
     if (nearDestination(x, z, 7) || wrecks.some((s) => inFootprint(s, x, z, 10))) continue
-    if (floorAt(x, z) > -7 || floorAt(x, z - 3) > -6.6) continue
     if (
       rocks.some(
         (s) =>
@@ -43,6 +51,23 @@ export function randomDrop(random = randomSequence(Math.floor(Math.random() * 2 
           Math.abs(s.x - x) < s.rx + 2.5 &&
           s.z > z - s.rz - 4 &&
           s.z < z + s.rz + 2.5,
+      )
+    )
+      continue
+    const wildlife = shallowGroups.some(({ position }) => {
+      const forward = z - position.z
+      return forward > 3 && forward < 8 && Math.abs(position.x - x + 0.7) < 0.6 * forward
+    })
+    if (
+      !wildlife &&
+      depth + ridge < 2 &&
+      !rocks.some(
+        (r) =>
+          r.ry > 1 &&
+          r.y + r.ry > -13 &&
+          Math.abs(r.x - x + 1) < 3 + r.rx &&
+          r.z < z - 2 &&
+          r.z > z - 7 - r.rz,
       )
     )
       continue

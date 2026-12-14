@@ -109,7 +109,13 @@ const reaches = valleys.flatMap((path) =>
   }),
 )
 
-function valleyFloor(x: number, z: number, shelf: number) {
+export const headland = { x: 14, z: -50, width: 110, depth: 90, step: 0.5 }
+export const reefSites = [
+  { id: 'espelho', x: -81, y: -9, z: -76, radius: 6 },
+  { id: 'molasses', x: 98, y: -12, z: -76, radius: 6 },
+] as const
+
+function valleyFloor(x: number, z: number, shelf: number, terrace: number) {
   const u =
     x +
     6 * Math.sin(0.061 * z + 0.026 * x) +
@@ -127,7 +133,9 @@ function valleyFloor(x: number, z: number, shelf: number) {
       dz = v - r.b
     const t = Math.max(0, Math.min(1, (dx * r.u + dz * r.v) / r.length2))
     const across = Math.sqrt((dx - t * r.u) ** 2 + (dz - t * r.v) ** 2) / (r.w + t * r.dw)
-    const cut = smooth((1 - across) * 1.24)
+    const lip = 0.07 * smooth((1 - across) * 3.6)
+    const wall = smooth((0.75 - across) * 2.2)
+    const cut = terrace * (lip + 0.93 * wall) + (1 - terrace) * smooth((1 - across) * 1.24)
     bottom = Math.min(bottom, shelf + cut * (-r.d - t * r.dd - shelf))
   }
   return bottom
@@ -149,7 +157,7 @@ function relief(x: number, z: number) {
   )
 }
 
-function bed(x: number, z: number) {
+function bed(x: number, z: number, preserveDepth = false) {
   const shelf = smooth((-z - 5) / 41)
   const east = smooth((x - 9) / 31)
   const trench = smooth(1 - ((x - 64) / 22) ** 2 - ((z + 24) / 16) ** 2)
@@ -171,7 +179,22 @@ function bed(x: number, z: number) {
     7 * trench -
     bathymetry(x, z) +
     bankRelief
-  const cut = valleyFloor(x, z, shelfFloor)
+  let margin = Math.max(
+    headland.x - x,
+    x - headland.x - headland.width,
+    headland.z - z,
+    z - headland.z - headland.depth,
+  )
+  for (const reef of reefSites) {
+    margin = Math.min(margin, Math.sqrt((x - reef.x) ** 2 + (z - reef.z) ** 2) - reef.radius - 6)
+  }
+  const terrace = preserveDepth ? 0 : smooth(margin / 18)
+  const cut = valleyFloor(
+    x,
+    z,
+    shelfFloor + Math.max(0, -shelfFloor - 12) * 0.72 * terrace,
+    terrace,
+  )
   const spit =
     smooth((z + 41) / 24) * smooth((x + 30) / 23) * smooth((37 - x) / 18) * smooth((32 - z) / 25)
   let bottom = cut + spit * (shelfFloor - cut)
@@ -287,7 +310,7 @@ const sites = [
 ] as const
 export const wrecks = sites.map((s) => ({
   grade: 0,
-  y: bed(s.x, s.z) - 0.32,
+  y: bed(s.x, s.z, true) - 0.32,
   ...s,
   name: references[s.id][0],
 }))
@@ -452,7 +475,6 @@ export const skylights = [
   [104, -10, 3.2],
   [31, -31, 1.9],
 ]
-export const headland = { x: 14, z: -50, width: 110, depth: 90, step: 0.5 }
 const { x: west, z: north, width, depth, step } = headland
 export const columns = width / step + 1,
   rows = depth / step + 1
@@ -657,6 +679,10 @@ function makeReef() {
       if ((a > 6 && a < 137 && b > -61 && b < 52) || (Math.abs(a) < 11 && b > -52 && b < 18))
         continue
       if (wrecks.some((s) => inFootprint(s, a, b, r + 4)) || nearDestination(a, b, r + 3)) continue
+      if (
+        reefSites.some((site) => (a - site.x) ** 2 + (b - site.z) ** 2 < (site.radius + r + 3) ** 2)
+      )
+        continue
       const h = Math.min((-floorAt(a, b) - 3.5) / 1.14, height * (0.47 + random() * 0.61))
       if (h < 0.45) continue
       reef.push(outcrop(a, b, r * (0.49 + 0.51 * Math.abs(v)), h, r * (0.49 + 0.51 * Math.abs(u))))
@@ -707,11 +733,6 @@ function makeReef() {
   }
   return reef
 }
-export const reefSites = [
-  { id: 'espelho', x: -81, y: -9, z: -76, radius: 6 },
-  { id: 'molasses', x: 98, y: -12, z: -76, radius: 6 },
-] as const
-
 export const ledges = [
   ...reefSites,
   ...[

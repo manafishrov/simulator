@@ -1,3 +1,4 @@
+import { driftingGroups } from './driftingGroups'
 import { deepWater } from './caveSurvey.ts'
 import { cutShafts } from './lowerCave.ts'
 import { animalMotion, animalSkin } from './encounterArt'
@@ -196,9 +197,9 @@ const water = `
     return mix(color,mist,opacity);
   }
   vec3 scatter(vec3 ray) {
-    float up = smoothstep(-.54, .62, ray.y + .022 * (cameraPosition.y + 6.));
+    float up = smoothstep(-.54, .62, ray.y + .009 * (cameraPosition.y + 6.));
     float incidence = clamp(dot(ray, skylight), 0., 1.);
-    vec3 deep = mix(vec3(.0006, .0035, .012), vec3(.002, .074, .149), up);
+    vec3 deep = mix(vec3(.001, .014, .025), vec3(.003, .103, .159), up);
     vec3 haze = deep + vec3(.005, .30, .27) * pow(up, 4.);
     if (rayStrength > 0.) {
       vec2 shaft = ray.xz - ray.y * skylight.xz / skylight.y;
@@ -219,12 +220,13 @@ const water = `
       }
       haze = mix(haze,waterTint.rgb*light,waterTint.a);
     }
-    haze *= mix(vec3(.12,.39,.32),vec3(1.),smoothstep(-33.,-4.,cameraPosition.y));
+    haze *= mix(vec3(.15,.55,.47),vec3(1.),smoothstep(-54.,-6.,cameraPosition.y));
     float window = smoothstep(-.36,.64,ray.y);
-    haze *= mix(vec3(.48,.61,.76), vec3(1.), window*window);
+    haze *= mix(vec3(.52,.74,.83), vec3(1.), window*window);
     haze *= sunlight * daylightLevel;
-    float beam = headlight.w * smoothstep(.66,1.,dot(ray,headlight.xyz));
-    vec3 backscatter = vec3(.0018,.0051,.0066)*beam*beam*(1.+1.7*turbidity);
+    float along = dot(ray,headlight.xyz);
+    float beam = .27*smoothstep(.69,.99,along) + .73*smoothstep(.86,1.,along);
+    vec3 backscatter = vec3(.0028,.0072,.0084)*headlight.w*beam*(1.+1.7*turbidity);
     if (cave < .001) return haze+backscatter;
     vec3 cavern = mix(vec3(.001,.005,.014), vec3(.003,.067,.104), up);
     cavern *= mix(vec3(.17,.34,.47),vec3(1.),smoothstep(-44.,-16.,cameraPosition.y));
@@ -1016,10 +1018,10 @@ export function wetMaterial(
           vec3 toLamp = spotLights[0].position + vViewPosition;
           float dLamp = max(.1,length(toLamp));
           float incidence = dot(toLamp/dLamp,spotLights[0].direction);
-          float cone = .82*smoothstep(spotLights[0].coneCos,spotLights[0].penumbraCos,incidence)
-                     + .18*smoothstep(.69,.98,incidence);
-          outgoingLight += max(twilight,shade*.82) * diffuseColor.rgb * spotLights[0].color * cone
-            * (.15+.85*max(0.,dot(normal,toLamp/dLamp))) / (3.+dLamp*dLamp);
+          float cone = .74*smoothstep(spotLights[0].coneCos,spotLights[0].penumbraCos,incidence)
+                     + .26*smoothstep(.69,.98,incidence);
+          outgoingLight += max(.24+1.13*twilight,shade) * diffuseColor.rgb * spotLights[0].color * cone
+            * (.22+.78*max(0.,dot(normal,toLamp/dLamp))) / (4.+.82*dLamp*dLamp);
           ${
             kind === 'wreck' || kind === 'airframe'
               ? `
@@ -1703,7 +1705,7 @@ function kelp(scene: T.Group, uniforms: WaterUniforms) {
   ]) {
     clump(x, floorAt(x, z) - 0.08, z, height)
   }
-  for (let i = 0; i < 240; i++) {
+  for (let i = 0; i < 520; i++) {
     const cx = random() * 337 - 228,
       cz = random() * 403 - 207
     if (floorAt(cx, cz) < -19 || (cx > 10 && cz > -50 && cz < 40)) continue
@@ -2105,11 +2107,15 @@ function sprats(scene: T.Group, uniforms: WaterUniforms) {
     scene.add(fish)
     return fish
   })
-  const schools = [school, ...shoals]
+  const passing = driftingGroups(scene, school, false)
+  const resident = [school, ...shoals]
+  const schools = [...resident, ...passing.groups]
   function update(time: number, eye: T.Vector3) {
+    passing.update(eye)
+    for (const fish of resident) fish.visible = fish.position.distanceToSquared(eye) < 36 ** 2
     for (const fish of schools) {
+      if (!fish.visible) continue
       const distance = fish.position.distanceToSquared(eye)
-      fish.visible = distance < 36 ** 2
       fish.geometry = distance < 11 ** 2 ? shape.near : shape.far
     }
     if (!schools.some((s) => s.visible)) return
@@ -2141,7 +2147,7 @@ function sprats(scene: T.Group, uniforms: WaterUniforms) {
 function plankton(scene: T.Group, water: WaterUniforms) {
   const random = randomSequence(1008)
   const geometry = new T.BufferGeometry()
-  const base = 2700
+  const base = 3200
   const xyz = new T.Float32BufferAttribute(new Float32Array(base * 3 * 3), 3)
   for (let i = 0; i < xyz.array.length; i++) xyz.array[i] = (random() - 0.5) * 16
   geometry.setAttribute('position', xyz)
@@ -2177,7 +2183,7 @@ function plankton(scene: T.Group, water: WaterUniforms) {
           alpha *= .61*smoothstep(level,level+.12,turbidity);
         }
         float beam = headlight.w * smoothstep(.78,.99,dot(offset/max(.001,d),headlight.xyz));
-        alpha *= exp(-.24*turbidity*d)*max(daylightLevel,.82*beam);
+        alpha *= exp(-.24*turbidity*d)*max(daylightLevel,beam*(.62+.55*seed));
       }`,
       fragmentShader: `
       uniform vec4 waterTint;

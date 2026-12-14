@@ -1,3 +1,4 @@
+import { driftingGroups } from './driftingGroups'
 import * as T from 'three'
 import type { WaterUniforms } from './ocean'
 
@@ -126,7 +127,7 @@ export function addJellies(scene: T.Object3D, water: Pick<WaterUniforms, 'clock'
         vec3 pearl = mix(vec3(.64,.19,.72), vec3(.16,.79,1.38), smoothstep(-.7,1.,t));
         vec3 honey = mix(vec3(1.28,.22,.042),vec3(1.65,.84,.24),smoothstep(-.6,.99,t));
         pearl = mix(pearl,honey,golden);
-        gl_FragColor = vec4(pearl, clamp(alpha,0.,1.) * smoothstep(.1,.65,d) * exp(-.145*d));
+        gl_FragColor = vec4(pearl, clamp(alpha,0.,1.) * smoothstep(.1,.65,d) * exp(-.145*d) * (1.-smoothstep(13.,19.,d)));
       }`,
   })
   const animals = [
@@ -158,12 +159,19 @@ export function addJellies(scene: T.Object3D, water: Pick<WaterUniforms, 'clock'
     })
     group.computeBoundingSphere()
     group.boundingSphere!.radius += 4
-    scene.add(group)
     return group
   }
-  school(animals.slice(0, 6))
-  school(animals.slice(6))
+  scene.add(school(animals.slice(0, 6)), school(animals.slice(6)))
 
+  const cluster = school(
+    Array.from({ length: 7 }, (_, i) => [
+      1.4 * Math.sin(i * 2.4),
+      0.85 * Math.sin(i * 1.73),
+      1.15 * Math.cos(i * 2.4),
+      0.11 + 0.016 * i,
+    ]),
+  )
+  const passing = driftingGroups(scene, cluster, true)
   const blooms = [
     [-35, -8, -126],
     [-125, -9, 30],
@@ -182,9 +190,11 @@ export function addJellies(scene: T.Object3D, water: Pick<WaterUniforms, 'clock'
       }),
     )
     group.visible = false
+    scene.add(group)
     return { group, x, y, z, phase: index * 2.61 }
   })
   return (time: number, eye: T.Vector3) => {
+    passing.update(eye)
     let inside = false
     for (const { group, x, y, z, phase } of blooms) {
       const t = time * 0.013 + phase

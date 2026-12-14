@@ -4,19 +4,19 @@ import { Vector3, Vector4 } from 'three'
 import { WaterColumn } from '../src/water.ts'
 import { floorAt } from '../src/terrain.ts'
 
-test('horizontal visibility varies from about five metres in the channel to ten on the clear shelf', () => {
+test('horizontal visibility varies from about ten metres in the channel to eighteen on the clear shelf', () => {
   const sea = new WaterColumn()
   const eye = new Vector3(0, -6, -5)
   const hidden = (range: number) => sea.masks(eye, eye.clone().add(new Vector3(range, 0, 0)))
   sea.sample(eye.x, eye.y, eye.z)
-  assert(!hidden(4.5) && hidden(6))
+  assert(!hidden(9) && hidden(11))
   eye.set(-81, -9, -76)
   sea.sample(eye.x, eye.y, eye.z)
-  assert(!hidden(10) && hidden(12))
+  assert(!hidden(16) && hidden(19))
   assert(sea.tint.z > sea.tint.y && sea.extinction.z < sea.extinction.y)
   eye.set(-149, -5, 85)
   sea.sample(eye.x, eye.y, eye.z)
-  assert(sea.tint.y > sea.tint.z && hidden(5))
+  assert(sea.tint.y > sea.tint.z && !hidden(8) && hidden(9))
 })
 
 test('deep water absorbs red first and preserves silhouettes against the surface', () => {
@@ -24,12 +24,12 @@ test('deep water absorbs red first and preserves silhouettes against the surface
   const sea = new WaterColumn().sample(eye.x, eye.y, eye.z)
   assert(sea.extinction.x > sea.extinction.z && sea.extinction.z > sea.extinction.y)
   assert(sea.tint.y > sea.tint.z && sea.tint.z > sea.tint.x)
-  assert(sea.masks(eye, new Vector3(0, -31, -5)))
+  assert(sea.masks(eye, new Vector3(0, -28, -5)))
   eye.y = -10
   sea.sample(eye.x, eye.y, eye.z)
-  assert(sea.masks(eye, new Vector3(9, -10, -5)))
-  assert(!sea.masks(eye, new Vector3(0, -1, -5)))
-  assert(sea.masks(eye, new Vector3(0, -19, -5)))
+  assert(sea.masks(eye, new Vector3(13, -10, -5)))
+  assert(!sea.masks(eye, new Vector3(0, 3, -5)))
+  assert(sea.masks(eye, new Vector3(0, -23, -5)))
   assert(!sea.masks(new Vector3(0, -1, 0), new Vector3(0, 20, 0)))
   sea.sample(0, -5, -5)
   assert.equal(sea.tint.w, 0)
@@ -83,14 +83,17 @@ test('ray contrast disappears well before daylight fades to black in deep water'
   assert.equal(sea.sample(0, -12, 0).rays, 0)
   assert(sea.daylight > 0.4)
   assert.equal(sea.sample(-81, -16, -76).rays, 0)
-  assert(sea.sample(0, -30, 0).daylight < 0.06)
-  assert(sea.sample(0, -48, 0).daylight < 0.001)
+  assert(sea.sample(0, -30, 0).daylight > 0.25)
+  assert(sea.sample(0, -40, 0).daylight > 0.1)
+  assert(sea.sample(0, -60, 0).daylight < 0.01)
+  assert(sea.sample(0, -80, 0).daylight < 0.0001)
+  assert(sea.sample(37, -56, -6).daylight < 0.001)
   assert.equal(sea.sample(37, -56, -6).rays, 0)
   assert.equal(sea.sample(0, -1, 0).daylight, 1)
 })
 
 test('a dark dive needs a lamp for ordinary sightings while luminous animals remain visible', () => {
-  const eye = new Vector3(-6, -55, -40),
+  const eye = new Vector3(-6, -60, -40),
     target = eye.clone().setZ(-43)
   const sea = new WaterColumn().sample(eye.x, eye.y, eye.z)
   const lamp = new Vector4(0, 0, -1, 0)

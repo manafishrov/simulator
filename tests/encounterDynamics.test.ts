@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import { Mesh, MeshBasicMaterial, Points, Scene, Vector3 } from 'three'
+import { midwater } from '../src/driftingGroups.ts'
 import { addJellies } from '../src/jellies.ts'
 import { Simulation } from '../src/physics.ts'
 import { createWildlife, routeCount } from '../src/wildlife.ts'
@@ -95,4 +96,22 @@ test('the open-water blooms drift out of reach and cull as a unit', () => {
   assert(!bloom(120, eye))
   assert(!bloom(120, eye.setScalar(300)))
   assert(scene.children.slice(2).every((m) => !m.visible))
+})
+
+test('shelf and channel groups stay above the bed and reappear in the same water on return', () => {
+  const scene = new Scene()
+  const update = addJellies(scene, { clock: { value: 0 }, drift: { value: new Vector3() } })
+  for (const { position: p } of midwater) assert(p.y >= floorAt(p.x, p.z) + 2)
+  for (const depth of [9, 25, 38, 50]) {
+    const layer = midwater.filter(({ position }) => Math.abs(position.y + depth) < 5)
+    assert(layer.some((site) => !site.jellies))
+    const site = layer.find((site) => site.jellies)!
+    const present = () => scene.children.some((m) => m.visible && m.position.equals(site.position))
+    update(0, site.position)
+    assert(present())
+    update(5, new Vector3(65, -92, -23))
+    assert(!present())
+    update(10, site.position)
+    assert(present())
+  }
 })
