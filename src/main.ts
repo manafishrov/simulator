@@ -436,12 +436,12 @@ async function start() {
       if (canvas.classList.contains('pilot')) resize()
       const shot = launch.update(seconds, fit)
       if (shot) {
+        sampleFrame(seconds)
         music.update(hud.music, false, launch.rig.position, 0, true)
         canvas.classList.remove('pilot')
         exterior.launch(launch.rig, seconds, shot.onboard, shot.aperture)
         draw(shot.camera, shot.eye, shot.time, shot.onboard, shot.approach)
         launch.cache(canvas)
-        sampleFrame(seconds)
         requestAnimationFrame(frame)
         return
       }
