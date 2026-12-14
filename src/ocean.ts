@@ -1,5 +1,5 @@
 import { deepWater } from './caveSurvey.ts'
-import { cutShafts, inLowerCave } from './lowerCave.ts'
+import { cutShafts } from './lowerCave.ts'
 import { animalMotion, animalSkin } from './encounterArt'
 import * as T from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -17,14 +17,12 @@ import {
   cover,
   floorAt,
   headland,
-  heightAt,
   ledges,
   nearWreck,
   rows,
   randomSequence,
   rockRadius,
   rocks,
-  shelter,
   skylights,
   wrecks,
 } from './terrain'
@@ -94,8 +92,8 @@ const water = `
   uniform vec3 hull;
   uniform float cave, turbidity;
   uniform vec3 extinction, displacement;
-  uniform vec4 waterTint;
-  uniform float whaleShade, sunlight;
+  uniform vec4 waterTint, headlight;
+  uniform float whaleShade, sunlight, daylightLevel, rayStrength;
   uniform vec4 silt;
   uniform vec4 ink;
   vec3 inkCloud(vec3 color, vec3 ray, float distanceToSurface) {
@@ -132,7 +130,8 @@ const water = `
     float curls=texture2D(swell,uv+.048*clock).r;
     float grains=texture2D(swell,uv*3.1-.03*clock+.28*curls).r;
     float density=silt.w*(1.-smoothstep(.03,2.8,dot(q,q)))*(.66+.88*curls+.45*grains);
-    vec3 tint=vec3(.128,.097,.052)*(.23+.65*sunlight+.35*grains);
+    float beam = headlight.w * smoothstep(.73,.99,dot(ray,headlight.xyz));
+    vec3 tint=vec3(.128,.097,.052)*(.23+.65*sunlight+.35*grains)*max(daylightLevel,beam);
     return mix(color,tint,1.-exp(-density*min(1.6,d)));
   }
   const vec3 sun = vec3(-.48, .77, -.42);
@@ -166,28 +165,14 @@ const water = `
     float s = texture2D(swell,stria,2.).r + texture2D(swell,stria.yx*1.7-clock*.009,2.).r;
     float y = cameraPosition.y + mid*ray.y;
     float caustic = texture2D(swell,stria*1.71+clock*.007,1.).b;
-    float direct = smoothstep(-34.,-17.,y);
+    float direct = smoothstep(-14.,-5.,y);
     return direct*(hi-lo)*exp(.073*y-.069*mid-2.84*edge)*(.25+.27*s*s+.43*caustic);
   }
   vec3 shafts(vec3 ray, float d) {
-    if (cave < .001) return vec3(0.);
-    vec3 entrance=vec3(0.);
-    if (cameraPosition.y < -35.) {
-      vec2 from = cameraPosition.xz - vec2(cameraPosition.x < 56. ? 37. : 76.,-6.);
-      float mid = clamp(-dot(ray.xz,from)/(dot(ray.xz,ray.xz)+.038),0.,min(d,14.));
-      vec2 q=from+mid*ray.xz;
-      float depth=-cameraPosition.y-mid*ray.y;
-      float reach=cameraPosition.x < 56. ? 59. : 67.;
-      float falloff=smoothstep(35.,41.,-cameraPosition.y)*(1.-smoothstep(reach-15.,reach,depth));
-      vec2 drift=vec2(.009,-.007)*clock;
-      float streak=texture2D(swell,q*.104+drift).r;
-      float beam=exp(-.17*dot(q,q))*(.34+1.6*streak*streak);
-      entrance=vec3(.007,.13,.24)*beam*falloff*(1.-exp(-.18*d))*exp(-.079*mid)*(.48+.52*ray.y)*sunlight;
-    }
-    if(cameraPosition.y < -55.)return entrance;
+    if (cave < .001 || rayStrength <= 0.) return vec3(0.);
     float glow = 0.;
     ${skylights.map(([x, z, r]) => `glow += shaft(ray,d,vec2(${x}.,${z}.),${r});`).join('\n')}
-    return entrance+smoothstep(-55.,-35.,cameraPosition.y)*(glow/(1.+.095*glow))*vec3(.046,.179,.193)*cave;
+    return .45*rayStrength*(glow/(1.+.095*glow))*vec3(.046,.179,.193)*cave;
   }
   vec3 river(vec3 color, vec3 ray, float d) {
     if (cave < .01 || abs(cameraPosition.x-80.) > 42. || abs(cameraPosition.z+5.) > 42.) return color;
@@ -215,14 +200,16 @@ const water = `
     float incidence = clamp(dot(ray, skylight), 0., 1.);
     vec3 deep = mix(vec3(.001, .006, .023), vec3(.002, .092, .183), up);
     vec3 haze = deep + vec3(.005, .29, .27) * pow(up, 4.);
-    vec2 shaft = ray.xz - ray.y * skylight.xz / skylight.y;
-    float bearing = shaft.x * inversesqrt(dot(shaft, shaft) + .002);
-    vec2 uv = vec2(bearing * .30 + dot(projectSun(cameraPosition), vec2(.018, .008)), clock * .019);
-    float rays = texture2D(swell, uv, 1.7).a;
-    float bloom = pow(incidence, 7.);
-    float transmission = smoothstep(-.57, .54, ray.y) * (.2 + .8 * incidence);
-    haze += vec3(.11, .45, .38) * bloom;
-    haze += vec3(.057,.176,.151) * rays * rays * transmission;
+    if (rayStrength > 0.) {
+      vec2 shaft = ray.xz - ray.y * skylight.xz / skylight.y;
+      float bearing = shaft.x * inversesqrt(dot(shaft, shaft) + .002);
+      vec2 uv = vec2(bearing * .30 + dot(projectSun(cameraPosition), vec2(.018, .008)), clock * .019);
+      float rays = texture2D(swell, uv, 1.7).a;
+      float bloom = pow(incidence, 7.);
+      float transmission = smoothstep(-.57, .54, ray.y) * (.2 + .8 * incidence);
+      haze += vec3(.09, .35, .32) * bloom * rayStrength;
+      haze += vec3(.012,.037,.032) * rays * rays * transmission * rayStrength;
+    }
     if (waterTint.a > .0) {
       float light = .15 + dot(haze,vec3(.55,6.,2.1));
       if (turbidity > .0) {
@@ -232,15 +219,16 @@ const water = `
       }
       haze = mix(haze,waterTint.rgb*light,waterTint.a);
     }
-    haze *= mix(vec3(.18,.35,.53),vec3(1.),smoothstep(-33.,-4.,cameraPosition.y));
-    haze *= mix(vec3(.018,.051,.106),vec3(1.),smoothstep(-93.,-26.,cameraPosition.y));
-    haze*=sunlight;
-    if (cave < .001) return haze;
+    haze *= mix(vec3(.12,.39,.32),vec3(1.),smoothstep(-33.,-4.,cameraPosition.y));
+    haze *= sunlight * daylightLevel;
+    float beam = headlight.w * smoothstep(.66,1.,dot(ray,headlight.xyz));
+    vec3 backscatter = vec3(.0013,.0042,.0049)*beam*beam*(1.+1.7*turbidity);
+    if (cave < .001) return haze+backscatter;
     vec3 cavern = mix(vec3(.001,.005,.014), vec3(.003,.067,.104), up);
     cavern *= mix(vec3(.17,.34,.47),vec3(1.),smoothstep(-44.,-16.,cameraPosition.y));
-    cavern *= 1.-.85*smoothstep(43.,62.,-cameraPosition.y);
-    cavern+=waterTint.rgb*turbidity*.28*smoothstep(89.,92.,-cameraPosition.y);
-    return mix(haze, cavern*sunlight, cave*(1.-.72*daylightAt(cameraPosition)*smoothstep(-34.,-17.,cameraPosition.y)));
+    cavern *= daylightLevel;
+    cavern+=waterTint.rgb*turbidity*.046*smoothstep(89.,92.,-cameraPosition.y);
+    return backscatter + mix(haze, cavern*sunlight, cave*(1.-.72*daylightAt(cameraPosition)*smoothstep(-34.,-17.,cameraPosition.y)));
   }
 `
 
@@ -294,7 +282,7 @@ function waterSurface(scene: T.Scene, uniforms: WaterUniforms) {
           surface += vec3(.35,.61,.61) * skylightWindow * (.33 + slope * .84);
           surface += vec3(.82,1.,.92) * pow(facing, 31.) * (.12 + glint * 2.1 + ripples.y);
           surface = mix(surface,waterTint.rgb*(.26+2.4*slope),waterTint.a*.77);
-          color = mix(color, surface*sunlight, (1.-smoothstep(-2.6,-1.25,cameraPosition.y)) * exp(-max(d,0.) * (.076+.17*turbidity)));
+          color = mix(color, surface*sunlight, daylightLevel * (1.-smoothstep(-2.6,-1.25,cameraPosition.y)) * exp(-max(d,0.) * (.076+.17*turbidity)));
         }
         color=river(color*(1.-.44*whaleShade) + sunlight*shafts(ray,38.),ray,38.);
         gl_FragColor = vec4(suspended(inkCloud(color,ray,38.),ray,38.), 1.);
@@ -314,6 +302,9 @@ function waterSurface(scene: T.Scene, uniforms: WaterUniforms) {
 export type WaterUniforms = {
   waveScale: { value: number }
   sunlight: { value: number }
+  daylightLevel: { value: number }
+  rayStrength: { value: number }
+  headlight: { value: T.Vector4 }
   warmth: { value: number }
   silt: { value: T.Vector4 }
   whaleShade: { value: number }
@@ -1005,21 +996,24 @@ export function wetMaterial(
         }
         float shade = shadeAt(world);
         float nearField = 1.-smoothstep(1.7,7.5,distance(hull,world));
-        outgoingLight *= mix(vec3(.24,.49,.63),vec3(1.),max(surfaceLight,nearField));
-        float twilight = max(max(1.-sunlight,.39*whaleShade),smoothstep(27.,93.,-world.y));
-        outgoingLight *= mix(vec3(1.),vec3(.025,.066,.105),twilight);
+        vec3 ambient = mix(vec3(.24,.49,.63),vec3(.12,.58,.34),smoothstep(7.,34.,-world.y));
+        outgoingLight *= mix(ambient,vec3(1.),max(surfaceLight,nearField));
+        float twilight = 1.-daylightLevel*sunlight*(1.-.39*whaleShade);
+        outgoingLight *= mix(vec3(1.),vec3(.0003,.0012,.0016),twilight);
         #if NUM_SPOT_LIGHTS > 0
           vec3 toLamp = spotLights[0].position + vViewPosition;
           float dLamp = max(.1,length(toLamp));
-          float cone = smoothstep(spotLights[0].coneCos,spotLights[0].penumbraCos,dot(toLamp/dLamp,spotLights[0].direction));
+          float incidence = dot(toLamp/dLamp,spotLights[0].direction);
+          float cone = .82*smoothstep(spotLights[0].coneCos,spotLights[0].penumbraCos,incidence)
+                     + .18*smoothstep(.69,.98,incidence);
           outgoingLight += max(twilight,shade*.82) * diffuseColor.rgb * spotLights[0].color * cone
             * (.15+.85*max(0.,dot(normal,toLamp/dLamp))) / (3.+dLamp*dLamp);
         #endif
         if (shade > .0) {
-          float beam = daylightAt(world)*smoothstep(-49.,-11.,world.y);
+          float beam = daylightAt(world)*rayStrength;
           float lamp = 1.-smoothstep(.7,5.,distance(hull,world));
           outgoingLight *= mix(vec3(1.),vec3(.34,.51,.66),shade*(1.-max(beam,.81*lamp)));
-          outgoingLight += shade * (.32+caustic) * (beam*vec3(.12,.44,.36)+vec3(.005,.016,.022)*smoothstep(-48.,-17.,world.y));
+          outgoingLight += shade * (.32+caustic) * (beam*vec3(.12,.44,.36)+vec3(.005,.016,.022)*daylightLevel);
         }
         ${
           kind === 'gypsum'
@@ -1144,8 +1138,6 @@ export function wetMaterial(
           outgoingLight+=vec3(.012,.16,.18)*basin*underlit*(.4+.62*broad)*(.22+2.9*stoneColor.g+.24*vein);
           vec3 drift=world-vec3(53.,-69.,12.);
           outgoingLight+=vec3(.002,.09,.055)*exp(-.026*dot(drift,drift))*(.5+broad);
-          vec2 opening=vec2(min(abs(world.x-37.),abs(world.x-76.)),world.z+6.);
-          outgoingLight+=vec3(.008,.122,.195)*exp(-.085*dot(opening,opening))*max(.0,face.y)*sunlight;
         }
         `
             : ''
@@ -1193,9 +1185,11 @@ export function wetMaterial(
         `
             : ''
         }
-        vec3 transmittance = exp(-waterPath * extinction);
-        outgoingLight = outgoingLight * transmittance + (1. - transmittance) * scatter((world - cameraPosition) / max(.001, dist));
         vec3 direction = (world-cameraPosition)/max(.001,dist);
+        float opticalPath = waterPath * (1.-.52*smoothstep(.05,.55,daylightLevel)*smoothstep(.18,.84,direction.y));
+        vec3 transmittance = exp(-opticalPath * extinction);
+        transmittance *= 1.-smoothstep(2.15,3.3,opticalPath*extinction.g);
+        outgoingLight = outgoingLight * transmittance + (1. - transmittance) * scatter(direction);
         outgoingLight += sunlight*shafts(direction,dist);
         outgoingLight = river(outgoingLight,direction,dist);
         outgoingLight = suspended(inkCloud(outgoingLight,direction,dist),direction,dist);
@@ -2131,6 +2125,8 @@ function plankton(scene: T.Group, water: WaterUniforms) {
     new T.ShaderMaterial({
       uniforms: {
         displacement: water.displacement,
+        daylightLevel: water.daylightLevel,
+        headlight: water.headlight,
         turbidity: water.turbidity,
         waterTint: water.waterTint,
       },
@@ -2139,7 +2135,8 @@ function plankton(scene: T.Group, water: WaterUniforms) {
       blending: T.AdditiveBlending,
       vertexShader: `
       uniform vec3 displacement;
-      uniform float turbidity;
+      uniform float turbidity, daylightLevel;
+      uniform vec4 headlight;
       varying float alpha;
       void main() {
         vec3 offset = mod(position + displacement - cameraPosition + 8., 16.) - 8.;
@@ -2154,7 +2151,8 @@ function plankton(scene: T.Group, water: WaterUniforms) {
           float level = (float(gl_VertexID)-${base}.) / ${2 * base}.;
           alpha *= .61*smoothstep(level,level+.12,turbidity);
         }
-        alpha *= exp(-.24*turbidity*d);
+        float beam = headlight.w * smoothstep(.78,.99,dot(offset/max(.001,d),headlight.xyz));
+        alpha *= exp(-.24*turbidity*d)*max(daylightLevel,.82*beam);
       }`,
       fragmentShader: `
       uniform vec4 waterTint;
@@ -2202,6 +2200,9 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
   const uniforms = {
     waveScale,
     sunlight: { value: 1 },
+    daylightLevel: { value: 1 },
+    rayStrength: { value: 1 },
+    headlight: { value: new T.Vector4(0, 0, 0, 0) },
     warmth: { value: 0 },
     silt: { value: new T.Vector4() },
     whaleShade: { value: 0 },
@@ -2246,13 +2247,17 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
     const eye = camera.position
     column.sample(eye.x, eye.y, eye.z)
     uniforms.turbidity.value = column.turbidity
+    uniforms.daylightLevel.value = column.daylight
+    uniforms.rayStrength.value = column.rays
+    uniforms.cave.value = column.cave
     const immersion = 1 - T.MathUtils.smoothstep(eye.y, -0.75, 0.1)
     localFog.setRGB(column.tint.x, column.tint.y, column.tint.z).multiplyScalar(0.61)
     fog.color
       .set(0x074269)
       .lerp(localFog, column.tint.w * immersion)
-      .lerp(caveFog, shelter(eye.x, eye.y, eye.z))
-    fog.density = 0.105 + 0.108 * column.turbidity * immersion
+      .lerp(caveFog, column.cave)
+      .multiplyScalar(column.daylight)
+    fog.density = 0.62 * column.extinction.y * immersion
     updateSurface(camera)
     submerged.visible = camera.position.y < 0.8
     if (!submerged.visible) return
@@ -2262,11 +2267,6 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
     silver.update(time, eye)
     sparks(time, eye)
     deep(eye)
-    uniforms.cave.value =
-      Math.max(0, heightAt(cover, eye.x, eye.z)) * (1 - T.MathUtils.smoothstep(eye.y, -4, -1))
-    if (inLowerCave(eye.x, eye.y, eye.z)) uniforms.cave.value = 1
-    const clear = uniforms.cave.value * (1 - T.MathUtils.smoothstep(eye.x, 43, 58))
-    column.extinction.multiplyScalar(1 - 0.46 * clear)
     updatePlankton()
     updateReef(camera)
     grotto(time, eye)
@@ -2277,6 +2277,7 @@ export function createOcean(scene: T.Scene, hull: T.Vector3) {
   }
   return {
     uniforms,
+    column,
     update,
     submerged,
     sprats: school,

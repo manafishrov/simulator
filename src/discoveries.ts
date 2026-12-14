@@ -77,7 +77,7 @@ export function createLog(
   found = new Set<Discovery>(),
   storage?: Pick<Storage, 'setItem'>,
   sightings?: Map<Species, Location>,
-  masked?: (eye: T.Vector3, target: T.Vector3) => boolean,
+  masked?: (eye: T.Vector3, target: T.Vector3, luminous?: boolean) => boolean,
   sight?: (id: Discovery, distance: number, offset?: number) => void,
   needsSight?: (id: Discovery) => boolean,
 ) {
@@ -131,20 +131,14 @@ export function createLog(
       )
         continue
       const distance = mesh.position.distanceTo(p)
+      const luminous =
+        id === 'seadevil' || id === 'atolla' || id === 'dragonfish' || id === 'girdle'
       const range =
-        id === 'humpback'
-          ? 9.5
-          : id === 'seadevil' || id === 'atolla' || id === 'dragonfish' || id === 'girdle'
-            ? 3.2
-            : id === 'sixgill'
-              ? 5
-              : id === 'turtle'
-                ? 4
-                : 8
+        id === 'humpback' ? 9.5 : luminous ? 3.2 : id === 'sixgill' ? 5 : id === 'turtle' ? 4 : 8
       if (distance > range) continue
       point.copy(mesh.position).project(camera)
       if (Math.abs(point.x) > 0.83 || Math.abs(point.y) > 0.83 || Math.abs(point.z) > 1) continue
-      if (masked?.(p, mesh.position) || obscured(p, mesh.position, scenery)) continue
+      if (masked?.(p, mesh.position, luminous) || obscured(p, mesh.position, scenery)) continue
       sight?.(id, distance, Math.hypot(point.x, point.y))
       if (sightings && !sightings.has(id)) {
         const { x, y, z } = mesh.position
@@ -161,7 +155,11 @@ export function createLog(
     for (const { id, x, y, z, radius } of landmarks) {
       if (p.y >= -4 || (found.has(id) && !needsSight?.(id))) continue
       const distance = point.set(x, y, z).distanceTo(p)
-      if (distance >= radius || masked?.(p, point)) continue
+      if (
+        distance >= radius ||
+        masked?.(p, point, id === 'fireflies' || id === 'brine' || id === 'sparks')
+      )
+        continue
       point.project(camera)
       if (Math.abs(point.z) <= 1 && Math.abs(point.x) < 1 && Math.abs(point.y) < 1)
         sight?.(id, distance, Math.hypot(point.x, point.y))

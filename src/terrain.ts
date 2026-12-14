@@ -8,16 +8,17 @@ function smooth(t: number) {
 
 const valleys = [
   [
-    [-417, 138, 77, 93],
-    [-298, 96, 73, 85],
-    [-198, 58, 49, 81],
-    [-182, 39, 39, 81],
+    [-240, 195, 54, 92],
+    [-125, 195, 33, 85],
+    [-30, 191, 32, 81],
+    [56, 196, 44, 91],
   ],
   [
-    [-326, -388, 106, 79],
-    [-308, -202, 93, 70],
-    [-289, -69, 82, 66],
+    [-270, -208, 67, 73],
+    [-268, -54, 69, 70],
     [-266, 33, 65, 93],
+    [-265, 106, 62, 78],
+    [-240, 195, 54, 92],
   ],
   [
     [-86, -350, 94, 82],
@@ -213,7 +214,7 @@ function bed(x: number, z: number) {
 }
 
 const sites = [
-  { id: 'thunderhawk', x: 185, z: 62, yaw: 0.72, list: 0, length: 12.4, beam: 8.8, range: 8 },
+  { id: 'thunderhawk', x: 107, z: 69, yaw: 0.72, list: 0, length: 12.4, beam: 8.8, range: 8 },
   { id: 'kystbas', x: -24, z: -20, yaw: -0.86, list: -0.13, length: 15.21, beam: 5.15, range: 10 },
   { id: 'kraft', x: -99, z: -49, yaw: 1.1, list: 0.24, length: 14.27, beam: 3.95, range: 9 },
   {
@@ -250,8 +251,8 @@ const sites = [
   { id: 'heracleion', x: -91, z: -127, yaw: 0.39, list: -0.045, length: 8, beam: 11, range: 7 },
   {
     id: 'titanic',
-    x: 71,
-    z: 244,
+    x: 60,
+    z: 168,
     y: -95,
     yaw: 0.48,
     list: -0.041,
@@ -262,10 +263,10 @@ const sites = [
   { id: 'canoe', x: 87, z: 16, yaw: 1.17, list: -0.08, length: 1.6, beam: 0.8, range: 2 },
   {
     id: 'oriskany',
-    x: -301,
-    z: -205,
+    x: -268,
+    z: -54,
     y: -69,
-    yaw: 0.08,
+    yaw: 0.015,
     list: 0.035,
     length: 277.7,
     beam: 59,
@@ -273,11 +274,11 @@ const sites = [
   },
   {
     id: 'blucher',
-    x: -295,
-    z: 92,
+    x: -130,
+    z: 195,
     y: -85.4,
     grade: 0.051,
-    yaw: -1.22,
+    yaw: -1.55,
     list: -0.067,
     length: 206,
     beam: 21.3,
@@ -341,7 +342,7 @@ export function floorAt(x: number, z: number) {
 }
 
 export const surveyLines = [
-  { top: [177, -4, 53], base: [180, 58] },
+  { top: [99, -4, 60], base: [102, 65] },
   { top: [-13, -3.3, -189], base: [-14, -199] },
   { top: [-18, -5, -14], base: [-21, -17] },
   { top: [-92, -4, -43], base: [-95, -46] },
@@ -349,9 +350,9 @@ export const surveyLines = [
   { top: [34, -6, -169], base: [33, -174] },
   { top: [133, -4, 50], base: [137, 53] },
   { top: [69, -4, 94], base: [70, 99] },
-  { top: [52, -4, 184], base: [55, 182] },
-  { top: [-203, -4, 43], base: [-206, 44] },
-  { top: [-265, -3.8, -202], base: [-268, -201] },
+  { top: [37, -4, 108], base: [42, 106] },
+  { top: [-114, -4, 178], base: [-116, 182] },
+  { top: [-232, -3.8, -51], base: [-235, -50] },
 ] as const
 
 export function inFootprint(s: (typeof wrecks)[number], x: number, z: number, padding = 0) {
@@ -714,7 +715,17 @@ export const reefSites = [
 export const ledges = [
   ...reefSites,
   ...[
-    [-205, 116],
+    [-196, 110],
+    [-41, 14],
+    [-30, 47],
+    [-127, 16],
+    [-119, -76],
+    [-82, -15],
+    [17, 58],
+    [-54, 89],
+    [31, -93],
+    [-150, 48],
+    [-129, -36],
     [-141, -55],
     [4, 30],
     [-34, 132],
@@ -722,7 +733,7 @@ export const ledges = [
     [-135, -185],
     [-115, 174],
     [82, 61],
-    [-120, 63],
+    [-131, 69],
   ].map(([x, z]) => ({ id: 'shelf', x, y: floorAt(x, z) + 4, z })),
 ].map((site) => {
   const random = randomSequence(7541 + site.x * 531 + site.z)

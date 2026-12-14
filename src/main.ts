@@ -82,6 +82,7 @@ async function start() {
   const tether = createTether(scene, sim)
   const lamp = new THREE.SpotLight(0xe2f7ff, 32, 10, 0.52, 0.85, 2)
   scene.add(lamp, lamp.target)
+  const lampDirection = new THREE.Vector3()
   const profile = loadProfile()
   const media = createCapture(canvas, notify, profile)
   const hud = createHud(sim, media, profile)
@@ -128,8 +129,10 @@ async function start() {
   ocean.uniforms.ink.value = ink.cloud
   const silt = createSilt()
   ocean.uniforms.silt.value = silt.cloud
-  const masks = (eye: THREE.Vector3, target: THREE.Vector3) =>
-    silt.masks(eye, target) || ink.masks(eye, target)
+  const masks = (eye: THREE.Vector3, target: THREE.Vector3, luminous = false) =>
+    ocean.column.masks(eye, target, luminous ? undefined : ocean.uniforms.headlight.value) ||
+    silt.masks(eye, target) ||
+    ink.masks(eye, target)
   const feeding = createFeeding(
     ocean.submerged,
     wildlife.animals,
@@ -284,6 +287,14 @@ async function start() {
       .set(0, -0.26, -1.18)
       .applyQuaternion(vehicle.orientation)
       .add(vehicle.position)
+    lampDirection.subVectors(lamp.target.position, lamp.position).normalize()
+    const { x, y, z } = lampDirection
+    ocean.uniforms.headlight.value.set(
+      x,
+      y,
+      z,
+      camera.position.distanceToSquared(vehicle.position) < 0.25 ? lamp.intensity / 32 : 0,
+    )
     ocean.update(time, camera, sim.currentSpeed)
     const diveTime = launch.active ? launch.diveTime : sim.time + (loss?.elapsed ?? 0)
     if (launch.active) {

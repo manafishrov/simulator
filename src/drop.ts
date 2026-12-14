@@ -23,9 +23,15 @@ export function randomDrop(random = randomSequence(Math.floor(Math.random() * 2 
   for (;;) {
     const a = random() * Math.PI * 2
     const r = Math.sqrt(random())
-    const x = -54 + 290 * r * Math.cos(a),
-      z = 310 * r * Math.sin(a)
-    if (x > headland.x - 5 && z > headland.z - 5 && z < headland.z + headland.depth + 6) continue
+    const x = -48 + 166 * r * Math.cos(a),
+      z = 164 * r * Math.sin(a)
+    if (
+      x > headland.x - 5 &&
+      x < headland.x + headland.width + 5 &&
+      z > headland.z - 5 &&
+      z < headland.z + headland.depth + 6
+    )
+      continue
     if (reefSites.some((s) => Math.hypot(s.x - x, s.z - z) < s.radius + 10)) continue
     if (surveyLines.some(({ top }) => Math.hypot(top[0] - x, top[2] - z) < 6)) continue
     if (nearDestination(x, z, 7) || wrecks.some((s) => inFootprint(s, x, z, 10))) continue

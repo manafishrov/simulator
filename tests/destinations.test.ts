@@ -60,11 +60,14 @@ test('a pilot can enter each cabin through the front door and leave through a si
 })
 
 test('the ice tunnel has two open portals and a clear route to the surface through its skylight', () => {
-  clearPath([77, -17, -216], [77, -17, -280])
-  clearPath([77, -17, -248], [77, 0, -248])
+  const { x, y, z } = destinationSites.find((s) => s.id === 'ice')!
+  clearPath([x, y, z + 32], [x, y, z - 32])
+  clearPath([x, y, z], [x, 0, z])
 })
 
 test('pilots can follow the channels between basalt columns and derelict hulls', () => {
-  clearPath([185, -15, -27], [185, -15, -68])
-  clearPath([-146, -19, -224], [-146, -19, -274])
+  for (const { id, x, y, z } of destinationSites) {
+    if (id === 'basalt') clearPath([x, y, z + 21], [x, y, z - 20])
+    if (id === 'graveyard') clearPath([x, y, z + 22], [x, y, z - 28])
+  }
 })

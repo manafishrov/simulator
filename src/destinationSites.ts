@@ -1,12 +1,12 @@
 export const destinationSites = [
-  { id: 'rorbu', x: 148, z: -160, y: -14, radius: 8, bed: -17, range: 21 },
-  { id: 'bridge', x: 133, z: 131, y: -26, radius: 7, bed: -30, range: 22 },
-  { id: 'marble', x: -200, z: 168, y: -22, radius: 8, bed: -28, range: 23 },
-  { id: 'basalt', x: 185, z: -48, y: -15, radius: 7, bed: -22, range: 22 },
-  { id: 'lostforest', x: -151, z: 157, y: -9, radius: 7, bed: -15, range: 18 },
-  { id: 'kelpwoods', x: -203, z: -67, y: -11, radius: 9, bed: -19, range: 22 },
-  { id: 'graveyard', x: -146, z: -246, y: -19, radius: 9, bed: -23, range: 33 },
-  { id: 'ice', x: 77, z: -248, y: -17, radius: 7, bed: -31, range: 30 },
+  { id: 'rorbu', x: -46, z: -76, y: -14, radius: 8, bed: -17, range: 21 },
+  { id: 'bridge', x: -96, z: 80, y: -26, radius: 7, bed: -30, range: 22 },
+  { id: 'marble', x: -143, z: 107, y: -22, radius: 8, bed: -28, range: 23 },
+  { id: 'basalt', x: 144, z: -58, y: -15, radius: 7, bed: -22, range: 22 },
+  { id: 'lostforest', x: -111, z: -10, y: -9, radius: 7, bed: -15, range: 18 },
+  { id: 'kelpwoods', x: -185, z: -77, y: -11, radius: 9, bed: -19, range: 22 },
+  { id: 'graveyard', x: -148, z: -137, y: -19, radius: 9, bed: -23, range: 33 },
+  { id: 'ice', x: 78, z: -162, y: -17, radius: 7, bed: -31, range: 30 },
 ] as const
 
 export const destinationReferences = {

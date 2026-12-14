@@ -239,7 +239,8 @@ export function createEncounters(
         if (
           t < swimmer.cooldown ||
           !mesh.visible ||
-          mesh.position.distanceToSquared(eye) > (shark ? 100 : 144) ||
+          mesh.position.distanceToSquared(eye) >
+            (shark ? 10 : sim.velocity.lengthSq() > 0.09 ? 21 : 12) ** 2 ||
           obscured(eye, mesh.position, scenery)
         )
           continue
@@ -256,7 +257,7 @@ export function createEncounters(
       }
       const age = t - swimmer.since
       const range = p.distanceTo(eye)
-      if (age > (shark ? 32 : 24) || range > 17 || Math.abs(eye.y - a.y) > 8)
+      if (age > (shark ? 32 : 24) || range > (shark ? 17 : 24) || Math.abs(eye.y - a.y) > 8)
         swimmer.returning = true
       if (swimmer.returning) {
         target.copy(mesh.position)
@@ -267,7 +268,7 @@ export function createEncounters(
         }
       } else if (shark) {
         swimmer.angle += swimmer.side * dt * 0.255
-        const radius = 4.7 + 0.88 * Math.cos(0.45 * age)
+        const radius = 3.9 + 0.75 * Math.cos(0.45 * age)
         target
           .set(
             radius * Math.cos(swimmer.angle),
@@ -277,8 +278,8 @@ export function createEncounters(
           .add(eye)
       } else {
         axis.set(0, 0, -1).applyQuaternion(sim.orientation).setY(0).normalize()
-        const span = swimmer.side * (2.27 + 1.16 * Math.cos(age * 0.38))
-        target.copy(eye).addScaledVector(axis, (seal ? 2.1 : 3.8) + 1.33 * Math.sin(0.55 * age))
+        const span = swimmer.side * (1.94 + 1.04 * Math.cos(age * 0.38))
+        target.copy(eye).addScaledVector(axis, (seal ? 2.35 : 3.08) + 1.02 * Math.sin(0.55 * age))
         target.x += axis.z * span
         target.z -= axis.x * span
         target.y += 0.92 * Math.sin(0.85 * age) + 0.68

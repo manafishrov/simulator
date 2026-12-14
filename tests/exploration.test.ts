@@ -12,6 +12,7 @@ import {
 } from 'three'
 import { bottomAt, inLowerCave, insideBed, traverse, bypass, lowerSpan } from '../src/lowerCave.ts'
 import { blocked } from '../src/visibility.ts'
+import { WaterColumn } from '../src/water.ts'
 import { collideHeadland } from '../src/contacts.ts'
 import { randomDrop, revisitDrop } from '../src/drop.ts'
 import { createDestinations } from '../src/destinations.ts'
@@ -312,12 +313,18 @@ test('the log stores only unique discovery IDs and restores valid entries after 
 test('drops cover open water across the survey, clear of the cave, rocks and reward sites', () => {
   const random = randomSequence(184)
   const cells = new Set<string>()
+  const sites = [...landmarks, ...wrecks]
+  let nearby = 0
   const { models, scenery } = dive()
   const camera = new PerspectiveCamera(71, 4 / 3)
   const observe = createLog(models, (id) => assert.fail('free discovery at drop: ' + id))
   for (let i = 0; i < 500; i++) {
     const { x, z } = randomDrop(random)
-    cells.add(Math.floor(x / 20) + ',' + Math.floor(z / 20))
+    assert(Math.hypot((x + 48) / 166, z / 164) <= 1)
+    const nearest = Math.min(...sites.map((s) => Math.hypot(s.x - x, s.z - z)))
+    assert(nearest < 80)
+    if (nearest < 45) nearby++
+    cells.add(Math.floor(x / 12) + ',' + Math.floor(z / 12))
     assert(floorAt(x, z) < -6.9)
     assert(!Number.isFinite(heightAt(crown, x, z)))
     assert(
@@ -326,7 +333,8 @@ test('drops cover open water across the survey, clear of the cave, rocks and rew
     camera.position.set(x, -6, z)
     observe(camera, [], scenery)
   }
-  assert(cells.size > 150)
+  assert(cells.size > 200)
+  assert(nearby > 300)
 })
 
 test('every logged find has a clear surface approach and a clear tether at handover', () => {
@@ -650,7 +658,15 @@ test('all cave discoveries can be logged in one dive through both levels and bac
   const { sim, models, scenery } = dive()
   const camera = new PerspectiveCamera(71, 4 / 3)
   const found = new Set<string>()
-  const observe = createLog(models, (id) => found.add(id))
+  const water = new WaterColumn()
+  const observe = createLog(
+    models,
+    (id) => found.add(id),
+    undefined,
+    undefined,
+    undefined,
+    (eye, target) => water.masks(eye, target),
+  )
   const acrossLake = (y: number) =>
     sim.wrecks.crosses(new Vector3(59, y, -23), new Vector3(72, y, -23))
   assert(!acrossLake(-78))
@@ -716,6 +732,7 @@ test('all cave discoveries can be logged in one dive through both levels and bac
     () => {
       camera.position.copy(sim.position)
       camera.lookAt(sim.position.x, sim.position.y - 1, sim.position.z)
+      water.sample(sim.position.x, sim.position.y, sim.position.z)
       observe(camera, [], scenery)
     },
   )
