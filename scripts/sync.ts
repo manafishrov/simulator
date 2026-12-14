@@ -73,7 +73,10 @@ for (const name of roots) {
     const source = (file: string) => run(cwd, 'git', 'show', pin.revision + ':' + file)
     add('vendor/cockpit.tgz', packageCockpit(cwd, pin.revision))
     add('vendor/en-gb.json', source('messages/en-gb.json'))
-    add('public/manafish.glb', source('public/manafish.glb'))
+    const model = source('public/manafish.glb')
+    add('public/manafish.glb', model)
+    const { measureHull } = await import('./hull')
+    add('src/hull.json', Buffer.from(await measureHull(model)))
     const bindings = source('src-tauri/src/models/config.rs').toString()
     const keys = Object.fromEntries(
       Array.from(

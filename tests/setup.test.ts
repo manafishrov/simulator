@@ -20,12 +20,31 @@ const presets = THRUSTER_PRESETS.map(({ rows }) =>
   Array.from({ length: 8 }, (_, i) => order.map((key) => rows[key]?.[i] ?? 0)),
 )
 import assert from 'node:assert/strict'
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
+import factory from '../src/factory.json' with { type: 'json' }
 import { actions, directionVector, padDefaults, padValue } from '../src/input.ts'
 import { defaultOverlay, fits } from '../src/overlay/layout.ts'
 import { Simulation } from '../src/physics.ts'
-import { defaults, parseProfile } from '../src/profile.ts'
+import { defaults, parseProfile, loadProfile, storageKey } from '../src/profile.ts'
 import { floorAt } from '../src/terrain.ts'
+
+test('only old uncalibrated simulator profiles switch to the app movement preset', (t) => {
+  const current = defaults()
+  assert.deepEqual(current.thrusterAllocation, presets[1])
+  const old = { ...current, thrusterAllocation: factory.thrusterAllocation }
+  const storage = new Map([['manafish.setup.v1', JSON.stringify(old)]])
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  vi.stubGlobal('localStorage', { getItem: (k: string) => storage.get(k) ?? null })
+  t.onTestFinished(() => {
+    vi.unstubAllGlobals()
+  })
+  assert.deepEqual(loadProfile(), current)
+  storage.set('manafish.setup.v1', JSON.stringify({ ...old, thrusterAllocation: presets[2] }))
+  assert.deepEqual(loadProfile().thrusterAllocation, presets[2])
+  storage.set(storageKey, JSON.stringify(old))
+  assert.deepEqual(loadProfile(), old)
+  assert.deepEqual(parseProfile(old, current), old)
+})
 
 test('the app channels combine calibrated gamepad, reassigned keys and touch', () => {
   const config = defaults()
@@ -187,7 +206,7 @@ test('calibration maps actions, power, pin identifiers and spin through the real
   profile.thrusterAllocation = structuredClone(presets[0])
   apply([1, 1, 1, 1, 1, 1, 1, 1])
   assert.deepEqual([...sim.motors], Array(8).fill(1000))
-  assert.deepEqual([...sim.controller.axes], Array(6).fill(0))
+  assert.deepEqual(sim.thrusters, Array(8).fill(0))
   profile.thrusterAllocation[1][6] = 1
   profile.thrusterAllocation[0][7] = 1
   profile.thrusterPinSetup.identifiers = [1, 0, 2, 3, 4, 5, 6, 7]
@@ -195,12 +214,13 @@ test('calibration maps actions, power, pin identifiers and spin through the real
   profile.power.actionsLimit = 40
   apply([0, 0, 0, 0, 0, 0, 1, 0.5])
   assert.deepEqual([...sim.motors], [600, 1200, 1000, 1000, 1000, 1000, 1000, 1000])
-  assert(Math.abs(sim.controller.axes[0] + 1 / 6) < 1e-5)
+  assert(sim.thrusters[0] < 0 && sim.thrusters[1] > 0)
+  assert(Math.abs(sim.thrusters[0] + 2 * sim.thrusters[1]) < 1e-7)
   assert.deepEqual(parseProfile(profile, defaults()), profile)
   for (const preset of presets) {
     profile.thrusterAllocation = structuredClone(preset)
     apply([1, 1, 1, 1, 1, 1, 1, 1])
-    assert(sim.controller.axes.every(Number.isFinite))
+    assert(sim.thrusters.every(Number.isFinite))
   }
 })
 

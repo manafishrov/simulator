@@ -265,7 +265,7 @@ export function createLaunch(
       ),
     )
     rig.thrusters.fill(0)
-    for (let i = 2; i <= 5; i++) rig.thrusters[i] = 0.24 * smooth(age, 0.1, 0.62) * (1 - settle)
+    for (let i = 2; i <= 5; i++) rig.thrusters[i] = -0.24 * smooth(age, 0.1, 0.62) * (1 - settle)
     attachment.copy(connector).applyQuaternion(rig.orientation).add(rig.position)
     for (let i = 0; i < rig.tether.length; i++) {
       const t = i / (rig.tether.length - 1)

@@ -1,9 +1,26 @@
+import {
+  THRUSTER_PRESETS,
+  type ThrusterPresetRow,
+} from '@/features/settings/forms/calibration/thrusterPresets'
 import factory from './factory.json' with { type: 'json' }
 export const axes = ['pitch', 'roll', 'yaw', 'depth'] as const
 export type Tuning = Omit<typeof factory, 'nullspaceVectors'> & { nullspaceVectors: number[][] }
 
 export function factoryTuning(): Tuning {
-  return structuredClone(factory)
+  const tuning = structuredClone(factory)
+  const channels: (keyof ThrusterPresetRow)[] = [
+    'surge',
+    'sway',
+    'heave',
+    'pitch',
+    'yaw',
+    'roll',
+    'action1',
+    'action2',
+  ]
+  const { rows } = THRUSTER_PRESETS[1]
+  tuning.thrusterAllocation = channels.map((_, i) => channels.map((axis) => rows[axis]?.[i] ?? 0))
+  return tuning
 }
 
 export function tuningValues({

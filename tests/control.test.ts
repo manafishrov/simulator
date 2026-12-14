@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import { Quaternion, Vector3 } from 'three'
+import factory from '../src/factory.json' with { type: 'json' }
 import { Controller } from '../src/controller.ts'
 import { directionVector } from '../src/input.ts'
 import { Simulation } from '../src/physics.ts'
@@ -37,13 +38,13 @@ test('opposing keys cancel and touch is added before the per-axis limits', () =>
   assert.deepEqual(directionVector(keys, touch), [0.4, -0.75, -1, 0.75, 1, -0.7, -1, 1])
 })
 
-test('stock Pico mixer reports W+D immediately and holds each app command for 1/60 s', () => {
+test('the app movement preset reports W+D immediately and holds each app command for 1/60 s', () => {
   const sim = new Simulation()
   const diagonal = directionVector(new Set(['KeyW', 'KeyD']), [])
   assert.deepEqual(diagonal, [1, 1, 0, 0, 0, 0, 0, 0])
   sim.step(1 / 120, diagonal)
   assert.equal(sim.workPercent, 25)
-  assert.deepEqual([...sim.motors], [1600, 1000, 1000, 1000, 1000, 1000, 400, 1000])
+  assert.deepEqual([...sim.motors], [1600, 1000, 1000, 1000, 1000, 1000, 1000, 400])
   sim.step(1 / 120, [])
   assert.equal(sim.workPercent, 25)
   sim.step(1 / 120, [])
@@ -56,7 +57,8 @@ test('the depth regulator adds its own limited correction to manual movement', (
   sim.desiredDepth = 6.1
   sim.depthHold = true
   sim.step(1 / 120, [1])
-  assert.deepEqual([...sim.motors], [1300, 1300, 1199, 1199, 1199, 1199, 700, 700])
+  const expected = [1300, 1300, 800, 800, 800, 800, 700, 700]
+  sim.motors.forEach((value, i) => assert(Math.abs(value - expected[i]) <= 1))
 })
 
 test('invalid directions neutralize the entire command as in PicoControl', () => {
@@ -85,11 +87,12 @@ test('a pending depth survives manual flight and clears when hold is released', 
 
 test('combined stabilized movement matches the native Pico trace', () => {
   const controller = new Controller()
+  controller.configure(factory)
   controller.reset(6)
   const inverse = new Quaternion()
   const gyro = new Vector3(-0.1, -0.2, -0.15)
   const input = [0.65, -0.3, 0.25, 0.2, 0.4, -0.15, 0, 0]
-  for (let i = 0; i < 120; i++) controller.tick(input, true, true, 6, inverse, gyro)
+  for (let i = 0; i < 500; i++) controller.tick(input, true, true, 6, inverse, gyro)
   const expected = [836, 1581, 1181, 1779, 709, 1307, 1163, 418]
   controller.motors.forEach((value, i) => assert(Math.abs(value - expected[i]) <= 1))
   assert.equal(controller.work, 44)

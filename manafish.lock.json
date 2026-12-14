@@ -5,6 +5,7 @@
       "vendor/cockpit.tgz": "ebc727c3b809a54866abcaff02056465c395a92fd555ad00f11fa488d451c32d",
       "vendor/en-gb.json": "2ab77bea0db1893ce31fbb62fa6003f76e59444c9b266a20673af1750594e137",
       "public/manafish.glb": "307911993da99e62f83ac8c7efdf113b8751b52861335a5d9d9e684ed3358103",
+      "src/hull.json": "5d2c137a8608fe395bb83be04b4875f7ca511cb4d2bfe85b912a0d72c0d1666a",
       "vendor/keyboard.json": "782af485e10e595c9f097535f94179c821567afeca8a3d21e80cf411120d60bd"
     }
   },

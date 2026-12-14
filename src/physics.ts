@@ -1,10 +1,11 @@
 import { brineAt, bottomAt, inLowerCave } from './lowerCave.ts'
 import { Fairlead } from './fairlead.ts'
 import { MathUtils, Quaternion, Vector3 } from 'three'
+import { mass, centre, gravity, loads, accelerate } from './dynamics.ts'
 import { Controller } from './controller.ts'
 import { surfaceAt } from './waves.ts'
 import { collideHeadland, nearbyRocks, WreckContacts } from './contacts.ts'
-import { cover, heightAt, shelter } from './terrain.ts'
+import { cover, heightAt, shelter, randomSequence } from './terrain.ts'
 
 const { clamp, RAD2DEG } = MathUtils
 
@@ -13,7 +14,7 @@ const hullRadii = new Vector3(0.19, 0.056, 0.185)
 const up = new Vector3(0, 1, 0)
 export const maxLine = 190
 const segments = 96
-const effectiveMass = 5.8
+const towArm = connector.clone().sub(centre)
 
 export function flowAt(x: number, y: number, z: number, time: number, speed: number, out: Vector3) {
   const shear = Math.max(0.23, 1 + 0.045 * y)
@@ -188,16 +189,12 @@ class Cable {
         if (i < segments - 1) b.sub(delta)
       }
     }
-    this.pull.multiplyScalar((0.065 * rest) / (dt * dt)).clampLength(0, 2.5)
+    this.pull.multiplyScalar((0.009 * rest) / (dt * dt)).clampLength(0, 2.5)
     if (this.guide.threaded) {
       const tension = Math.min(2.5, this.pull.length() + 0.025 * this.guide.length)
       this.pull.subVectors(this.guide.next, this.guide.end).setLength(tension)
     }
   }
-}
-
-function drag(v: number, coefficient: number) {
-  return v * (1.5 + coefficient * Math.abs(v))
 }
 
 function heading(yaw: number) {
@@ -225,8 +222,8 @@ export class Simulation {
   private readonly attitude = this.controller.attitude
   private readonly target = this.controller.target
   private readonly angularVelocity = new Vector3()
-  private readonly thrust = new Vector3()
-  private readonly torque = new Vector3()
+  private untilSample = 0
+  private noise = randomSequence(0)
   private readonly inverse = new Quaternion()
   private readonly rotation = new Quaternion()
   private readonly force = new Vector3()
@@ -291,6 +288,7 @@ export class Simulation {
 
   reset(epoch = 0, x = 0, z = 0, overhead = false) {
     this.epoch = epoch
+    this.noise = randomSequence(Math.round(1000 * epoch + 31 * x - 53 * z))
     this.time = 0
     this.depthHold = this.stabilized = false
     this.position.set(x, -6, z)
@@ -298,20 +296,18 @@ export class Simulation {
     this.controller.reset(-this.position.y)
     this.velocity.setScalar(0)
     this.angularVelocity.setScalar(0)
-    this.thrust.setScalar(0)
-    this.torque.setScalar(0)
+    this.untilSample = 0
     this.thrusters.fill(0)
     this.cable.reset(this.relative.addVectors(this.position, connector), overhead)
     flowAt(x, -6, z, this.worldTime, this.currentSpeed, this.current)
   }
 
-  private control(dt: number, axes: readonly number[]) {
+  private control(axes: readonly number[]) {
     const controller = this.controller
     const { x, y, z } = this.position
-    const pressure = Math.max(
-      0,
-      -y + surfaceAt(x, z, this.worldTime) * Math.exp(Math.min(0, y) * 1.5),
-    )
+    const pressure = controller.needsPressure
+      ? Math.max(0, -y + surfaceAt(x, z, this.worldTime) * Math.exp(Math.min(0, y) * 1.5))
+      : 0
     controller.tick(
       axes,
       this.stabilized,
@@ -319,20 +315,12 @@ export class Simulation {
       pressure,
       this.inverse,
       this.angularVelocity,
+      this.noise,
     )
-
-    const [surge, sway, down, pitch, yaw, roll] = controller.axes
-    const spool = 1 - Math.exp(-dt / 0.085)
-    this.thrust.lerp(this.force.set(sway, -down, -surge), spool)
-    this.torque.lerp(this.moment.set(pitch, -yaw, -roll), spool)
-    for (let i = 0; i < this.thrusters.length; i++) {
-      const command = (this.motors[i] - 1000) / 1000
-      this.thrusters[i] += (command - this.thrusters[i]) * spool
-    }
   }
 
   private surfaceForces() {
-    const { position, velocity, orientation, column, moment, surfaceTorque } = this
+    const { position, velocity, orientation, column, relative, surfaceTorque } = this
     surfaceTorque.setScalar(0)
     if (position.y < -0.46) return
     let exposed = 0
@@ -341,34 +329,25 @@ export class Simulation {
       const water = surfaceAt(position.x + column.x, position.z + column.z, this.worldTime)
       const dry = clamp(0.5 + (position.y + column.y - water) / 0.076, 0, 1)
       exposed += dry * 0.25
-      moment.crossVectors(column, up)
-      surfaceTorque.addScaledVector(moment, -dry * effectiveMass * 9.81 * 0.25)
+      relative.crossVectors(column, up)
+      surfaceTorque.addScaledVector(relative, -dry * mass * gravity * 0.25)
     }
     this.force.multiplyScalar(1 - exposed)
-    this.force.y -= exposed * effectiveMass * 9.81 + 32 * Math.min(1, exposed * 4) * velocity.y
+    this.force.y -= exposed * mass * gravity + 32 * Math.min(1, exposed * 4) * velocity.y
     surfaceTorque.applyQuaternion(this.inverse)
   }
 
   step(dt: number, axes: readonly number[]) {
-    this.time += dt
-    this.inverse.copy(this.orientation).invert()
-    this.control(dt, axes)
-    this.integrate(dt, 0, 0)
+    this.advance(dt, axes, false)
   }
 
   drift(dt: number, flooded: boolean) {
-    this.epoch += dt
-    this.inverse.copy(this.orientation).invert()
-    const coast = Math.exp(-dt / 0.13)
-    this.thrust.multiplyScalar(coast)
-    this.torque.multiplyScalar(coast)
-    for (let i = 0; i < this.thrusters.length; i++) this.thrusters[i] *= coast
-    this.integrate(dt, flooded ? 6.8 : 1.15, flooded ? 1.8 : 0.44)
+    this.advance(dt, undefined, flooded)
   }
 
-  private integrate(dt: number, ballast: number, noseDown: number) {
-    const { position, orientation, velocity, relative, angularVelocity, rotation, force, moment } =
-      this
+  private advance(dt: number, axes: readonly number[] | undefined, flooded: boolean) {
+    const { position, orientation } = this
+    this.inverse.copy(orientation).invert()
     this.cable.step(
       dt,
       this.worldTime,
@@ -379,34 +358,67 @@ export class Simulation {
       this.wrecks,
     )
     flowAt(position.x, position.y, position.z, this.worldTime, this.currentSpeed, this.current)
-    relative.subVectors(velocity, this.current).applyQuaternion(this.inverse)
+    let remaining = dt
+    while (remaining > 1e-10) {
+      this.inverse.copy(orientation).invert()
+      if (this.untilSample < 1e-10) {
+        if (axes) this.control(axes)
+        this.untilSample = 0.002
+      }
+      const h = Math.min(this.untilSample, remaining)
+      if (axes) this.time += h
+      else this.epoch += h
+      this.integrate(h, axes ? this.motors : undefined, flooded)
+      remaining -= h
+      this.untilSample -= h
+    }
+    this.contacts(dt)
+  }
 
-    force.set(
-      14 * this.thrust.x - drag(relative.x, 16),
-      16 * this.thrust.y - drag(relative.y, 21),
-      19 * this.thrust.z - drag(relative.z, 12),
-    )
+  private integrate(dt: number, motors: Uint16Array | undefined, flooded: boolean) {
+    const { position, orientation, velocity, relative, angularVelocity, rotation, force, moment } =
+      this
+    const spool = 1 - Math.exp(-dt / (motors ? 0.024 : 0.13))
+    for (let i = 0; i < this.thrusters.length; i++) {
+      const command = motors ? (motors[i] - 1000) / 1000 : 0
+      this.thrusters[i] += (command - this.thrusters[i]) * spool
+    }
+    relative.subVectors(velocity, this.current).applyQuaternion(this.inverse)
+    loads(this.thrusters, relative, angularVelocity, force, moment)
+    relative.copy(this.cable.pull).applyQuaternion(this.inverse)
+    moment.add(this.column.crossVectors(towArm, relative))
+    relative.copy(up).applyQuaternion(this.inverse)
+    const restoring = mass * gravity * 0.0017
+    moment.x += restoring * relative.z
+    moment.z -= restoring * relative.x
+    const t = this.worldTime
+    const amplitude = 0.002 + 0.003 * this.currentSpeed
+    moment.x += amplitude * (Math.sin(t * 2.9 + position.x) + 0.48 * Math.cos(4.7 * t + position.z))
+    moment.z += amplitude * (Math.cos(t * 3.8 + position.z) + 0.37 * Math.sin(5.9 * t + position.x))
+    moment.y += amplitude * 0.48 * Math.sin(2.2 * t + position.x + position.z)
+    if (!motors) moment.x -= (flooded ? 0.18 : 0.044) * relative.y
     force.applyQuaternion(orientation)
     this.surfaceForces()
+    moment.add(this.surfaceTorque)
     force.add(this.cable.pull)
-    force.y += 0.1 - ballast + 2.4 * brineAt(position.x, position.y, position.z)
-    velocity.addScaledVector(force, dt / effectiveMass)
+    force.y +=
+      0.025 -
+      (motors ? 0 : flooded ? 6.8 : 1.15) +
+      2.4 * brineAt(position.x, position.y, position.z)
+    force.applyQuaternion(this.inverse)
+    accelerate(force, moment)
+    velocity.addScaledVector(force.applyQuaternion(orientation), dt)
     position.addScaledVector(velocity, dt)
-
-    relative.copy(this.cable.pull).applyQuaternion(this.inverse)
-    moment.crossVectors(connector, relative).add(this.surfaceTorque).multiplyScalar(7)
-    relative.copy(up).applyQuaternion(this.inverse)
-    moment.x += 1.7 * relative.z - noseDown * relative.y
-    moment.z -= 1.7 * relative.x
-    moment.addScaledVector(this.torque, 29)
     angularVelocity.addScaledVector(moment, dt)
-    angularVelocity.multiplyScalar(1 / (1 + dt * (10 + 1.25 * angularVelocity.length())))
     const rate = angularVelocity.length()
     if (rate > 0) {
       relative.copy(angularVelocity).divideScalar(rate)
       orientation.multiply(rotation.setFromAxisAngle(relative, rate * dt)).normalize()
     }
+  }
 
+  private contacts(dt: number) {
+    const { position, orientation, velocity, relative } = this
     collide(position, 0.16, this.wrecks, velocity, orientation)
     const { guide, nodes } = this.cable
     const end = guide.end.copy(connector).applyQuaternion(orientation).add(position)
@@ -421,7 +433,7 @@ export class Simulation {
       end.addScaledVector(relative, maxLine - distance)
       const outward = Math.max(0, velocity.dot(relative))
       velocity.addScaledVector(relative, -outward)
-      this.cable.pull.addScaledVector(relative, (-outward * effectiveMass) / dt)
+      this.cable.pull.addScaledVector(relative, (-outward * mass) / dt)
     }
     guide.update(nodes, this.wrecks)
   }

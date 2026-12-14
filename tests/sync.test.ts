@@ -6,6 +6,16 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test } from 'vitest'
+import { measureHull } from '../scripts/hull.ts'
+import hull from '../src/hull.json' with { type: 'json' }
+
+test('the sealed displacement, drag sections and motor geometry match the pinned app model', async () => {
+  const model = readFileSync(new URL('../public/manafish.glb', import.meta.url))
+  assert.deepEqual(JSON.parse(await measureHull(model)), hull)
+  assert(hull.mass > 2 && hull.mass < 4)
+  assert(hull.inertia.every((i) => i > 0))
+  assert(hull.sections.every((s) => s.area > 0))
+})
 
 test('a standalone controller update validates both files before replacing the previous pin', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'manafish-controller-'))

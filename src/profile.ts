@@ -12,11 +12,12 @@ import { type OverlayWidgetOptions, OverlayAnchor, OverlayWidgetType } from '@/s
 import { actions, controlDefaults } from './input'
 import { defaultOverlay, insideGrid } from './overlay/layout'
 import { isVirtualReading } from './overlay/readings'
+import factory from './factory.json' with { type: 'json' }
 import { factoryTuning, tuningValues } from './tuning'
 import { balances, cameraDefaults, denoise, maxRate, widths, profiles, levels } from './video'
 
 const themes = BUILT_IN_THEMES.map((theme) => theme.label)
-export const storageKey = 'manafish.setup.v1'
+export const storageKey = 'manafish.setup.v2'
 
 export function defaults(touch = false) {
   return {
@@ -238,7 +239,19 @@ export function parseProfile(raw: unknown, base: Profile, skipped?: string[]): P
 export function loadProfile() {
   const base = defaults(matchMedia('(pointer: coarse)').matches)
   try {
-    return parseProfile(JSON.parse(localStorage.getItem(storageKey) ?? 'null'), base)
+    const saved = localStorage.getItem(storageKey)
+    if (saved !== null) return parseProfile(JSON.parse(saved), base)
+    const prior = parseProfile(
+      JSON.parse(localStorage.getItem('manafish.setup.v1') ?? 'null'),
+      base,
+    )
+    if (
+      !prior.nullspaceVectors.length &&
+      JSON.stringify(prior.thrusterAllocation) === JSON.stringify(factory.thrusterAllocation)
+    ) {
+      prior.thrusterAllocation = base.thrusterAllocation
+    }
+    return prior
   } catch {
     return base
   }
